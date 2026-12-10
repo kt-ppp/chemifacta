@@ -215,6 +215,19 @@ fn deposits_and_waters_have_the_documented_compositions() {
                                 <= 1
                         );
                     }
+                    // MET5: cinnabar of the volcanic field, HgS 2-9 % of the ore (the grade
+                    // draw is 20 000-70 000 ppm of the deposit before the companions), with
+                    // 2 % pyrite.
+                    Mineral::Cinnabar => {
+                        assert!((20_000..=90_000).contains(&grade), "{grade}");
+                        assert!(
+                            d.stock
+                                .fraction_ppm(Substance::FeS2)
+                                .unwrap()
+                                .abs_diff(20_000)
+                                <= 1
+                        );
+                    }
                     other => panic!("unexpected {other:?}"),
                 }
             }

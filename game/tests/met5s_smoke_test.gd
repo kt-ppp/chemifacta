@@ -295,7 +295,8 @@ func works_built(number: int, deposit: Vector2, site: Vector2, codes: Array) -> 
 		choose(panel.kind_choice, code)
 		panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
 		await settle()
-		(panel._rate_rows[code] as SpinBox).value = 1.0
+		# MET5S2: the works run in kind order, so a small bronze foundry leaves tin for the tinplate works.
+		(panel._rate_rows[code] as SpinBox).value = 0.1 if code == "bronze_foundry" else 1.0
 		await settle()
 		check(not panel.kind_note.text.is_empty() and not panel.quote.is_empty(), "the " + code + " form and estimate " + panel.quote_error.text)
 		var built: Dictionary = panel.build()
@@ -320,7 +321,9 @@ func works_built(number: int, deposit: Vector2, site: Vector2, codes: Array) -> 
 		await settle()
 		var shown := visible_text(view.inventory)
 		print("MET5S shown ", code, " ", shown.replace("\n", " | ").left(700))
-		await shot("met5s-works-%s.png" % code)
+		var first_line: Control = find_label(view.inventory, tr({"tin_smelter_works": "works.zinc.ore", "bronze_foundry": "works.tin.tin", "tinplate_works": "works.tin.black_plate", "mercury_works": "works.zinc.ore"}[code]).get_slice("%s", 0))
+		if first_line != null: await scroll_top_to(first_line)
+		await shot("met5s2-works-%s.png" % code)
 
 
 ## MET5S2: a coal mine in region 3 (the coal hills) and `kg` of its coal shipped to `number`.
@@ -374,3 +377,13 @@ func ship_coal(from: int, to: int, kg: float) -> Dictionary:
 	var sent: Dictionary = sandbox.send_shipment(from, to, "road", str(row.source), amount)
 	if not check(sent.get("ok", false), "ship the coal %d -> %d: %s" % [from, to, JSON.stringify(sent.get("error", {})).left(300)]): return {}
 	return sent
+
+
+## The first visible label whose text begins with `prefix`.
+func find_label(node: Node, prefix: String) -> Control:
+	if node is CanvasItem and not (node as CanvasItem).visible: return null
+	if node is Label and (node as Label).text.begins_with(prefix): return node as Control
+	for child: Node in node.get_children():
+		var found := find_label(child, prefix)
+		if found != null: return found
+	return null
