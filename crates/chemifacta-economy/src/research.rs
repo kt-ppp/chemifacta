@@ -92,6 +92,20 @@ impl ResearchRuntime {
             Ok(id)
         })
     }
+    /// RES3b: queue an analysis of a water sample (research work like panel
+    /// work that does not keep the panel waiting).
+    pub fn enqueue_analysis(
+        &mut self,
+        laboratory: LaboratoryId,
+        work: PanelWork,
+        economy: &mut Economy,
+    ) -> Result<JobId> {
+        self.transaction(economy, |state, account| {
+            let id = state.enqueue_analysis(laboratory, work, String::new())?;
+            state.start_ready(account)?;
+            Ok(id)
+        })
+    }
     /// FIX5: carry a lot from one bench screen to another, both of which wait
     /// for it.
     pub fn enqueue_transfer(
@@ -203,10 +217,19 @@ fn priced(
                 LedgerCategory::Reagent,
                 match crate::reagent_price(&economy.data, item) {
                     Ok(p) => p,
-                    Err(EconomyError::UnknownPrice(_)) => *config
+                    // A save keeps the prices it began with: a reagent that
+                    // came after (RES3b: the soap solution) takes the bundled
+                    // one.
+                    Err(EconomyError::UnknownPrice(_)) => config
                         .materials
                         .reagent_prices
                         .get(item)
+                        .copied()
+                        .or_else(|| {
+                            WorkConfig::bundled()
+                                .ok()
+                                .and_then(|b| b.materials.reagent_prices.get(item).copied())
+                        })
                         .ok_or_else(|| error(format!("no price for {item}")))?,
                     Err(e) => return Err(error(e)),
                 },

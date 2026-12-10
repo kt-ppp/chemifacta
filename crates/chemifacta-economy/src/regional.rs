@@ -1883,12 +1883,23 @@ fn validate_recovery_hardware(conditions: Option<&RecoveryConditions>) -> Result
 }
 impl RegionalIndustry {
     pub fn new(region: &mut Region) -> Result<Self> {
+        Self::new_with(region, None)
+    }
+    /// `new` with the bicarbonates of RES3b in the rivers (`None`: none).
+    pub fn new_with(
+        region: &mut Region,
+        hard_water: Option<&chemifacta_environment::HardWater>,
+    ) -> Result<Self> {
         ensure(
             !region.water_is_delegated(),
             "regional runtime required for delegated world",
         )?;
         let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
-        let environment = Environment::from_region(region.truth())?;
+        let environment = Environment::from_region_with(
+            region.truth(),
+            chemifacta_environment::AirModel::bundled()?,
+            hard_water,
+        )?;
         if region.truth().day() == 0 {
             let _ = salt::local_traditional_salt_in(&environment, region);
         }
@@ -6700,17 +6711,20 @@ impl RegionalIndustry {
         // rest of the solutes (not the water) is counted as `other_ug`.
         let mut named = BTreeMap::new();
         let mut named_total = 0_u128;
-        for s in [
-            Substance::NaCl,
-            Substance::KCl,
-            Substance::MgCl2,
-            Substance::CaCl2,
-            Substance::Na2SO4,
+        // RES3b: the two bicarbonates after the five salts.
+        for formula in [
+            Substance::NaCl.formula(),
+            Substance::KCl.formula(),
+            Substance::MgCl2.formula(),
+            Substance::CaCl2.formula(),
+            Substance::Na2SO4.formula(),
+            "Ca(HCO3)2",
+            "Mg(HCO3)2",
         ] {
-            let c = Chemical::new(s.formula(), Phase::Aqueous)?;
+            let c = Chemical::new(formula, Phase::Aqueous)?;
             let ug = stock.mass(&c).0;
             if ug > 0 {
-                named.insert(s.formula().to_string(), ug);
+                named.insert(formula.to_string(), ug);
                 named_total += ug;
             }
         }

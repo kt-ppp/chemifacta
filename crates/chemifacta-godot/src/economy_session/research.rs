@@ -5,7 +5,9 @@
 use super::*;
 use chemifacta_economy::research::ResearchRuntime;
 use chemifacta_research::ResearchError;
-use chemifacta_research::work::{JobDraft, refusal_code};
+use chemifacta_research::work::{
+    AnalysisResult, CENTRAL_LABORATORY, JobDraft, PanelWork, refusal_code,
+};
 
 impl State {
     /// A save from before RT1: its institute starts today, nothing is paid
@@ -114,6 +116,7 @@ fn panel_work(
         before,
         checkpoints,
         action: action.to_string(),
+        analysis: None,
     })
 }
 
@@ -137,6 +140,7 @@ fn panel_estimate_view(
         before: before.into(),
         checkpoints: chemifacta_research::work::checkpoints(before, afters)?,
         action: "estimate".into(),
+        analysis: None,
     };
     let research = state
         .research_work
@@ -210,7 +214,72 @@ fn parse_draft(input: &GString) -> Result<JobDraft, String> {
         .map_err(|_| crate::translation::source("RUST_ECONOMY_ERROR_PROCEDURE").into())
 }
 
+/// RES3b: what the water bench asks of the research queue.
 impl EconomySession {
+    /// Fuel's heat to the vessel (J/kg), for the materials of an analysis.
+    pub(crate) fn water_fuel_j_per_kg(&self) -> Result<f64, String> {
+        let research = self
+            .live()?
+            .research_work
+            .as_ref()
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+        Ok(research.work.config().materials.fuel_effective_j_per_kg)
+    }
+    /// What the analysis would take and cost if it started now.
+    pub(crate) fn water_estimate(&self, work: &PanelWork) -> Result<Value, ResearchFailure> {
+        let state = self.live()?;
+        let research = state
+            .research_work
+            .as_ref()
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+        let (estimate, cost) = research.estimate_panel(CENTRAL_LABORATORY, work, &state.economy)?;
+        Ok(json!({"ok": true, "days": estimate.days,
+            "result_day": research.work.day() + estimate.days, "cost": cost,
+            "timing": estimate.timing}))
+    }
+    /// Queue the analysis at the central laboratory; the job's number.
+    pub(crate) fn water_enqueue(&mut self, work: PanelWork) -> Result<u64, ResearchFailure> {
+        if let Some(refused) = self.refuse_while_busy() {
+            let _ = refused;
+            return Err("busy".into());
+        }
+        let mut next = self.live()?.clone();
+        next.ensure_research()?;
+        let research = next
+            .research_work
+            .as_mut()
+            .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_DATA").to_string())?;
+        let id = research.enqueue_analysis(CENTRAL_LABORATORY, work, &mut next.economy)?;
+        next.validate()?;
+        self.state = Some(next);
+        Ok(id)
+    }
+    /// The analyses that have ended and wait for the water bench.
+    pub(crate) fn water_results(&self) -> Result<Vec<AnalysisResult>, String> {
+        Ok(self
+            .live()?
+            .research_work
+            .as_ref()
+            .map(|r| r.work.analysis_results().to_vec())
+            .unwrap_or_default())
+    }
+    /// The water bench has taken in the end of the analysis `job`.
+    pub(crate) fn water_confirm(&mut self, job: u64) -> Result<(), ResearchFailure> {
+        let mut next = self.live()?.clone();
+        next.research_mut()?.work.confirm_analysis(job)?;
+        next.validate()?;
+        self.state = Some(next);
+        Ok(())
+    }
+    /// Where an analysis job is: its status, why it waits, the day it ends.
+    pub(crate) fn water_job(&self, job: u64) -> Option<Value> {
+        let research = self.live().ok()?.research_work.as_ref()?;
+        let j = research.work.jobs().get(&job)?.player_view();
+        Some(
+            json!({"status": j.status, "waiting": j.waiting, "expected_day": j.expected_day,
+            "started_day": j.started_day, "paid_silver": j.paid_silver}),
+        )
+    }
     /// The result is in its panels (`peer_current` for a transfer's other
     /// bench): forget the delivery.
     fn confirm_delivered(

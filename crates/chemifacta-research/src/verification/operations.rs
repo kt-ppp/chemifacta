@@ -580,6 +580,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::AssayWetCopperSolid { lot, .. }
         | P::AssayCopperSample { lot, .. } => f(PORTION).samples([lot]),
         P::ObserveFertilizer { lot } | P::ObserveSoap { lot } => f(READ).samples([lot]),
+        // RES3b: part of the water of a lot is used up by the analysis.
+        P::AnalyzeWater { lot, .. } => f(PORTION).samples([lot]),
         // --- soap ------------------------------------------------------------
         P::AddToSoapPot { from, pot, .. } => f(Moving).samples([from]).products([pot]),
         P::CausticizeLye { pot, lye, mud, .. } => f(Making).samples([pot]).products([lye, mud]),

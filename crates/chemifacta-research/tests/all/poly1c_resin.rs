@@ -111,6 +111,7 @@ fn resin_panel_and_notebook_lineage_and_tensile_validation_succeed() {
                 before: before.clone(),
                 checkpoints: checkpoints(&before, vec![after]).unwrap(),
                 action: "observe".into(),
+                analysis: None,
             },
             String::new(),
         )

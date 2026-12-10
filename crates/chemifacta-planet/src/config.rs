@@ -324,6 +324,12 @@ pub struct PlanetConfig {
     /// copy of the configuration); the bundled rule applies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exports: Option<ExportRule>,
+    /// RES3b: the bicarbonates the rivers of a region carry. Absent in every
+    /// planet saved before RES3b (their embedded copy), and then absent
+    /// stays: those games' regions, also the ones established later, have no
+    /// bicarbonate. A new game takes it from the bundled configuration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hard_water: Option<chemifacta_environment::HardWater>,
 }
 
 /// BAL6 P9 (user decision, BAL5 case B): a city merchant's freight to the
@@ -370,6 +376,14 @@ impl PlanetConfig {
                 .as_ref()
                 .is_none_or(|x| (1..=40_000).contains(&x.sea_km_beyond_port)),
             "export rule",
+        )?;
+        ensure(
+            self.hard_water.as_ref().is_none_or(|h| {
+                h.base_mg_per_liter <= 1000
+                    && h.carbonate_mg_per_liter <= 1000
+                    && h.magnesium_per_mille <= 1000
+            }),
+            "hard water rule",
         )?;
         let kinds: BTreeSet<_> = self.bases.iter().map(|b| b.kind).collect();
         ensure(

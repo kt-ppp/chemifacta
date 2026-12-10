@@ -64,6 +64,37 @@ impl WorldGrid {
     }
 }
 
+/// RES3b: the bicarbonates a limestone catchment gives a river (the
+/// temporary hardness of a water). Rock weathering with the carbon dioxide of
+/// the soil is an external source, like the neutral salts of `RegionTruth`
+/// (not a reaction of the environment). Absent: no bicarbonate (every game
+/// begun before RES3b). Values are [暫定]: Ca(HCO3)2 of rivers is some 30 mg/L
+/// on igneous ground and 150-300 mg/L on limestone (Livingstone 1963 gives
+/// 58 mg/L of HCO3- for the mean river of the world).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HardWater {
+    /// mg of Ca(HCO3)2 per litre of runoff on ground without carbonate rock.
+    pub base_mg_per_liter: u32,
+    /// Added at full cover of carbonate hills (mg/L), scaled by the share of
+    /// the region's cells that are carbonate hills.
+    pub carbonate_mg_per_liter: u32,
+    /// Mg(HCO3)2 per mille of the Ca(HCO3)2 (dolomitic limestone).
+    pub magnesium_per_mille: u32,
+}
+
+impl HardWater {
+    /// (Ca(HCO3)2, Mg(HCO3)2) mg per litre of runoff of a region whose
+    /// `carbonate_cells` of `cells` are carbonate hills.
+    pub fn concentrations(&self, carbonate_cells: u64, cells: u64) -> (u32, u32) {
+        let cells = cells.max(1);
+        let ca = u64::from(self.base_mg_per_liter)
+            + u64::from(self.carbonate_mg_per_liter) * carbonate_cells / cells;
+        let mg = ca * u64::from(self.magnesium_per_mille) / 1000;
+        (ca as u32, mg as u32)
+    }
+}
+
 impl Environment {
     /// One-time transfer/snapshot of a single M10 closed basin. This object
     /// subsequently owns its lake, channel and land inventories; do not also
@@ -73,6 +104,14 @@ impl Environment {
         Self::from_region_with_air(truth, AirModel::bundled()?)
     }
     pub fn from_region_with_air(truth: &RegionTruth, air: AirModel) -> Result<Self> {
+        Self::from_region_with(truth, air, None)
+    }
+    /// `from_region_with_air` with the bicarbonates of RES3b (`None`: none).
+    pub fn from_region_with(
+        truth: &RegionTruth,
+        air: AirModel,
+        hard_water: Option<&HardWater>,
+    ) -> Result<Self> {
         ensure(
             truth.lakes().len() == 1,
             "adapter supports one closed basin lake",
@@ -153,6 +192,25 @@ impl Environment {
                         .ok_or(Error::Overflow)?
                         / 1_000_000,
                 )?;
+            }
+            if let Some(rule) = hard_water {
+                let carbonate = terrain
+                    .geology_grid()
+                    .iter()
+                    .filter(|g| **g == chemifacta_world::Geology::CarbonateHills)
+                    .count() as u64;
+                let (ca, mg) = rule.concentrations(carbonate, terrain.geology_grid().len() as u64);
+                for (formula, mg_l) in [("Ca(HCO3)2", ca), ("Mg(HCO3)2", mg)] {
+                    if mg_l > 0 {
+                        annual.add_one(
+                            Chemical::new(formula, Phase::Aqueous)?,
+                            total_water
+                                .checked_mul(u128::from(mg_l))
+                                .ok_or(Error::Overflow)?
+                                / 1_000_000,
+                        )?;
+                    }
+                }
             }
             let members: Vec<u32> = (0..lake_id)
                 .filter(|i| !wet(*i) && owners[*i as usize] == Some(owner))

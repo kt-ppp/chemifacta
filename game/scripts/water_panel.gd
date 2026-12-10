@@ -20,6 +20,7 @@ const METHOD_KEYS := {
 	"hardness": "water_panel.method.hardness",
 	"sulfate": "water_panel.method.sulfate",
 	"density": "water_panel.method.density",
+	"hardness_permanent": "water_panel.method.hardness_permanent",
 }
 const REFUSALS := {
 	"not_reported": "water_panel.refusal.not_reported",
@@ -30,6 +31,7 @@ const REFUSALS := {
 	"full": "water_panel.refusal.full",
 	"lot": "water_panel.refusal.lot",
 }
+const ResearchJobs = preload("res://scripts/research_jobs.gd")
 const REFUSED := {
 	"too_concentrated": "water_panel.result.refused.too_concentrated",
 	"aliquot_range": "water_panel.result.refused.aliquot_range",
@@ -47,6 +49,7 @@ var result_box: VBoxContainer
 var lot_option: OptionButton
 var method_option: OptionButton
 var aliquot: SpinBox
+var estimate_label: Label
 var _state: Dictionary = {}
 var _items: Array = []
 
@@ -115,6 +118,11 @@ func _build_ui() -> void:
 	aliquot.step = 1.0
 	aliquot.custom_minimum_size.x = 120
 	right.add_child(aliquot)
+	aliquot.value_changed.connect(func(_v): _show_estimate())
+	lot_option.item_selected.connect(func(_i): _show_estimate())
+	estimate_label = View.label("", "MutedLabel", true)
+	estimate_label.name = "WaterEstimate"
+	right.add_child(estimate_label)
 	View.button(right, tr("water_panel.analyze"), analyze).name = "WaterAnalyze"
 	result_box = View.column(View.scrollbox(right))
 	result_box.name = "WaterResults"
@@ -145,7 +153,8 @@ func sample_items() -> Array:
 
 func refresh() -> void:
 	if not is_inside_tree() or session == null: return
-	_state = session.state(today())
+	var economy: Variant = SandboxWorkspace.session if SandboxWorkspace.active else null
+	_state = session.state_with_work(economy, today()) if economy != null else session.state(today())
 	_items = sample_items()
 	_clear(sample_box)
 	for item: Dictionary in _items:
@@ -184,6 +193,11 @@ func _render_lots() -> void:
 		for m: Dictionary in _state.get("methods", []):
 			View.add_option(method_option, tr(METHOD_KEYS[str(m.method)]), m)
 		_sync_aliquot()
+	for lot: Dictionary in _state.get("lots", []):
+		if lot.has("temporary_hardness"):
+			var t: Dictionary = lot.temporary_hardness
+			result_box.add_child(View.label(tr("water_panel.hardness.temporary") % [number_text(float(t.value)), number_text(float(t.uncertainty)), str(t.unit)], "", true))
+	_show_estimate()
 
 
 func method_meta() -> Dictionary:
@@ -198,6 +212,21 @@ func _sync_aliquot() -> void:
 	aliquot.max_value = float(meta.max_ml)
 	aliquot.editable = float(meta.max_ml) > float(meta.min_ml)
 	aliquot.value = clampf(70.0, aliquot.min_value, aliquot.max_value)
+	_show_estimate()
+
+
+## 「見込み」: the day of the result and the cost of the materials, from the
+## research queue's own estimate (nothing of the water's composition).
+func _show_estimate() -> void:
+	if estimate_label == null: return
+	estimate_label.text = ""
+	if not SandboxWorkspace.active or SandboxWorkspace.session == null: return
+	if lot_option.item_count == 0 or method_option.item_count == 0: return
+	var meta := method_meta()
+	if meta.is_empty(): return
+	var estimate: Dictionary = session.estimate(SandboxWorkspace.session, int(View.value(lot_option)), str(meta.method), aliquot.value, today())
+	if estimate.get("ok", false):
+		estimate_label.text = tr("water_panel.estimate.line") % [int(estimate.result_day), str(estimate.cost)]
 
 
 ## A number as the panel prints it: three significant digits.
@@ -211,6 +240,11 @@ func assay_text(lot: int, assay: Dictionary) -> String:
 	var name := tr(METHOD_KEYS[str(assay.method)])
 	var volume := number_text(float(assay.aliquot_ml))
 	if not bool(assay.get("ready", false)):
+		if assay.has("job"):
+			var work: Dictionary = assay.get("work", {})
+			if str(work.get("status", "")) == "running" and work.get("expected_day") != null:
+				return tr("water_panel.result.working") % [lot, name, volume, int(work.expected_day)]
+			return tr("water_panel.result.queued") % [lot, name, volume, ResearchJobs.wait_text(work.get("waiting"))]
 		return tr("water_panel.result.pending") % [lot, name, volume, int(assay.ready_day)]
 	if assay.has("refused"):
 		return tr(REFUSED.get(str(assay.refused), "water_panel.result.refused.too_concentrated")) % [lot, name, volume]
@@ -227,7 +261,9 @@ func refusal_text(response: Dictionary) -> String:
 	var code := str(response.get("error", {}).get("code", ""))
 	var remote := Remote.refusal_text(response)
 	if not remote.is_empty(): return remote
-	return tr(REFUSALS[code]) if REFUSALS.has(code) else tr("water_panel.refusal.input")
+	if REFUSALS.has(code): return tr(REFUSALS[code])
+	var research: String = ResearchJobs.refusal_text(response)
+	return research if ResearchJobs.REFUSALS.has(code) else tr("water_panel.refusal.input")
 
 
 func _report(response: Dictionary) -> void:
@@ -262,7 +298,13 @@ func analyze() -> Dictionary:
 		status.text = tr("water_panel.refusal.lot")
 		return {"ok": false}
 	var meta := method_meta()
-	var response: Dictionary = session.analyze(int(lot), str(meta.method), aliquot.value, today())
+	if not SandboxWorkspace.active or SandboxWorkspace.session == null:
+		status.text = tr("water_panel.refusal.laboratory")
+		return {"ok": false}
+	var response: Dictionary = session.analyze(SandboxWorkspace.session, int(lot), str(meta.method), aliquot.value, today())
+	if response.get("ok", false):
+		SandboxWorkspace.research_after()
+		if SandboxWorkspace.has_signal("changed"): SandboxWorkspace.changed.emit()
 	_report(response)
 	refresh()
 	return response

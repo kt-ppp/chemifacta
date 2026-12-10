@@ -91,27 +91,39 @@ func water_bench() -> void:
 	check(state.lots.size() == 2, "RES3 two lots are on the bench")
 	check(state.lots[0].remaining_ml == 10000.0, "RES3 a lot holds the 10 L")
 	check(not JSON.stringify(state).contains("composition") and not JSON.stringify(state).contains("salts"), "RES3 the screen is not told a composition")
-	# A titration the same day; the aliquot is taken from the lot.
+	# RES3b: an analysis is research work of the laboratory. It is asked for with the
+	# economy, the aliquot leaves the lot now, and the result is told when the work ends.
 	var day := int(sandbox.state().day)
-	var first: Dictionary = panel.session.analyze(int(state.lots[0].id), "chloride", 10.0, day)
-	check(first.get("ok", false), "RES3 the chloride analysis starts " + JSON.stringify(first.get("error", {})))
+	var lot_id := int(state.lots[0].id)
+	var quote: Dictionary = panel.session.estimate(sandbox.session, lot_id, "chloride", 10.0, day)
+	check(quote.get("ok", false) and int(quote.result_day) > day and int(quote.cost) > 0, "RES3b the analysis is quoted " + JSON.stringify(quote))
+	var first: Dictionary = panel.session.analyze(sandbox.session, lot_id, "chloride", 10.0, day)
+	check(first.get("ok", false), "RES3b the chloride analysis is asked for " + JSON.stringify(first.get("error", {})))
 	var lot: Dictionary = first.lots[0]
-	check(float(lot.remaining_ml) == 9990.0, "RES3 the aliquot left the lot")
+	check(float(lot.remaining_ml) == 9990.0, "RES3b the aliquot left the lot")
 	var assay: Dictionary = lot.assays[0]
-	var shown: Variant = assay.get("value", assay.get("refused", ""))
-	check(assay.ready and (assay.get("value") == null or float(assay.uncertainty) > 0.0), "RES3 a chloride result or a told refusal: " + JSON.stringify(assay))
-	# A repeat uses another reading (another seed): not always the same figure.
-	var second: Dictionary = panel.session.analyze(int(state.lots[0].id), "chloride", 10.0, day)
-	check(second.get("ok", false), "RES3 the analysis is repeated")
-	# The sulfate stands over the night: its result comes the next day.
-	var sulfate: Dictionary = panel.session.analyze(int(state.lots[0].id), "sulfate", 200.0, day)
-	var pending: Dictionary = sulfate.lots[0].assays[2]
-	check(not pending.ready and int(pending.ready_day) > day and not pending.has("value"), "RES3 the sulfate result is not told yet: " + JSON.stringify(pending))
-	var later: Dictionary = panel.session.state(int(pending.ready_day))
-	check(later.lots[0].assays[2].ready, "RES3 it is told on its day")
-	# A wrong aliquot and too much water are refused.
-	var wrong: Dictionary = panel.session.analyze(int(state.lots[0].id), "chloride", 500.0, day)
+	check(not assay.ready and not assay.has("value") and assay.has("job"), "RES3b no result until the work ends: " + JSON.stringify(assay))
+	check(panel.session.has_pending(), "RES3b the bench waits for the work")
+	var second: Dictionary = panel.session.analyze(sandbox.session, lot_id, "chloride", 10.0, day)
+	check(second.get("ok", false), "RES3b the analysis is repeated")
+	# The sulfate (evaporation and standing) and the hardness after boiling.
+	var sulfate: Dictionary = panel.session.analyze(sandbox.session, lot_id, "sulfate", 200.0, day)
+	check(sulfate.get("ok", false), "RES3b the sulfate analysis is asked for")
+	var permanent: Dictionary = panel.session.analyze(sandbox.session, lot_id, "hardness_permanent", 50.0, day)
+	check(permanent.get("ok", false), "RES3b the boiled hardness is asked for " + JSON.stringify(permanent.get("error", {})))
+	# A wrong aliquot is refused and nothing is asked for.
+	var wrong: Dictionary = panel.session.analyze(sandbox.session, lot_id, "chloride", 500.0, day)
 	check(not wrong.get("ok", false) and str(wrong.error.code) == "aliquot_range", "RES3 an aliquot outside the glassware is refused")
+	# The days pass: the work ends, the results come in, each leaves one notebook record.
+	var guard := 0
+	while panel.session.has_pending() and guard < 30:
+		check(sandbox.advance_days(1).get("ok", false), "RES3b a day passes")
+		guard += 1
+	check(not panel.session.has_pending() and guard > 0, "RES3b the analyses end after %d days" % guard)
+	var done: Dictionary = panel.session.state(int(sandbox.state().day))
+	var assays: Array = done.lots[0].assays
+	check(assays.size() == 4 and assays.all(func(a): return a.ready), "RES3b every result is told: " + JSON.stringify(assays))
+	check(not JSON.stringify(done).contains("composition") and not JSON.stringify(done).contains("salts"), "RES3b the screen is still not told a composition")
 	# The panel shows the results as sentences.
 	panel.refresh()
 	check(panel.result_box.get_child_count() >= 3, "RES3 the results are listed")

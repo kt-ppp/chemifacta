@@ -80,6 +80,7 @@ fn every_bench_instrument_has_a_measurand_and_the_panel_queues() {
             before: before.clone(),
             checkpoints: checkpoints(&before, vec![after]).unwrap(),
             action: "observe".into(),
+            analysis: None,
         },
         String::new(),
     )

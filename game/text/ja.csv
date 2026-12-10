@@ -7432,3 +7432,10 @@ region_map.radon.exported,地域の外へ出た量 %s Bq
 region_map.radon.ground,都市の地表の濃度 %s Bq/m³
 region_map.radon.note,ラドンは気体の放射性の元素で、半減期 3.8 日で減っていきます。
 region_map.radon.unavailable,この都市は排出源から遠いため、地表の濃度を出せません。
+water_panel.method.hardness_permanent,煮沸後の硬度（永久硬度）
+water_panel.result.queued,水 %d・%s・%s mL：作業の順番を待っています（%s）
+water_panel.result.working,水 %d・%s・%s mL：作業中、第 %d 日に結果が出ます
+water_panel.hardness.temporary,一時硬度（全硬度と煮沸後の硬度の差）：%s ± %s %s
+water_panel.estimate.line,見込み：第 %d 日に結果　試薬と燃料 約 %s 銀
+water_panel.record.operation,水の分析
+water_panel.refusal.laboratory,研究所が作業を受けられません。
