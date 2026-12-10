@@ -938,7 +938,7 @@ region_map.geology.text_3,炭酸塩岩の丘
 region_map.geology.text_4,夾炭堆積層
 region_map.geology.text_5,砂岩
 region_map.geology.text_6,火山岩
-region_map.geology.text_7,花崗岩（仮）
+region_map.geology.text_7,花崗岩
 region_map.legend_text.text,"処分場の堆積量（kg）
 "
 region_map.legend_text.text_2,"地質区分（この世界のために作った地質）
@@ -1754,10 +1754,10 @@ RUST_WORLD_MINERAL_MILLERITE,針ニッケル鉱（NiS）
 RUST_WORLD_MINERAL_BAUXITE,ボーキサイト（Al(OH)₃ ほか）
 RUST_WORLD_MINERAL_SPHALERITE,閃亜鉛鉱（ZnS）
 RUST_WORLD_MINERAL_CASSITERITE,錫石（SnO₂）
-RUST_WORLD_MINERAL_CASSITERITE_SAND,錫石の漂砂（SnO₂）（仮）
+RUST_WORLD_MINERAL_CASSITERITE_SAND,錫石の漂砂（SnO₂）
 RUST_WORLD_MINERAL_CINNABAR,辰砂（HgS）
 RUST_WORLD_MINERAL_ACANTHITE,輝銀鉱（Ag₂S）
-RUST_WORLD_MINERAL_PEGMATITE,ペグマタイト（長石・石英・白雲母）（仮）
+RUST_WORLD_MINERAL_PEGMATITE,ペグマタイト（長石・石英・白雲母）
 RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
@@ -1765,7 +1765,7 @@ RUST_WORLD_GEOLOGY_CARBONATE,炭酸塩岩
 RUST_WORLD_GEOLOGY_COAL_SEDIMENTS,夾炭堆積層
 RUST_WORLD_GEOLOGY_SANDSTONE,砂岩
 RUST_WORLD_GEOLOGY_VOLCANIC,火山岩
-RUST_WORLD_GEOLOGY_GRANITE,花崗岩（仮）
+RUST_WORLD_GEOLOGY_GRANITE,花崗岩
 RUST_WORLD_SURVEY_GROUND_SUMMARY,地表は{name}です。主な成分：{components}。
 RUST_WORLD_SURVEY_WATER_SUMMARY,水の試料：塩分 {} mg/L（±{} mg/L）。
 RUST_WORLD_ERROR_INTEGER_RANGE,データに問題が見つかりました。直前の保存から再開してください。
@@ -2837,33 +2837,33 @@ ceramics_panel.lime.note.slaking,消化の温度は数えていません。乾�
 ceramics_panel.lime.note.carbonation,空気で固まる速さは、Oliveira（2021）の測定から計算しています。
 ceramics_panel.lime.note.strength,強さは、Sabin（1896）と NBS（1926）の測定の範囲の中だけで出します。範囲の外は評価できません（ゼロではありません）。水で固まる石灰の強さは、まだ評価できません。
 ceramics_panel.lime.predict,予測する強さ %s MPa
-ceramics_panel.tab.porcelain,磁器（仮）
-ceramics_panel.name.kaolin,カオリン（仮）
-ceramics_panel.name.flint,石英粉（仮）
-ceramics_panel.name.potash_feldspar,カリ長石（仮）
-ceramics_panel.name.soda_feldspar,ソーダ長石（仮）
-ceramics_panel.name.mica,白雲母（仮）
-ceramics_panel.name.whiting,白亜（仮）
-ceramics_panel.name.body,素地（仮）
-ceramics_panel.name.glaze,釉（仮）
-ceramics_panel.name.porcelain_piece,焼いた素地（仮）
-ceramics_panel.name.pegmatite,ペグマタイト（仮）
-ceramics_panel.porcelain.body,素地の配合（仮）
-ceramics_panel.porcelain.glaze,釉の配合（仮）
-ceramics_panel.porcelain.kaolin,カオリン %s g（仮）
-ceramics_panel.porcelain.flint,石英粉 %s g（仮）
-ceramics_panel.porcelain.potash_feldspar,カリ長石 %s g（仮）
-ceramics_panel.porcelain.soda_feldspar,ソーダ長石 %s g（仮）
-ceramics_panel.porcelain.mica,白雲母 %s g（仮）
-ceramics_panel.porcelain.whiting,白亜 %s g（仮）
-ceramics_panel.porcelain.weigh_body,素地を量る（仮）
-ceramics_panel.porcelain.weigh_glaze,釉を量る（仮）
-ceramics_panel.porcelain.body_guide,素地 %s g（仮）
-ceramics_panel.porcelain.glaze_guide,釉 %s g（仮）
-ceramics_panel.porcelain.fire_body,素地を焼く（仮）
-ceramics_panel.porcelain.fire_glaze,釉をかけて焼く（仮）
-ceramics_panel.porcelain.absorption,吸水を試す（仮）
-ceramics_panel.porcelain.observation,%s：%s。%s。%s。%s。（仮）
+ceramics_panel.tab.porcelain,磁器
+ceramics_panel.name.kaolin,カオリン
+ceramics_panel.name.flint,石英粉
+ceramics_panel.name.potash_feldspar,カリ長石
+ceramics_panel.name.soda_feldspar,ソーダ長石
+ceramics_panel.name.mica,白雲母
+ceramics_panel.name.whiting,白亜
+ceramics_panel.name.body,素地
+ceramics_panel.name.glaze,釉
+ceramics_panel.name.porcelain_piece,焼いた素地
+ceramics_panel.name.pegmatite,ペグマタイト
+ceramics_panel.porcelain.body,素地の配合
+ceramics_panel.porcelain.glaze,釉の配合
+ceramics_panel.porcelain.kaolin,カオリン %s g
+ceramics_panel.porcelain.flint,石英粉 %s g
+ceramics_panel.porcelain.potash_feldspar,カリ長石 %s g
+ceramics_panel.porcelain.soda_feldspar,ソーダ長石 %s g
+ceramics_panel.porcelain.mica,白雲母 %s g
+ceramics_panel.porcelain.whiting,白亜 %s g
+ceramics_panel.porcelain.weigh_body,素地を量る
+ceramics_panel.porcelain.weigh_glaze,釉を量る
+ceramics_panel.porcelain.body_guide,素地 %s g
+ceramics_panel.porcelain.glaze_guide,釉 %s g
+ceramics_panel.porcelain.fire_body,素地を焼く
+ceramics_panel.porcelain.fire_glaze,釉をかけて焼く
+ceramics_panel.porcelain.absorption,吸水を試す
+ceramics_panel.porcelain.observation,%s：%s。%s。%s。%s。
 ceramics_panel.porcelain.condition.raw,焼けていない（乾いただけ）
 ceramics_panel.porcelain.condition.underfired,焼きが足りない
 ceramics_panel.porcelain.condition.mature,焼き締まった
@@ -2877,22 +2877,22 @@ ceramics_panel.porcelain.gloss.bare,釉なし
 ceramics_panel.porcelain.gloss.rough,ざらざらした釉
 ceramics_panel.porcelain.gloss.matt,つやのない釉
 ceramics_panel.porcelain.gloss.glossy,つやのある釉
-ceramics_panel.porcelain.absorption_result,%s：乾いた重さ %s g、煮て浸した重さ %s g、吸水率 %s %%（仮）
-ceramics_panel.porcelain.predict,予測する焼いた素地の重さ %s g（仮）
-ceramics_panel.porcelain.refusal.no_body,焼く素地がありません。先に素地を量ってください（仮）。
-ceramics_panel.porcelain.refusal.no_piece,焼いた素地がありません。先に素地を焼いてください（仮）。
-ceramics_panel.porcelain.refusal.no_glaze,釉がありません。先に釉を量ってください（仮）。
-ceramics_panel.porcelain.refusal.kiln_range,この温度か保持の時間は、窯で出せる範囲の外です（1526 ℃まで、72 時間まで）（仮）。
-ceramics_panel.porcelain.refusal.bloats,素地が膨れすぎて、この計算の範囲を超えます（仮）。
-ceramics_panel.porcelain.refusal.too_much_glaze,釉が多すぎて、素地から流れ落ちます（仮）。
-ceramics_panel.porcelain.refusal.not_glazable,釉は、焼いた、釉のかかっていない素地にだけかけられます（仮）。
-ceramics_panel.porcelain.refusal.unsupported,この材料は、素地の計算で扱えません（仮）。
-ceramics_panel.porcelain.refusal.occupied,容器が使用中です（仮）。
-ceramics_panel.porcelain.note.liquid,長石が溶けたガラスの量は、暫定の設定から決めています。出典のある実測の液相線ではありません（仮）。
-ceramics_panel.porcelain.note.absorption,吸水率は暫定の計算です。実測の磁器との照らし合わせは、順序と桁だけです（仮）。
-ceramics_panel.porcelain.note.glaze,釉は素地の表面を封じるだけで、膨張の差によるひび（貫入）は評価していません（仮）。
-ceramics_panel.porcelain.note.amount,釉の量は、焼いた素地の質量の 1〜12 % の範囲です（仮）。
-ceramics_panel.porcelain.note.heat,焼成の熱は評価せず、元素と質量の収支だけを数えています（仮）。
+ceramics_panel.porcelain.absorption_result,%s：乾いた重さ %s g、煮て浸した重さ %s g、吸水率 %s %%
+ceramics_panel.porcelain.predict,予測する焼いた素地の重さ %s g
+ceramics_panel.porcelain.refusal.no_body,焼く素地がありません。先に素地を量ってください。
+ceramics_panel.porcelain.refusal.no_piece,焼いた素地がありません。先に素地を焼いてください。
+ceramics_panel.porcelain.refusal.no_glaze,釉がありません。先に釉を量ってください。
+ceramics_panel.porcelain.refusal.kiln_range,この温度か保持の時間は、窯で出せる範囲の外です（1526 ℃まで、72 時間まで）。
+ceramics_panel.porcelain.refusal.bloats,この条件では素地が膨れすぎて、計算できる範囲を超えます。
+ceramics_panel.porcelain.refusal.too_much_glaze,釉が多すぎて、素地から流れ落ちます。
+ceramics_panel.porcelain.refusal.not_glazable,釉は、焼いた、釉のかかっていない素地にだけかけられます。
+ceramics_panel.porcelain.refusal.unsupported,この材料は素地に使えません。
+ceramics_panel.porcelain.refusal.occupied,容器が使われています。
+ceramics_panel.porcelain.note.liquid,長石が溶けてできるガラスの量は、暫定の設定から決めています。
+ceramics_panel.porcelain.note.absorption,吸水率は暫定の計算です。実測の磁器との照らし合わせは、順序と桁だけです。
+ceramics_panel.porcelain.note.glaze,釉は素地の表面を封じるだけで、膨張の差によるひび（貫入）は評価していません。
+ceramics_panel.porcelain.note.amount,釉の量は、焼いた素地の質量の 1〜12 % の範囲です。
+ceramics_panel.porcelain.note.heat,焼成の熱は評価せず、元素と質量の収支だけを数えています。
 saved_text.ceramics.glass_melt,ガラスの溶融（{temperature} ℃、{minutes} 分）
 saved_text.ceramics.glass_form,成形（{temperature} ℃）
 saved_text.ceramics.glass_anneal,徐冷（{temperature} ℃、{minutes} 分）
@@ -2906,11 +2906,11 @@ saved_text.ceramics.prediction_strength,予測する強さ {value} MPa
 saved_text.ceramics.rationale_glass_mass,ガラスの重さの測定
 saved_text.ceramics.rationale_calcine,焼成の試験
 saved_text.ceramics.rationale_strength,強度の試験
-saved_text.ceramics.porcelain_fire,素地の焼成（{temperature} ℃、{minutes} 分）（仮）
-saved_text.ceramics.porcelain_glaze,釉の焼成（{temperature} ℃、{minutes} 分）（仮）
-saved_text.ceramics.porcelain_absorption,磁器の吸水の試験（仮）
-saved_text.ceramics.prediction_porcelain_mass,予測する焼いた素地の重さ {value} g（仮）
-saved_text.ceramics.rationale_porcelain_mass,焼いた素地の重さの測定（仮）
+saved_text.ceramics.porcelain_fire,素地の焼成（{temperature} ℃、{minutes} 分）
+saved_text.ceramics.porcelain_glaze,釉の焼成（{temperature} ℃、{minutes} 分）
+saved_text.ceramics.porcelain_absorption,磁器の吸水の試験
+saved_text.ceramics.prediction_porcelain_mass,予測する焼いた素地の重さ {value} g
+saved_text.ceramics.rationale_porcelain_mass,焼いた素地の重さの測定
 ceramics_panel.name.mortar,モルタル
 ceramics_panel.lime.front,壊した面にフェノールフタレインを吹くと、表面から %s mm は色が変わりません（炭酸化した部分）。
 works.kiln.heat_short,窯の熱が足りず、生産が落ちています。
@@ -6560,7 +6560,7 @@ planet.resource.zinc_ore,閃亜鉛鉱
 planet.resource.tin_ore,錫石
 planet.resource.mercury_ore,辰砂
 planet.resource.silver_ore,銀鉱石
-planet.resource.feldspar_ore,長石の鉱石（仮）
+planet.resource.feldspar_ore,長石の鉱石
 chem_panel.title,化学の実験
 adv_panel.refusal.unsupported,この試料の成分は、この実験では扱えません。
 location_study.build_controls.silicon_metal,金属ケイ素
