@@ -379,12 +379,18 @@ impl EconomySession {
                 map,
             } = self.remote(n)?;
             let mut next = self.live()?.clone();
+            // RES3a: the exact solutes of a water sample.
+            let mut solutes = None;
             world.request_survey_with(x_m, z_m, true, |region, position, liters| {
-                let parcel = runtime
-                    .extract_surface_water(region, position, liters)
+                let (parcel, drawn) = runtime
+                    .extract_surface_water_solutes(region, position, liters)
                     .map_err(regional_error)?;
+                solutes = Some(drawn);
                 region.surface_water_sample(position, parcel).map_err(err)
             })?;
+            if let Some(solutes) = solutes {
+                world.set_last_sample_solutes(solutes)?;
+            }
             if let Some(ore) = world.last_sample_ore()? {
                 runtime.record_ore_survey(&ore).map_err(regional_error)?;
             }
@@ -1677,6 +1683,116 @@ mod tests {
         world.validate_samples().unwrap();
         let saved = serde_json::to_string(&world.ledger()).unwrap();
         assert!(saved.contains("received_day"));
+    }
+
+    /// RES3a: take a 10 L sample of region 2's lake with its exact solutes.
+    fn take_lake_sample(planet: &mut World, ledger: SampleLedger) -> SampleLedger {
+        let mut world = region_world(planet, 2, ledger).unwrap();
+        let mut runtime = planet.region(2).unwrap().industry().clone();
+        let minimum = world.region.truth().lakes()[0].minimum;
+        let at = world.region.truth().terrain().position(minimum).unwrap();
+        let mut solutes = None;
+        world
+            .request_survey_with(
+                i64::from(at.x_m),
+                i64::from(at.z_m),
+                true,
+                |region, position, liters| {
+                    let (parcel, drawn) = runtime
+                        .extract_surface_water_solutes(region, position, liters)
+                        .map_err(regional_error)?;
+                    solutes = Some(drawn);
+                    region.surface_water_sample(position, parcel).map_err(err)
+                },
+            )
+            .unwrap();
+        world.set_last_sample_solutes(solutes.unwrap()).unwrap();
+        let ledger = world.ledger();
+        let (region, industry) = (world.region, runtime);
+        planet
+            .with_region(2, |r, i, _| {
+                *r = region;
+                *i = industry;
+                Ok(())
+            })
+            .unwrap();
+        ledger
+    }
+
+    #[test]
+    fn a_water_sample_keeps_its_exact_solutes_and_waits_for_the_central_laboratory() {
+        let (mut planet, _) = port_planet();
+        let mut ledger = take_lake_sample(&mut planet, SampleLedger::default());
+        assert!(serde_json::to_string(&ledger).unwrap().contains("solutes"));
+        advance(&mut planet, &mut ledger, SURVEY_DAYS + 14);
+        let world = region_world(&planet, 2, ledger.clone()).unwrap();
+        assert_eq!(world.bench_water_lot(1).err(), Some("not_reported"));
+        advance(&mut planet, &mut ledger, 1);
+        let mut world = region_world(&planet, 2, ledger.clone()).unwrap();
+        // Not a land sample for the other benches; a water lot for this one.
+        assert_eq!(world.bench_sample_lot(1).err(), Some("water"));
+        let lot = world.bench_water_lot(1).unwrap();
+        assert!(!lot.coarse);
+        assert!((lot.liters - 10.0).abs() < 1e-9);
+        let total: f64 =
+            lot.composition.salts_mg_per_l.values().sum::<f64>() + lot.composition.other_mg_per_l;
+        assert!(total > 0.0, "a lake is not distilled water");
+        world.mark_sample_transferred(1).unwrap();
+        assert_eq!(world.bench_water_lot(1).err(), Some("already_received"));
+        world.validate_samples().unwrap();
+    }
+
+    #[test]
+    fn a_water_sample_of_an_earlier_save_has_no_solutes_and_keeps_its_bytes() {
+        let (mut planet, _) = port_planet();
+        let mut ledger = take_lake_sample(&mut planet, SampleLedger::default());
+        // The same ledger as an earlier build wrote it: no `solutes`.
+        let mut value = serde_json::to_value(&ledger).unwrap();
+        let mut stripped = 0;
+        value
+            .pointer_mut("/samples")
+            .and_then(|s| s.as_array_mut())
+            .unwrap()
+            .iter_mut()
+            .for_each(|held| {
+                stripped += held.as_object_mut().unwrap().remove("solutes").is_some() as u32;
+            });
+        assert_eq!(stripped, 1);
+        ledger = serde_json::from_value(value.clone()).unwrap();
+        // It writes back exactly what it read (the same JSON, no new field).
+        let again = serde_json::to_string(&ledger).unwrap();
+        assert!(!again.contains("solutes"));
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&again).unwrap(),
+            value
+        );
+        advance(&mut planet, &mut ledger, SURVEY_DAYS + 15);
+        assert!(!serde_json::to_string(&ledger).unwrap().contains("solutes"));
+        let world = region_world(&planet, 2, ledger).unwrap();
+        let lot = world.bench_water_lot(1).unwrap();
+        assert!(lot.coarse);
+        world.validate_samples().unwrap();
+    }
+
+    #[test]
+    fn a_station_water_sample_is_sent_like_a_land_sample() {
+        let (mut planet, _) = port_planet();
+        planet.establish(2, BaseKind::ResearchStation).unwrap();
+        let mut ledger = take_lake_sample(&mut planet, SampleLedger::default());
+        advance(&mut planet, &mut ledger, SURVEY_DAYS);
+        let mut world = region_world(&planet, 2, ledger.clone()).unwrap();
+        assert_eq!(world.bench_water_lot(1).err(), Some("at_station"));
+        let arrive = world.ship_sample(1, 15, 3).unwrap();
+        assert_eq!(arrive, planet.day() + 15);
+        assert_eq!(world.bench_water_lot(1).err(), Some("in_transit"));
+        ledger = world.ledger();
+        advance(&mut planet, &mut ledger, 15);
+        assert!(
+            region_world(&planet, 2, ledger)
+                .unwrap()
+                .bench_water_lot(1)
+                .is_ok()
+        );
     }
 
     #[test]

@@ -94,6 +94,25 @@ impl EconomySession {
             .bench_sample_lot(id)
     }
 
+    /// RES3a: the water sample as a lot for the water bench, once it is at the
+    /// central laboratory. Refusals: `not_reported`, `already_received`,
+    /// `land`, `at_station`, `in_transit`.
+    pub(crate) fn remote_water_lot(
+        &self,
+        region: i64,
+        survey_id: i64,
+    ) -> Result<crate::world_session::WaterLot, &'static str> {
+        let n = region_arg(region).map_err(|_| "not_reported")?;
+        if n == HOME_REGION {
+            return Err("not_reported");
+        }
+        let id = u64::try_from(survey_id).map_err(|_| "not_reported")?;
+        self.remote(n)
+            .map_err(|_| "not_reported")?
+            .world
+            .bench_water_lot(id)
+    }
+
     /// Record that the sample went to a bench (once); commits the region's
     /// samples with the economy document.
     pub(crate) fn mark_remote_sample_transferred(
@@ -121,6 +140,24 @@ impl EconomySession {
     #[func]
     fn remote_bench_samples(&self) -> VarDictionary {
         response(self.remote_samples_value())
+    }
+
+    /// RES3a: the water samples of regions 2.. not yet on the water bench, as
+    /// `remote_bench_samples` lists the land ones: `{"ok", "samples":
+    /// [{region, id, day, reported, place, arrive_day}]}`.
+    #[func]
+    fn remote_water_samples(&self) -> VarDictionary {
+        response((|| {
+            let mut samples = Vec::new();
+            let regions: Vec<_> = self.live()?.region_samples.keys().copied().collect();
+            for n in regions.into_iter().filter(|&n| n != HOME_REGION) {
+                for mut sample in self.remote(n)?.world.water_samples() {
+                    sample["region"] = json!(n);
+                    samples.push(sample);
+                }
+            }
+            Ok(json!({"ok": true, "samples": samples}))
+        })())
     }
 
     /// RES2b: the journeys of the land samples of regions 2.. for the

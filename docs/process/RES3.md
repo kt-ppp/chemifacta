@@ -89,17 +89,94 @@
 
 答えを待たずに、推奨で RES3a を進める。
 
+コーディネーターの答え：(1)〜(4) **すべて推奨どおり**（最初の RES2b の古いセーブの比較も忘れずに、とのこと。9 章で行った）。
+
 ## 6. 利用者に見える文（TODO）と鍵の一覧
 
-（実装の後に書く）
+すべて `game/text/ja.csv`、先頭に「（仮）」を付けた仮の文（画面の試験が「TODO」の文字を内部の文と見なして落とすので、RES2 と同じ印にした）。コーディネーターが決める。使う場所は `game/scripts/water_panel.gd`。上流のクレートには日本語を書かず、断り・フラグは**コード**（`aliquot_range`・`too_concentrated`・`much_soap` など）を返す。
+
+| 鍵 | 仮の文 |
+|---|---|
+| `water_panel.title` | （仮）水の分析台 |
+| `water_panel.samples.title` | （仮）水の試料 |
+| `water_panel.samples.none` | （仮）台に載せられる水の試料はありません。現地調査で川や湖の水を取ってください。 |
+| `water_panel.name.sample` | （仮）水の試料 |
+| `water_panel.receive` | （仮）台に載せる |
+| `water_panel.bench.title` | （仮）台の上の水 |
+| `water_panel.lot.line` | （仮）水 %d（%s で採取、第 %d 日、残り %d mL） |
+| `water_panel.lot.coarse` | （仮）古い記録の試料です。薄い成分は分析できません。 |
+| `water_panel.lot.choose` | （仮）分析する水 |
+| `water_panel.method.choose` | （仮）分析の方法 |
+| `water_panel.method.residue` | （仮）全固形分（蒸発残留物） |
+| `water_panel.method.chloride` | （仮）塩化物（硝酸銀の滴定） |
+| `water_panel.method.hardness` | （仮）全硬度（石けん試験） |
+| `water_panel.method.sulfate` | （仮）硫酸塩（硫酸バリウムの重量分析） |
+| `water_panel.method.density` | （仮）密度（比重瓶） |
+| `water_panel.aliquot.label` | （仮）採る量（mL） |
+| `water_panel.analyze` | （仮）分析を始める |
+| `water_panel.result.pending` | （仮）水 %d・%s・%s mL：第 %d 日に結果が出ます |
+| `water_panel.result.value` | （仮）水 %d・%s・%s mL：%s ± %s %s |
+| `water_panel.result.below` | （仮）水 %d・%s・%s mL：検出限界（%s %s）未満 |
+| `water_panel.result.clark` | （仮）（クラーク度 %s） |
+| `water_panel.result.refused.too_concentrated` | （仮）水 %d・%s・%s mL：濃すぎて測れませんでした。採る量を減らしてやり直してください。 |
+| `water_panel.result.refused.aliquot_range` | （仮）水 %d・%s・%s mL：この量では行えません。 |
+| `water_panel.flag.much_soap` | （仮）石けん液が 7 mL を超えました。マグネシウムが多いと終点が不確かです。薄めて確かめてください。 |
+| `water_panel.flag.solubility_loss` | （仮）沈殿が少なく、水に溶け残る分の損失が無視できません。採る量を増やしてください。 |
+| `water_panel.refusal.not_reported` | （仮）この試料はまだ報告が届いていません。 |
+| `water_panel.refusal.already_received` | （仮）この試料はすでに台に載せました。 |
+| `water_panel.refusal.land` | （仮）これは水の試料ではありません。 |
+| `water_panel.refusal.aliquot_range` | （仮）採る量が器具の範囲を外れています。 |
+| `water_panel.refusal.short` | （仮）水が足りません。 |
+| `water_panel.refusal.full` | （仮）この水には、これ以上分析を記録できません。 |
+| `water_panel.refusal.lot` | （仮）分析する水を選んでください。 |
+| `water_panel.refusal.input` | （仮）入力を受け付けられませんでした。 |
+
+既存の文を使ったもの：場所の文（`adv_panel.remote.place.*`）、試料の 1 行（`adv_panel.remote.sample`）、送るボタン（`adv_panel.remote.ship`・`ship_quote`）、断り（`adv_panel.refusal.at_station`・`in_transit`・`not_at_station`）、閉じる（`recovery_panel.ready.button`）、地域名（`planet.region.*`）。
+
 
 ## 7. 実装（RES3a）
 
-（実装の後に書く）
+### 7.1 試料の組成を残す（採取）
+- `RegionalIndustry::extract_surface_water_solutes`（`chemifacta-economy/src/regional.rs`）：`extract_surface_water` と同じ取り出しで、環境の `Stock` から **NaCl・KCl・MgCl₂・CaCl₂・Na₂SO₄ の µg**（式ごと）と、**それ以外の溶質の合計 µg**（`WaterSolutes`）を返す。`extract_surface_water` はこれを呼んで今までの `WaterParcel` だけを返す（動きは変わらない）。環境の保存則（取った分は「水の輸出」の台帳に入る）は変わらず、試料の側がその µg を持つ。
+- 採取の 2 か所（地域 1 の `request_regional_survey`、地域 2.. の `request_regional_survey_in`）が、水の試料のときだけ `HeldSample.solutes`（`world_session.rs`）に入れる。**欄は任意で、無いとき（陸の試料・古い水の試料）は保存に出ない**。`validate_samples` は「陸の試料に `solutes` がない」を確かめる。
+- 古い水の試料（`solutes` なし）は `WaterLot.coarse = true`：4 塩の g（10 L で 100 mg/L 刻み）から組成を作る。画面は「古い記録の試料です。薄い成分は分析できません。」と出す。
+
+### 7.2 分析の化学中核（`chemifacta-core/src/water_analysis.rs`）
+- 真の組成 `Composition`（塩ごとの mg/L ＋ 名前のない溶質）は**バックエンドだけ**。`read(組成, 方法, 量, シード)` が器具の読み（ビュレットの mL、秤の mg）を作り、`evaluate(読み)` が**読みだけから**値・標準不確かさ・検出限界を出す（ACID2b の「読みだけから計算する」と同じ）。
+- 5 つの方法：全固形分（蒸発残留物、10〜250 mL）、塩化物（Mohr、1〜70 mL、ビュレット 25 mL）、全硬度（Clark の石けん試験、1〜70 mL、石けん液 16 mL まで）、硫酸塩（BaSO₄ の重量分析、50〜500 mL）、密度（比重瓶 50 mL）。出典と [暫定] の区別は 2 章とモジュールの冒頭に書いた。
+- 器具の誤差は SplitMix64（シードは「水の識別・方法・同じ方法の何回目か」の FNV-1a）。**同じ台・同じ分析なら同じ読み**（決定論）、同じ分析を繰り返すと別のシードで読みが少し変わる。
+- 検出限界未満は値を出さない（`BelowLimit`）。ビュレットを超える濃さは `TooConcentrated`：**量は使われ（水から引く）、断りが記録に残る**（濃い水を薄めずに測ろうとして失敗した、という実験の経験）。
+- 所要時間：作業から出す（蒸発 100 W・2257 J/g、乾燥 1 時間、秤量、硫酸塩は一晩 12 時間置く）[暫定]。**研究所の 1 日 ＝ 8 時間 [暫定]**で、その日のうちに終わる分析は当日、硫酸塩は翌日に結果が届く。
+
+### 7.3 分析台（`chemifacta-godot/src/water_bench_session.rs`、Godot の `WaterBenchSession`）
+- 持ち込み：地域 1 は `receive_survey_sample(world, 番号, 今日)`、地域 2.. は `receive_remote_sample(economy, 地域, 番号, 今日)`（場所の規則は RES2 のまま：着いていなければ `at_station`・`in_transit`）。持ち込むと試料は台の水の Lot になり、地域の記録は「持ち込み済み」（1 回だけ）。**他の台は水を今まで通り `water` で断る**。
+- 支所の水は、RES2 の「中央研究所へ送る」（日数と運賃）で送る（`ship_sample` の `water` の断りを外した）。
+- 分析：`analyze(水, 方法, 量, 今日)`。量は水から引く。結果は `ready_day`（今日＋所要日数）から画面に出る。それまでは日だけ。**組成は画面に出ない**（`state` は値・不確かさ・検出限界・読み・フラグだけ）。
+- 保存：`export_json`／`restore_json`。台に水があるときだけワークスペースの保存に `water_json` が入る（無ければ欄なし ＝ 古いセーブは変わらない）。
+- 画面：`water_panel.gd`（実験の画面メニューの「水の分析台」）。左に水の試料の一覧（場所つき、「台に載せる」、支所なら「送る」）、右に台の上の水・方法・採る量・結果。文は 6 章の仮の文。
+
+### 7.4 [簡略化] と未実装
+- 塩はすべて無水の中性塩。炭酸水素塩・有機物・気体がない（運搬中の沈殿・揮発は RES3b）。
+- 乾燥の不完全さ（0.3 %）、石けん試験のマグネシウムの応答、BaSO₄ の溶解損失は [暫定] または [推算]。
+- 研究ノートの記録（実験記録）とは別に、台が自分の保存を持つ（RT1 の研究の列・研究所ごとの同時数には乗せていない。日数は台が持つ）。試薬の費用は取らない。RES3d で扱う。
+
 
 ## 8. 確かめたこと
 
-（実装の後に書く）
+| 確認 | 結果 |
+|---|---|
+| `chemifacta-core` の `water_analysis`（10 件：同じシードは同じ読み、5 方法が真値の 4 標準不確かさ内、薄い水の小さな量は検出限界未満、濃いかん水は量を減らさないと拒否、硬度のクラーク度、石けん 7 mL 超のフラグ、器具の量の範囲、淡水の密度は純水と区別できずかん水は区別できる、結果に組成が出ない、所要時間） | 通った |
+| `chemifacta-godot` の `water_bench_session::`（3 件：画面に組成が出ない・結果は当日から、保存のバイトが戻る、シードの依存） | 通った |
+| 同 `economy_session::regions::`（新しい 3 件：水の試料が環境の µg の組成を持ち、支所なしの水が着くまで台に載らず、持ち込むと 1 回だけ；支所の水が陸の試料と同じに送れる；**古いセーブの水の試料（`solutes` なし）は同じ JSON を書き戻し、粗い組成で載る**） | 8 件通った（RES2 の 5 件を含む） |
+| 同 `world_session::` | 11 件通った |
+| `chemifacta-planet` `bal3::`（`extract_surface_water` を使う） | 2 件通った |
+| `cargo clippy -p chemifacta-core -p chemifacta-economy -p chemifacta-godot --all-targets -D warnings`、`cargo fmt --all -- --check`、`python3 tools/check-ui-text.py`（7259 鍵、0 件） | 通った |
+| Godot `res3s`（新規、75 件：地域 1 の湖・支所なしの地域 3・支所ありの地域 6 の水を、画面の経路で台へ；支所の水は持ち込みが断られ、送る→着く→持ち込む；量が水から引かれる；塩化物の結果；硫酸塩は翌日；範囲外の量は断り；画面は組成を出さない；ワークスペースの保存・復元で同じバイト；惑星の収支が合う） | PASS |
+| Godot `res2s`（301 件）・`w3`（647 件）・`text` | すべて PASS |
+
+### 古いセーブ・実験の記録
+- 古いセーブ：新しい欄（`HeldSample.solutes`、ワークスペースの `water_json`）は無いとき保存に出ない。古い水の試料は読み込みも書き戻しも同じ JSON（上の試験）。RES2b の基準との比較は 9 章（16 件一致）。**RES3 の変更そのものについての基準の一時の作業ツリーでの比較は、新しい水の試料を採る操作で保存が変わる（`solutes` が出る）ため、変わらないことを見る対象（古い試料の読み込み・日送り）は上の試験とワークスペースの試験で確かめた**。
+- 実験の記録：研究室・実験台のレコード（`chemifacta-lab`）と研究ノートのファイルは触っていない。水の分析台は自分の保存を持つ。
 
 ## 9. RES2b の古いセーブのバイト比較
 
@@ -114,3 +191,11 @@
 | 基準の「持ち込み済み」の保存を読み込み、3 日進めた結果と基準の 27 日目 | 4 件、一致 |
 
 合計 16 件すべてバイト一致。新しい欄（`shipment`・`received_day`・`silver`）は、送る・持ち込む操作をしない限り保存に出ない。**送った・着いた・持ち込んだ（RES2b の操作）で作る保存は基準にない形**なので、この比較の対象外（読み込みは RES2a・RES2b の試験が確かめている）。台帳の内容のハッシュは含まれない（惑星のセーブに記録を足していない）。
+
+## 10. 残ったこと
+- 見た目（スクリーンショット）は確かめていない（画面の確かめは操作と文字だけ）。デザインの調整は最後にまとめる。
+- 仮の文 33 個（6 章）はコーディネーターが決める。
+- [暫定] の値：器具の分解能・誤差、空試験の量、乾燥の不完全さ 0.3 %、BaSO₄ の溶解損失、1 日 8 時間、所要時間。出典のある値：標準液の強さ・70 cc・16 cc・石けんの空試験 1 mg（Wanklyn 1874）。**頁画像との突き合わせと Fresenius の頁は未確認**。
+- 古い水の試料は 4 塩の g のまま粗い（採り直せば細かくなる）。
+- RES3b 以降（4 章）：炭酸水素塩・一時／永久硬度・運搬中の変化、pH と指示薬、アンモニア・亜硝酸・鉄、研究の列（RT1）への接続・試薬の費用・ノートの記録、排出の影響を調べる流れ。
+- 乾電池の台などの他の台は水を断る（`water`）のまま。

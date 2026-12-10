@@ -60,4 +60,5 @@ pub mod species;
 pub mod sulfuric_acid;
 pub mod thermo;
 pub mod units;
+pub mod water_analysis;
 pub mod works_bridge;

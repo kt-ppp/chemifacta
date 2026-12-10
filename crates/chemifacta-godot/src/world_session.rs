@@ -96,6 +96,12 @@ struct HeldSample {
     /// their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     received_day: Option<u64>,
+    /// RES3a: the exact solutes of a water sample (micrograms), taken from
+    /// the environment when the sample was drawn. Omitted for land samples
+    /// and for every water sample of an earlier save, so earlier saves keep
+    /// their bytes (their composition is the parcel's grams).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    solutes: Option<chemifacta_economy::regional::WaterSolutes>,
 }
 
 /// RES2: the journey of a station's sample to the central laboratory.
@@ -107,6 +113,15 @@ struct Shipment {
     /// RES2b: the freight paid (silver). Omitted when not recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     silver: Option<u64>,
+}
+
+/// RES3a: what the water bench takes from a water sample.
+pub(crate) struct WaterLot {
+    pub(crate) liters: f64,
+    pub(crate) composition: chemifacta_core::water_analysis::Composition,
+    pub(crate) taken_day: u64,
+    /// Only the grams of four salts were kept (a sample of an earlier save).
+    pub(crate) coarse: bool,
 }
 
 /// RES2: where a held sample is.
@@ -183,6 +198,57 @@ impl HeldSample {
     fn data(&self) -> Result<SampleData, String> {
         let value = serde_json::to_value(&self.sample).map_err(reason)?;
         serde_json::from_value(value).map_err(reason)
+    }
+
+    /// RES3a: the water of the sample as a bench lot. With the exact solutes
+    /// kept at sampling the composition is exact (micrograms); an earlier
+    /// sample has only the grams of its four salts (`coarse`).
+    fn water_lot(&self) -> Result<WaterLot, &'static str> {
+        use chemifacta_core::water_analysis::{Composition, Salt};
+        let water = self
+            .data()
+            .map_err(|_| "not_reported")?
+            .water
+            .ok_or("land")?;
+        let liters = water.water.0 as f64;
+        if liters <= 0.0 {
+            return Err("not_reported");
+        }
+        let salt_of = |formula: &str| match formula {
+            "NaCl" => Some(Salt::NaCl),
+            "KCl" => Some(Salt::KCl),
+            "MgCl2" => Some(Salt::MgCl2),
+            "CaCl2" => Some(Salt::CaCl2),
+            "Na2SO4" => Some(Salt::Na2SO4),
+            _ => None,
+        };
+        let mut composition = Composition::default();
+        let coarse = self.solutes.is_none();
+        if let Some(solutes) = &self.solutes {
+            for (formula, ug) in &solutes.salts_ug {
+                if let Some(salt) = salt_of(formula) {
+                    // 1 µg = 0.001 mg
+                    composition
+                        .salts_mg_per_l
+                        .insert(salt, *ug as f64 / 1000.0 / liters);
+                }
+            }
+            composition.other_mg_per_l = solutes.other_ug as f64 / 1000.0 / liters;
+        } else {
+            for (substance, grams) in water.salts.components() {
+                if let Some(salt) = salt_of(substance.formula()) {
+                    composition
+                        .salts_mg_per_l
+                        .insert(salt, grams.0 as f64 * 1000.0 / liters);
+                }
+            }
+        }
+        Ok(WaterLot {
+            liters,
+            composition,
+            taken_day: self.requested_day,
+            coarse,
+        })
     }
 
     fn report(&self) -> Result<SurveyReport, String> {
@@ -383,6 +449,7 @@ impl WorldState {
             transferred: false,
             shipment: None,
             received_day: None,
+            solutes: None,
         };
         held.report()?;
         self.region = region;
@@ -476,6 +543,62 @@ impl WorldState {
             })
     }
 
+    /// RES3a: keep the exact solutes of the water sample just drawn.
+    pub(crate) fn set_last_sample_solutes(
+        &mut self,
+        solutes: chemifacta_economy::regional::WaterSolutes,
+    ) -> Result<(), String> {
+        let held = self.samples.last_mut().ok_or("sample")?;
+        ensure(!held.sample.is_land(), "sample")?;
+        held.solutes = Some(solutes);
+        Ok(())
+    }
+
+    /// RES3a: a water sample as a lot for the water bench, or why not
+    /// (`not_reported`, `already_received`, `land`, `at_station`,
+    /// `in_transit`). The composition is the backend's own: it never reaches
+    /// the screen except through an assay.
+    pub(crate) fn bench_water_lot(&self, id: u64) -> Result<WaterLot, &'static str> {
+        let held = self
+            .samples
+            .iter()
+            .find(|h| h.id == SurveyId(id))
+            .ok_or("not_reported")?;
+        if held.transferred {
+            return Err("already_received");
+        }
+        if !held.completed {
+            return Err("not_reported");
+        }
+        if held.sample.is_land() {
+            return Err("land");
+        }
+        match self.place(held) {
+            Place::Center => {}
+            Place::Station => return Err("at_station"),
+            Place::Transit(_) => return Err("in_transit"),
+        }
+        held.water_lot()
+    }
+
+    /// RES3a: the water samples not yet on the water bench (region 1: every
+    /// reported one; a remote region: with the place of each).
+    pub(crate) fn water_samples(&self) -> Vec<Value> {
+        self.samples
+            .iter()
+            .filter(|h| !h.transferred && !h.sample.is_land())
+            .map(|h| {
+                let (place, arrive) = match self.place(h) {
+                    Place::Center => ("center", 0),
+                    Place::Station => ("station", 0),
+                    Place::Transit(day) => ("transit", day),
+                };
+                json!({"id": h.id.0, "day": h.requested_day, "reported": h.completed,
+                    "place": place, "arrive_day": arrive})
+            })
+            .collect()
+    }
+
     /// MET1c: the sample as a lot for the metallurgy bench, or why not
     /// (`not_reported`, `already_received`, `water`, `unsupported`).
     pub(crate) fn bench_sample_lot(
@@ -548,7 +671,7 @@ impl WorldState {
             .collect()
     }
 
-    /// RES2 「中央研究所へ送る」: a reported land sample kept at the station
+    /// RES2 「中央研究所へ送る」: a reported sample (RES3a: land or water) kept at the station
     /// starts its journey of `days` days. Refusals: `not_reported`,
     /// `already_received`, `water`, `not_at_station`.
     pub(crate) fn ship_sample(
@@ -570,9 +693,6 @@ impl WorldState {
             }
             if !held.completed {
                 return Err("not_reported");
-            }
-            if !held.sample.is_land() {
-                return Err("water");
             }
             if !self.remote || self.place(held) != Place::Station {
                 return Err("not_at_station");
@@ -705,6 +825,10 @@ impl WorldState {
                     crate::translation::source("RUST_WORLD_ERROR_SURVEY_STATUS"),
                 )?;
             }
+            ensure(
+                held.solutes.is_none() || !held.sample.is_land(),
+                crate::translation::source("RUST_WORLD_ERROR_SURVEY_STATUS"),
+            )?;
             if let Some(day) = held.received_day {
                 ensure(
                     self.remote
@@ -1408,6 +1532,13 @@ impl WorldSession {
             .bench_sample_lot(id)
     }
 
+    pub(crate) fn bench_water_lot(&self, id: u64) -> Result<WaterLot, &'static str> {
+        self.state
+            .as_ref()
+            .ok_or("not_reported")?
+            .bench_water_lot(id)
+    }
+
     pub(crate) fn mark_sample_transferred(&mut self, id: u64) -> Result<(), String> {
         self.state
             .as_mut()
@@ -2071,6 +2202,7 @@ mod tests {
             transferred: false,
             shipment: None,
             received_day: None,
+            solutes: None,
         };
         let report = held.report().unwrap();
         let measured = report

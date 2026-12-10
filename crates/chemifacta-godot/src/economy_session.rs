@@ -1544,12 +1544,18 @@ impl EconomySession {
                 .regional
                 .clone()
                 .ok_or(crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION"))?;
+            // RES3a: the exact solutes of a water sample.
+            let mut solutes = None;
             snapshot.request_survey_with(x_m, z_m, true, |region, position, liters| {
-                let parcel = runtime
-                    .extract_surface_water(region, position, liters)
+                let (parcel, drawn) = runtime
+                    .extract_surface_water_solutes(region, position, liters)
                     .map_err(regional_error)?;
+                solutes = Some(drawn);
                 region.surface_water_sample(position, parcel).map_err(err)
             })?;
+            if let Some(solutes) = solutes {
+                snapshot.set_last_sample_solutes(solutes)?;
+            }
             if let Some(ore) = snapshot.last_sample_ore()? {
                 runtime.record_ore_survey(&ore).map_err(regional_error)?;
             }
