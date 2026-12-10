@@ -43,6 +43,7 @@ mod scenario;
 mod soap_session;
 mod sulfuric_session;
 mod translation;
+mod water_bench_session;
 mod world_session;
 
 struct ChemifactaExtension;

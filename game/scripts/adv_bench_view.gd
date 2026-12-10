@@ -60,6 +60,9 @@ const REFUSALS := {
 	"unsupported": "adv_panel.refusal.unsupported",
 	"not_reported": "metallurgy_panel.refusal.not_reported",
 	"already_received": "metallurgy_panel.refusal.already_received",
+	"at_station": "adv_panel.refusal.at_station",
+	"in_transit": "adv_panel.refusal.in_transit",
+	"not_at_station": "adv_panel.refusal.not_at_station",
 	"water": "metallurgy_panel.refusal.water",
 	"nickel_roast_temperature": "adv_panel.refusal.roast_temperature",
 	"nickel_over_roasted": "adv_panel.refusal.over_roasted",
@@ -124,6 +127,10 @@ var container_list: VBoxContainer
 var warehouse_choice: OptionButton
 var warehouse_grams: SpinBox
 var survey_choice: OptionButton
+## RES2: samples taken in the other regions (value: {region, id, place}).
+var remote_choice: OptionButton
+var remote_receive_button: Button
+var remote_ship_button: Button
 var draft: Array = []
 var draft_rows: VBoxContainer
 var draft_estimate: Label
@@ -151,7 +158,7 @@ var _pending_text := ""
 static func refusal_text(response: Dictionary) -> String:
 	var error: Dictionary = response.get("error", {})
 	var code := str(error.get("code", ""))
-	if str(error.get("kind", "")) == "adv_bench" and REFUSALS.has(code):
+	if str(error.get("kind", "")) in ["adv_bench", "sample"] and REFUSALS.has(code):
 		var text := str(TranslationServer.translate(REFUSALS[code]))
 		if error.has("low_c"):
 			var window := [int(error.low_c), int(error.high_c)]
@@ -333,6 +340,12 @@ func _build_samples(parent: Control) -> void:
 		View.button(left, tr("adv_panel.receive.warehouse"), receive_warehouse).name = "AdvReceiveWarehouse"
 		survey_choice = _dropdown(View.row(left), "AdvSurvey")
 		View.button(left, tr("adv_panel.receive.survey"), receive_survey).name = "AdvReceiveSurvey"
+		remote_choice = _dropdown(View.row(left), "AdvRemoteSurvey")
+		remote_choice.item_selected.connect(func(_i: int): _enable_remote())
+		remote_ship_button = View.button(left, tr("adv_panel.remote.ship"), ship_remote)
+		remote_ship_button.name = "AdvShipRemote"
+		remote_receive_button = View.button(left, tr("adv_panel.receive.remote"), receive_remote)
+		remote_receive_button.name = "AdvReceiveRemote"
 		_note(left, "adv_panel.receive.note", "AdvReceiveNote")
 	left.add_child(HSeparator.new())
 	container_list = View.column(left)
@@ -1115,12 +1128,56 @@ func _render_ore() -> void:
 		for sample: Dictionary in surveyed.get("samples", []):
 			if bool(sample.get("reported", false)) and bool(sample.get("land", false)):
 				View.add_option(survey_choice, tr("metallurgy_panel.sample_survey") % [tr("metallurgy_panel.name.field_sample"), RegionWorkspace.region_name(HOME_REGION), int(sample.day)], str(int(sample.id)))
-	for control: OptionButton in [warehouse_choice, survey_choice]:
+	remote_choice.clear()
+	if SandboxWorkspace.active and SandboxWorkspace.session != null:
+		var elsewhere: Dictionary = SandboxWorkspace.session.remote_bench_samples()
+		for sample: Dictionary in elsewhere.get("samples", []):
+			if not bool(sample.get("reported", false)): continue
+			View.add_option(remote_choice, tr("adv_panel.remote.sample") % [tr("metallurgy_panel.name.field_sample"), RegionWorkspace.region_name(int(sample.region)), int(sample.day), _remote_place_text(sample)], {"region": int(sample.region), "id": int(sample.id), "place": str(sample.place)})
+	for control: OptionButton in [warehouse_choice, survey_choice, remote_choice]:
 		if control.item_count > 0: control.select(maxi(0, control.selected))
+	_enable_remote()
 	var receive_warehouse_button := find_child("AdvReceiveWarehouse", true, false) as Button
 	var receive_survey_button := find_child("AdvReceiveSurvey", true, false) as Button
 	if receive_warehouse_button != null and not _working: receive_warehouse_button.disabled = warehouse_choice.item_count == 0
 	if receive_survey_button != null and not _working: receive_survey_button.disabled = survey_choice.item_count == 0
+
+
+func _remote_place_text(sample: Dictionary) -> String:
+	match str(sample.place):
+		"center": return tr("adv_panel.remote.place.center")
+		"transit": return tr("adv_panel.remote.place.transit") % int(sample.arrive_day)
+	return tr("adv_panel.remote.place.station")
+
+
+## RES2: a sample at a station can be sent (with its days and freight), one at
+## the central laboratory can be taken onto the bench; one on the road, neither.
+func _enable_remote() -> void:
+	if remote_choice == null or remote_ship_button == null: return
+	var chosen: Variant = View.value(remote_choice)
+	var place := str(chosen.place) if chosen is Dictionary else ""
+	remote_ship_button.text = tr("adv_panel.remote.ship")
+	if place == "station" and SandboxWorkspace.session != null:
+		var quote: Dictionary = SandboxWorkspace.session.quote_sample_shipment(int(chosen.region))
+		if quote.get("ok", false): remote_ship_button.text = tr("adv_panel.remote.ship_quote") % [int(quote.days), int(quote.silver)]
+	remote_ship_button.disabled = _working or place != "station"
+	remote_receive_button.disabled = _working or place != "center"
+
+
+func ship_remote() -> Dictionary:
+	var chosen: Variant = View.value(remote_choice)
+	if not chosen is Dictionary or not Work.pending(key).is_empty(): return {"ok": false}
+	var response: Dictionary = SandboxWorkspace.session.ship_remote_sample(int(chosen.region), int(chosen.id))
+	_worked(response)
+	return response
+
+
+func receive_remote() -> Dictionary:
+	var chosen: Variant = View.value(remote_choice)
+	if not chosen is Dictionary or not Work.pending(key).is_empty(): return {"ok": false}
+	var response: Dictionary = session.receive_remote_sample(SandboxWorkspace.session, int(chosen.region), int(chosen.id))
+	_worked(response)
+	return response
 
 
 func receive_warehouse() -> Dictionary:

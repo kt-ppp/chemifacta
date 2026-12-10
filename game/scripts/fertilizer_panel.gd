@@ -14,6 +14,7 @@ const SavedText = preload("res://scripts/saved_text.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Work = preload("res://scripts/research_panel_work.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
+const Remote = preload("res://scripts/remote_samples.gd")
 const NitricView = preload("res://scripts/nitric_view.gd")
 
 const KEY := "fertilizer"
@@ -129,6 +130,7 @@ const PRODUCT_TAGS := ["superphosphate", "ammonium_sulfate"]
 var _seen_products: Dictionary = {}
 var titrate_grams: SpinBox
 var receive_button: Button
+var ship_button: Button
 
 var hcl_temperature: SpinBox
 var hcl_temperature_label: Label
@@ -329,6 +331,9 @@ func _build_samples(parent: Control) -> void:
 	receive_button = View.button(col, tr("metallurgy_panel.receive"), receive)
 	receive_button.name = "ReceiveSurvey"
 	receive_button.visible = false
+	ship_button = View.button(col, tr("adv_panel.remote.ship"), ship)
+	ship_button.name = "ShipRemoteSample"
+	ship_button.visible = false
 	col.add_child(HSeparator.new())
 	titrate_grams = _spin(col, tr("fertilizer_panel.titrate"), 0.0, 100.0, 0.5, 5.0, "TitrateGrams", "g")
 	var actions := View.row(col)
@@ -666,6 +671,11 @@ func _render_sources(bench_state: Dictionary) -> void:
 				items.append({"kind": "survey", "survey_id": int(survey.id), "label": label})
 				control.add_item(label)
 
+		if _role_allows_survey(role_key):
+			for entry: Dictionary in Remote.items(tr("metallurgy_panel.name.field_sample"), RegionWorkspace.region_name):
+				items.append(entry)
+				control.add_item(str(entry.label))
+
 		row["items"] = items
 		var index := 0
 		if not (role_key == "analysis_sample" and not items.is_empty() and str(items[0].get("tag", "")) == "superphosphate" and str(previous.get("tag", "")) != "superphosphate"):
@@ -730,7 +740,7 @@ func _selected_survey_row() -> Dictionary:
 	for row: Dictionary in _active_source_rows():
 		var control: OptionButton = row.sources
 		var items: Array = row.items
-		if control.selected >= 0 and control.selected < items.size() and str(items[control.selected].get("kind", "")) == "survey":
+		if control.selected >= 0 and control.selected < items.size() and str(items[control.selected].get("kind", "")) in ["survey", "remote"]:
 			return row
 	return {}
 
@@ -738,6 +748,11 @@ func _selected_survey_row() -> Dictionary:
 func _source_chosen() -> void:
 	if receive_button != null:
 		receive_button.visible = not _selected_survey_row().is_empty()
+	if ship_button != null:
+		var chosen := _selected_survey_row()
+		var item: Dictionary = chosen.items[chosen.sources.selected] if not chosen.is_empty() else {}
+		ship_button.visible = Remote.at_station(item)
+		ship_button.text = Remote.ship_text(item)
 	_refresh_estimates()
 
 
@@ -746,7 +761,11 @@ func receive() -> Dictionary:
 	if row.is_empty() or RegionWorkspace.session == null: return {"ok": false}
 	var control: OptionButton = row.sources
 	var item: Dictionary = row.items[control.selected]
-	var response: Dictionary = session.receive_survey_sample(RegionWorkspace.session, int(item.survey_id))
+	var response: Dictionary
+	if Remote.is_remote(item):
+		response = session.receive_remote_sample(SandboxWorkspace.session, int(item.region), int(item.survey_id))
+	else:
+		response = session.receive_survey_sample(RegionWorkspace.session, int(item.survey_id))
 	if response.get("ok", false):
 		var lot_id := str(response.get("lot", ""))
 		refresh()
@@ -755,6 +774,18 @@ func receive() -> Dictionary:
 				row.sources.select(idx)
 				break
 		_source_chosen()
+	else:
+		status.text = refusal_text(response)
+	return response
+
+
+## RES2b 「送る」: the sample of the row chosen goes to the central laboratory.
+func ship() -> Dictionary:
+	var row := _selected_survey_row()
+	if row.is_empty(): return {"ok": false}
+	var response := Remote.ship(row.items[row.sources.selected])
+	if response.get("ok", false):
+		refresh()
 	else:
 		status.text = refusal_text(response)
 	return response
@@ -769,7 +800,7 @@ func _resolve_row_lot(row: Dictionary, grams_override: float = -1.0) -> Dictiona
 	var kind := str(item.get("kind", ""))
 	if kind == "bench":
 		return {"ok": true, "id": str(item.id)}
-	if kind == "survey":
+	if kind == "survey" or kind == "remote":
 		var received := receive()
 		if not received.get("ok", false): return received
 		return {"ok": true, "id": str(received.get("lot", ""))}
@@ -1104,6 +1135,8 @@ func _worked(response: Dictionary) -> void:
 func refusal_text(response: Dictionary) -> String:
 	var error: Dictionary = response.get("error", {})
 	var code := str(error.get("code", ""))
+	var remote := Remote.refusal_text(response)
+	if not remote.is_empty(): return remote
 	if REFUSALS.has(code):
 		return tr(REFUSALS[code])
 	return str(error.get("message", tr("fertilizer_panel.refusal.input")))

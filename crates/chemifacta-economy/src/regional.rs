@@ -1263,6 +1263,14 @@ struct Transit {
     port: String,
     stock: Stock,
 }
+/// RES3a: the solutes of a water sample, micrograms: the neutral salts of
+/// the water analyses by formula, and every other solute together.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaterSolutes {
+    pub salts_ug: BTreeMap<String, u128>,
+    pub other_ug: u128,
+}
+
 /// Region and Economy are borrowed so the existing world survey owner stays
 /// canonical. Save these three objects as one transaction in the host.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -6638,6 +6646,18 @@ impl RegionalIndustry {
         position: Position,
         liters: WaterLiters,
     ) -> Result<WaterParcel> {
+        self.extract_surface_water_solutes(region, position, liters)
+            .map(|(parcel, _)| parcel)
+    }
+    /// RES3a: `extract_surface_water` and the exact solutes the environment
+    /// gave up (the parcel keeps four salts quantized to grams; an assay of
+    /// the water needs the rest and the micrograms).
+    pub fn extract_surface_water_solutes(
+        &mut self,
+        region: &mut Region,
+        position: Position,
+        liters: WaterLiters,
+    ) -> Result<(WaterParcel, WaterSolutes)> {
         self.check_region(region)?;
         let node = match region.surface_target(position)? {
             SurveyTarget::Lake(id) => {
@@ -6676,10 +6696,39 @@ impl RegionalIndustry {
             water: liters,
             salts: MassInventory::new(entries)?,
         };
+        // Micrograms of the five neutral salts the water analyses name; the
+        // rest of the solutes (not the water) is counted as `other_ug`.
+        let mut named = BTreeMap::new();
+        let mut named_total = 0_u128;
+        for s in [
+            Substance::NaCl,
+            Substance::KCl,
+            Substance::MgCl2,
+            Substance::CaCl2,
+            Substance::Na2SO4,
+        ] {
+            let c = Chemical::new(s.formula(), Phase::Aqueous)?;
+            let ug = stock.mass(&c).0;
+            if ug > 0 {
+                named.insert(s.formula().to_string(), ug);
+                named_total += ug;
+            }
+        }
+        let other_ug = stock
+            .total()?
+            .0
+            .saturating_sub(stock.water_mass().0)
+            .saturating_sub(named_total);
         next.sync_projection(&mut world)?;
         *self = next;
         *region = world;
-        Ok(parcel)
+        Ok((
+            parcel,
+            WaterSolutes {
+                salts_ug: named,
+                other_ug,
+            },
+        ))
     }
     pub fn conservation_audit(&self, region: &Region) -> Result<MaterialAudit> {
         let env = self.environment.conservation_audit()?;

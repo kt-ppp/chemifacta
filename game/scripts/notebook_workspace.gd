@@ -57,6 +57,8 @@ var aluminium: RefCounted
 var radiation: RefCounted
 ## ELEC4-5S: the bench of the cell's materials.
 var pot_materials: RefCounted
+## RES3a: the water analysis bench (saved only once it holds a lot).
+var water: RefCounted
 var challenge: RefCounted
 var intro_page := 0
 var hints_closed := false
@@ -234,6 +236,13 @@ func ensure_pot_materials() -> RefCounted:
 	return pot_materials
 
 
+func ensure_water() -> RefCounted:
+	ensure_sessions()
+	if water == null:
+		water = ClassDB.instantiate("WaterBenchSession")
+	return water
+
+
 func ensure_radiation() -> RefCounted:
 	ensure_sessions()
 	if radiation == null:
@@ -313,6 +322,7 @@ func start_challenge(seed: int = 12345) -> Dictionary:
 	aluminium = null
 	radiation = null
 	pot_materials = null
+	water = null
 	record_links = {}
 	active_template = 0
 	active_sample = 0
@@ -355,6 +365,7 @@ func start_free() -> void:
 	aluminium = null
 	radiation = null
 	pot_materials = null
+	water = null
 	challenge = null
 	record_links = {}
 	active_template = 0
@@ -530,6 +541,11 @@ func save_workspace(path: String = SAVE_PATH) -> Dictionary:
 			if pf_json.is_empty() or pf_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
 				return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
 			fields[pf[1]] = pf_json
+	if water != null and water.has_data():
+		var water_json: String = water.export_json()
+		if water_json.is_empty() or water_json.to_utf8_buffer().size() > 8 * 1024 * 1024:
+			return failure(tr("notebook_workspace.save_workspace.error_2"), "notebook_workspace.save_workspace.error_2")
+		fields["water_json"] = water_json
 	for key: String in ADV_BENCHES:
 		if adv.get(key) != null and adv[key].get_state().get("bench") != null:
 			var adv_json: String = adv[key].export_json()
@@ -802,6 +818,11 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	if candidate_facility != null:
 		FacilityWorkspace.data = candidate_facility
 	notebook = candidate_note
+	var candidate_water: RefCounted = ClassDB.instantiate("WaterBenchSession")
+	if payload.has("water_json"):
+		if not payload.water_json is String: return failure(tr("notebook_workspace.load_workspace.error_16"), "notebook_workspace.load_workspace.error_16")
+		var water_restored: Dictionary = candidate_water.restore_json(payload.water_json)
+		if not water_restored.get("ok", false): return water_restored
 	recovery = candidate_recovery
 	sulfuric = candidate_sulfuric
 	preheater = candidate_preheater
@@ -829,6 +850,7 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	aluminium = candidate_pf.get("aluminium")
 	radiation = candidate_pf.get("radiation")
 	pot_materials = candidate_pf.get("pot_materials")
+	water = candidate_water
 	lab = candidate_lab
 	challenge = candidate_challenge
 	intro_page = saved_intro

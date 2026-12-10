@@ -15,6 +15,7 @@ const Work = preload("res://scripts/research_panel_work.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
 const Metallurgy = preload("res://scripts/metallurgy_panel.gd")
+const Remote = preload("res://scripts/remote_samples.gd")
 const KEY := "ceramics"
 ## The region whose warehouse the central laboratory draws from.
 const HOME_REGION := 1
@@ -168,6 +169,7 @@ var cure_place: OptionButton
 var cure_days: SpinBox
 var test_mode: OptionButton
 var receive_button: Button
+var ship_button: Button
 var pending_line: Label
 var glass_results: VBoxContainer
 var lime_results: VBoxContainer
@@ -206,6 +208,8 @@ static func refusal_text(response: Dictionary) -> String:
 	var error: Dictionary = response.get("error", {})
 	var code := str(error.get("code", ""))
 	var kind := str(error.get("kind", ""))
+	var remote := Remote.refusal_text(response)
+	if not remote.is_empty(): return remote
 	var own: Dictionary = GLASS_REFUSALS if kind == GLASS else (LIME_REFUSALS if kind == LIME else {})
 	if kind in [GLASS, LIME]:
 		if own.has(code): return str(TranslationServer.translate(own[code]))
@@ -441,6 +445,9 @@ func _build_operations(center: VBoxContainer) -> void:
 	# 調査の試料を受け取る (the land samples chosen on the left).
 	receive_button = View.button(center, tr("metallurgy_panel.receive"), receive)
 	receive_button.name = "ReceiveSurveySample"
+	ship_button = View.button(center, tr("adv_panel.remote.ship"), ship)
+	ship_button.name = "ShipRemoteSample"
+	ship_button.visible = false
 	center.add_child(HSeparator.new())
 	# 結果
 	pending_line = View.label("", "NoteLabel", true)
@@ -540,6 +547,8 @@ func _items_for(key: String, spec: Dictionary) -> Array:
 		for sampled: Dictionary in surveyed.get("samples", []):
 			items.append({"kind": "survey", "id": int(sampled.id), "name": tr("metallurgy_panel.name.field_sample"),
 				"text": tr("metallurgy_panel.sample_survey") % [tr("metallurgy_panel.name.field_sample"), RegionWorkspace.region_name(HOME_REGION), int(sampled.day)]})
+	if bool(spec.land):
+		items.append_array(Remote.items(tr("metallurgy_panel.name.field_sample"), RegionWorkspace.region_name))
 	if not spec.materials.is_empty() and SandboxWorkspace.active and SandboxWorkspace.session != null and world != null:
 		var stored: Dictionary = SandboxWorkspace.session.warehouse_lots_in(world, HOME_REGION)
 		for lot: Dictionary in stored.get("lots", []):
@@ -599,9 +608,25 @@ func _source_chosen() -> void:
 func _render_receive() -> void:
 	if receive_button == null: return
 	var any := false
+	var shipping: Dictionary = {}
 	for row: Dictionary in _rows_of(side):
-		if str(_item(row).get("kind", "")) == "survey": any = true
+		var item := _item(row)
+		if str(item.get("kind", "")) == "survey" or Remote.is_remote(item): any = true
+		if shipping.is_empty() and Remote.at_station(item): shipping = item
 	receive_button.visible = any
+	ship_button.visible = not shipping.is_empty()
+	ship_button.text = Remote.ship_text(shipping)
+
+
+## RES2b 「送る」: the first sample kept at a research station among the rows
+## of the bench shown goes to the central laboratory.
+func ship() -> Dictionary:
+	for row: Dictionary in _rows_of(side):
+		if Remote.at_station(_item(row)):
+			var response := Remote.ship(_item(row))
+			_after_immediate(response)
+			return response
+	return {"ok": false}
 
 
 func _rows_of(key: String) -> Array:
@@ -613,7 +638,8 @@ func _rows_of(key: String) -> Array:
 func receive() -> Dictionary:
 	var response := {"ok": false}
 	for row: Dictionary in _rows_of(side):
-		if str(_item(row).get("kind", "")) != "survey": continue
+		var kind := str(_item(row).get("kind", ""))
+		if kind != "survey" and kind != "remote": continue
 		response = _receive_into(row, side)
 		if not response.get("ok", false): return response
 	return response
@@ -625,6 +651,8 @@ func _receive_into(row: Dictionary, key: String) -> Dictionary:
 	match str(item.get("kind", "")):
 		"survey":
 			response = session.receive_survey_sample(RegionWorkspace.session, int(item.id), key)
+		"remote":
+			response = session.receive_remote_sample(SandboxWorkspace.session, int(item.region), int(item.survey_id), key)
 		"warehouse":
 			var grams: SpinBox = row.grams
 			response = session.receive_warehouse_lot(SandboxWorkspace.session, RegionWorkspace.session, HOME_REGION, str(item.key), grams.value, key)

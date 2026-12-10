@@ -1561,6 +1561,32 @@ impl FertilizerSession {
         })())
     }
 
+    /// RES2 「ほかの地域の試料を受け取る」: survey `survey_id` of region
+    /// `region` (2..) that has reached the central laboratory. Refusals as
+    /// `receive_survey_sample`'s plus `at_station` and `in_transit`.
+    #[func]
+    fn receive_remote_sample(
+        &mut self,
+        mut economy: Gd<crate::economy_session::EconomySession>,
+        region: i64,
+        survey_id: i64,
+    ) -> VarDictionary {
+        respond((|| {
+            let lot = economy
+                .bind()
+                .remote_sample_lot(region, survey_id)
+                .map_err(Fail::Code)?;
+            self.ensure()?;
+            let to = self.receive("field", lot)?;
+            economy
+                .bind_mut()
+                .mark_remote_sample_transferred(region, survey_id)?;
+            let mut out = public_state(&self.file, self.live_lab.as_ref());
+            out["lot"] = json!(to);
+            Ok(out)
+        })())
+    }
+
     /// `grams` of the warehouse lot `key` of region `region` onto the bench.
     #[func]
     fn receive_warehouse_lot(
