@@ -61,6 +61,8 @@ const REFUSALS := {
 	# MET4S: the Parkes pot (no designed sentences yet: TODO).
 	"parkes_silver_range": "metallurgy_panel.zn.refusal.parkes_silver_range",
 	"parkes_zinc_much": "metallurgy_panel.zn.refusal.parkes_zinc_much",
+	# MET5S: a bronze with more tin than the model holds (no designed sentence yet: TODO).
+	"bronze_tin_much": "metallurgy_panel.tin.refusal.bronze_tin_much",
 }
 ## Ledger material records -> lot names (met1c-screens.md ロットと材料の名前).
 const MATERIALS := {
@@ -111,6 +113,23 @@ const MATERIALS := {
 	"material.desilvered_lead": "metallurgy_panel.zn.name.desilvered",
 	"material.parkes_retort_bullion": "metallurgy_panel.zn.name.retort_bullion",
 	"material.dezincing_skimmings": "metallurgy_panel.zn.name.skimmings",
+	# MET5S: the tin and mercury lots.
+	"material.tin_ore": "metallurgy_panel.tin.name.lode",
+	"material.stream_tin": "metallurgy_panel.tin.name.stream",
+	"material.roasted_tin_ore": "metallurgy_panel.tin.name.roasted",
+	"material.crude_tin": "metallurgy_panel.tin.name.crude",
+	"material.refined_tin": "metallurgy_panel.tin.name.refined",
+	"material.tin_slag": "metallurgy_panel.tin.name.slag",
+	"material.tin_dross": "metallurgy_panel.tin.name.dross",
+	"material.bronze": "metallurgy_panel.tin.name.bronze",
+	"material.black_plate": "metallurgy_panel.tin.name.black_plate",
+	"material.tinplate": "metallurgy_panel.tin.name.plate",
+	"material.pickle_liquor": "metallurgy_panel.tin.name.pickle",
+	"material.quicksilver": "metallurgy_panel.hg.name.quicksilver_stock",
+	"material.mercury_soot": "metallurgy_panel.hg.name.soot",
+	"material.mercury_roast_residue": "metallurgy_panel.hg.name.burnt_ore",
+	"material.ethiops": "metallurgy_panel.hg.name.ethiops",
+	"material.vermilion": "metallurgy_panel.hg.name.vermilion",
 }
 ## MET1d-1 (decision Q1 A): region 3's coal seams kept apart in the warehouse.
 const SEAMS := {"main": "works.seam.main", "pyritic_bench": "works.seam.pyritic_bench"}
@@ -156,6 +175,46 @@ const TAGS := {
 	"zdross": "metallurgy_panel.zn.name.dross",
 	"zrefined": "metallurgy_panel.zn.name.refined",
 	"zskim": "metallurgy_panel.zn.name.skimmings",
+	# MET5S: the tin and mercury lots, named by their roles.
+	"tinroasted": "metallurgy_panel.tin.name.roasted",
+	"tincrude": "metallurgy_panel.tin.name.crude",
+	"tinslag": "metallurgy_panel.tin.name.slag",
+	"tinrough": "metallurgy_panel.tin.name.rough",
+	"tinwaste": "metallurgy_panel.tin.name.waste_slag",
+	"tinrefined": "metallurgy_panel.tin.name.refined",
+	"tindross": "metallurgy_panel.tin.name.dross",
+	"tinbronze": "metallurgy_panel.tin.name.bronze",
+	"tinskim": "metallurgy_panel.tin.name.skimmings",
+	"tinplate": "metallurgy_panel.tin.name.plate",
+	"tinliquor": "metallurgy_panel.tin.name.pickle_spent",
+	"tinfuel": "metallurgy_panel.name.charcoal",
+	"tinscrap": "metallurgy_panel.tin.name.scrap",
+	"tinlime": "metallurgy_panel.tin.name.lime",
+	"tincopper": "metallurgy_panel.tin.name.copper",
+	"tinblack": "metallurgy_panel.tin.name.black_plate",
+	"tinpickle": "metallurgy_panel.tin.name.pickle",
+	"hgquick": "metallurgy_panel.hg.name.quicksilver",
+	"hgsoot": "metallurgy_panel.hg.name.soot",
+	"hgburnt": "metallurgy_panel.hg.name.burnt_ore",
+	"hgethiops": "metallurgy_panel.hg.name.ethiops",
+	"hgvermilion": "metallurgy_panel.hg.name.vermilion",
+	"hgresidue": "metallurgy_panel.hg.name.residue",
+	"hgsulfur": "metallurgy_panel.hg.name.sulfur",
+}
+## MET5S: the tin and mercury benches' stocks, by ID.
+const TIN_STOCK_NAMES := {
+	"tin-stream": "metallurgy_panel.tin.name.stream",
+	"tin-lode": "metallurgy_panel.tin.name.lode",
+	"tin-charcoal": "metallurgy_panel.name.charcoal",
+	"tin-scrap-iron": "metallurgy_panel.tin.name.scrap",
+	"tin-lime": "metallurgy_panel.tin.name.lime",
+	"tin-copper": "metallurgy_panel.tin.name.copper",
+	"tin-black-plate": "metallurgy_panel.tin.name.black_plate",
+	"tin-pickle": "metallurgy_panel.tin.name.pickle",
+	"mercury-ore-rich": "metallurgy_panel.hg.name.ore_rich",
+	"mercury-ore-poor": "metallurgy_panel.hg.name.ore_poor",
+	"mercury-quicksilver-stock": "metallurgy_panel.hg.name.quicksilver_stock",
+	"mercury-sulfur": "metallurgy_panel.hg.name.sulfur",
 }
 ## MET4S: the zinc bench's stocks, by ID.
 const ZINC_STOCK_NAMES := {
@@ -205,15 +264,34 @@ const STEPS := {
 	"parkes": ["parkes", "metallurgy_panel.zn.parkes.button"],
 	"distil_crust": ["distil_crust", "metallurgy_panel.zn.crust.button"],
 	"dezinc": ["dezinc", "metallurgy_panel.zn.dezinc.button"],
+	# MET5S: the tin and mercury tabs.
+	"calcine_tin": ["calcine_tin", "metallurgy_panel.tin.calcine.button"],
+	"smelt_tin": ["smelt_tin", "metallurgy_panel.tin.smelt.button"],
+	"smelt_tin_slag": ["smelt_tin_slag", "metallurgy_panel.tin.slag.button"],
+	"refine_tin": ["refine_tin", "metallurgy_panel.tin.refine.button"],
+	"cast_bronze": ["cast_bronze", "metallurgy_panel.tin.bronze.button"],
+	"dip_tinplate": ["dip_tinplate", "metallurgy_panel.tin.plate.button"],
+	"assay_tin": ["assay_tin", "metallurgy_panel.tin.assay.button"],
+	"roast_cinnabar": ["roast_cinnabar", "metallurgy_panel.hg.roast.button"],
+	"assay_mercury": ["assay_mercury", "metallurgy_panel.hg.assay.button"],
+	"grind_ethiops": ["grind_ethiops", "metallurgy_panel.hg.grind.button"],
+	"sublime_vermilion": ["sublime_vermilion", "metallurgy_panel.hg.sublime.button"],
 }
+## MET5S: a bronze's class (the keys of `BronzeClass`) and its name.
+const BRONZE_CLASS_KEYS := {"bronze.gunmetal": "metallurgy_panel.tin.bronze_class.gunmetal", "bronze.bell_metal": "metallurgy_panel.tin.bronze_class.bell_metal", "bronze.speculum": "metallurgy_panel.tin.bronze_class.speculum", "bronze.other": "metallurgy_panel.tin.bronze_class.other"}
+## MET5S: what each of the new items warns of (the hazard sentences by name).
+const HAZARD_KEYS := {"sulfur_dioxide": "metallurgy_panel.zn.hazard.sulfur_dioxide", "carbon_monoxide": "metallurgy_panel.zn.hazard.carbon_monoxide", "arsenic_fume": "metallurgy_panel.tin.hazard.arsenic_fume", "mercury_vapour": "metallurgy_panel.hg.hazard.mercury_vapour"}
 ## The lead and silver operations (each one is a work of its own).
-const LEAD_KINDS := ["fire_lead", "assay_lead", "cupel", "reduce_litharge", "pattinson", "roast_copper", "smelt_matte", "convert_matte", "roast_zinc", "distil_zinc", "assay_zinc", "parkes", "distil_crust", "dezinc"]
+const LEAD_KINDS := ["fire_lead", "assay_lead", "cupel", "reduce_litharge", "pattinson", "roast_copper", "smelt_matte", "convert_matte", "roast_zinc", "distil_zinc", "assay_zinc", "parkes", "distil_crust", "dezinc", "calcine_tin", "smelt_tin", "smelt_tin_slag", "refine_tin", "cast_bronze", "dip_tinplate", "assay_tin", "roast_cinnabar", "assay_mercury", "grind_ethiops", "sublime_vermilion"]
 ## MET4S: those on the zinc tab (their estimates are worked out only there).
 const ZINC_KINDS := ["roast_zinc", "distil_zinc", "assay_zinc", "parkes", "distil_crust", "dezinc"]
+## MET5S: those on the tin tab (the third) and the mercury tab (the fourth).
+const TIN_KINDS := ["calcine_tin", "smelt_tin", "smelt_tin_slag", "refine_tin", "cast_bronze", "dip_tinplate", "assay_tin"]
+const MERCURY_KINDS := ["roast_cinnabar", "assay_mercury", "grind_ethiops", "sublime_vermilion"]
 ## The assay's steps (a draft of two or more is named 「鉄の分析」).
 const ASSAY_KINDS := ["digest", "ammonia", "filter", "wash", "ignite", "weigh", "calculate"]
 ## Containers of the standard bench and of received samples (item forms).
-const STOCK_TAGS := ["ore", "coal", "charcoal", "poorlead", "richlead", "copperore", "copperflux", "zincstock"]
+const STOCK_TAGS := ["ore", "coal", "charcoal", "poorlead", "richlead", "copperore", "copperflux", "zincstock", "tinstock", "mercurystock"]
 const RECEIVED_TAGS := ["field", "received"]
 var mode := "lab"
 var session: RefCounted
@@ -274,6 +352,32 @@ var zinc_condenser: SpinBox
 var zinc_retort_hold: SpinBox
 var parkes_zinc: SpinBox
 var zinc_line: Label
+## MET5S 「スズ」 and 「水銀」 tabs.
+var tin_calcine_temperature: SpinBox
+var tin_air: SpinBox
+var tin_calcine_hold: SpinBox
+var tin_smelt_temperature: SpinBox
+var tin_smelt_hold: SpinBox
+var tin_slag_temperature: SpinBox
+var tin_slag_hold: SpinBox
+var tin_refine_temperature: SpinBox
+var tin_refine_hold: SpinBox
+var tin_bronze_temperature: SpinBox
+var tin_bronze_hold: SpinBox
+var tin_copper: SpinBox
+var tin_plate_temperature: SpinBox
+var tin_plate_hold: SpinBox
+var tin_line: Label
+var tin_class_line: Label
+var tin_class_note: Label
+var hg_roast_temperature: SpinBox
+var hg_condenser: SpinBox
+var hg_air: SpinBox
+var hg_roast_hold: SpinBox
+var hg_sulfur: SpinBox
+var hg_sublime_temperature: SpinBox
+var hg_sublime_hold: SpinBox
+var hg_line: Label
 ## The estimate label of each of the lead and silver items (name -> label).
 var _lead_estimates := {}
 var results: VBoxContainer
@@ -468,6 +572,8 @@ func _build_operations(center: VBoxContainer) -> void:
 	operation_tabs.name = "MetallurgyTabs"
 	operation_tabs.add_tab(tr("metallurgy_panel.zn.tab_other"))
 	operation_tabs.add_tab(tr("metallurgy_panel.zn.tab"))
+	operation_tabs.add_tab(tr("metallurgy_panel.tin.tab"))
+	operation_tabs.add_tab(tr("metallurgy_panel.hg.tab"))
 	center.add_child(operation_tabs)
 	var general := View.column(center)
 	general.name = "MetallurgyGeneralItems"
@@ -476,12 +582,24 @@ func _build_operations(center: VBoxContainer) -> void:
 	zinc.name = "MetallurgyZincItems"
 	zinc.add_theme_constant_override("separation", 6)
 	zinc.visible = false
+	var tin := View.column(center)
+	tin.name = "MetallurgyTinItems"
+	tin.add_theme_constant_override("separation", 6)
+	tin.visible = false
+	var mercury := View.column(center)
+	mercury.name = "MetallurgyMercuryItems"
+	mercury.add_theme_constant_override("separation", 6)
+	mercury.visible = false
 	operation_tabs.tab_changed.connect(func(index: int):
 		general.visible = index == 0
 		zinc.visible = index == 1
+		tin.visible = index == 2
+		mercury.visible = index == 3
 		_refresh_estimates())
 	_build_general(general)
 	_build_zinc(zinc)
+	_build_tin(tin)
+	_build_mercury(mercury)
 	# 結果
 	pending_line = View.label("", "NoteLabel", true)
 	pending_line.name = "MetallurgyPending"
@@ -670,6 +788,83 @@ func _build_zinc(center: VBoxContainer) -> void:
 	center.add_child(HSeparator.new())
 
 
+## MET5S: the tin items: calcine, smelt, slag, refine, bronze, tinplate and assay, each with its
+## hazards beside the button. Their charges are the weighed sample (and what each takes from the
+## stocks by itself).
+func _build_tin(center: VBoxContainer) -> void:
+	center.add_child(View.label(tr("metallurgy_panel.tin.description"), "MutedLabel", true))
+	tin_calcine_temperature = _number(center, "metallurgy_panel.zn.temperature", 500, 900, 5, 700, "TinCalcineTemperature")
+	tin_air = _number(center, "metallurgy_panel.lead.air", 0, 150, 5, 130, "TinAir")
+	tin_calcine_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 2, "TinCalcineHold", 1)
+	_extra_item(center, "calcine_tin", "TinCalcineEstimate", ["arsenic_fume", "sulfur_dioxide"])
+	center.add_child(HSeparator.new())
+	tin_smelt_temperature = _number(center, "metallurgy_panel.zn.temperature", 1100, 1450, 5, 1250, "TinSmeltTemperature")
+	tin_smelt_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 4, "TinSmeltHold", 1)
+	_extra_item(center, "smelt_tin", "TinSmeltEstimate", ["carbon_monoxide"])
+	center.add_child(HSeparator.new())
+	tin_slag_temperature = _number(center, "metallurgy_panel.zn.temperature", 1100, 1450, 5, 1250, "TinSlagTemperature")
+	tin_slag_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 4, "TinSlagHold", 1)
+	_extra_item(center, "smelt_tin_slag", "TinSlagEstimate", ["carbon_monoxide"])
+	center.add_child(HSeparator.new())
+	tin_refine_temperature = _number(center, "metallurgy_panel.zn.temperature", 200, 450, 5, 300, "TinRefineTemperature")
+	tin_refine_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 2, "TinRefineHold", 1)
+	_extra_item(center, "refine_tin", "TinRefineEstimate", [])
+	center.add_child(HSeparator.new())
+	tin_bronze_temperature = _number(center, "metallurgy_panel.zn.temperature", 1000, 1300, 5, 1150, "TinBronzeTemperature")
+	tin_bronze_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 1, "TinBronzeHold", 1)
+	tin_copper = _number(center, "metallurgy_panel.tin.copper", 0.01, 2000, 0.01, 10, "TinBronzeCopper")
+	_extra_item(center, "cast_bronze", "TinBronzeEstimate", [])
+	center.add_child(HSeparator.new())
+	tin_plate_temperature = _number(center, "metallurgy_panel.zn.temperature", 200, 350, 5, 280, "TinPlateTemperature")
+	tin_plate_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 1, "TinPlateHold", 1)
+	_extra_item(center, "dip_tinplate", "TinPlateEstimate", [])
+	center.add_child(HSeparator.new())
+	_extra_item(center, "assay_tin", "TinAssayEstimate", [])
+	tin_line = View.label("", "MonoLabel", true)
+	tin_line.name = "TinFraction"
+	center.add_child(tin_line)
+	tin_class_line = View.label("", "MonoLabel", true)
+	tin_class_line.name = "BronzeClass"
+	center.add_child(tin_class_line)
+	tin_class_note = View.label(tr("metallurgy_panel.tin.bronze_class.note"), "MutedLabel", true)
+	tin_class_note.name = "BronzeClassNote"
+	center.add_child(tin_class_note)
+	tin_class_note.visible = false
+	center.add_child(HSeparator.new())
+
+
+## MET5S: the mercury items: roast, assay, grind and sublime.
+func _build_mercury(center: VBoxContainer) -> void:
+	center.add_child(View.label(tr("metallurgy_panel.hg.description"), "MutedLabel", true))
+	hg_roast_temperature = _number(center, "metallurgy_panel.zn.temperature", 450, 850, 5, 650, "MercuryRoastTemperature")
+	hg_condenser = _number(center, "metallurgy_panel.zn.condenser", 25, 200, 5, 100, "MercuryCondenser")
+	hg_air = _number(center, "metallurgy_panel.lead.air", 0, 150, 5, 130, "MercuryAir")
+	hg_roast_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 2, "MercuryRoastHold", 1)
+	_extra_item(center, "roast_cinnabar", "MercuryRoastEstimate", ["mercury_vapour", "sulfur_dioxide"])
+	center.add_child(HSeparator.new())
+	_extra_item(center, "assay_mercury", "MercuryAssayEstimate", ["mercury_vapour"])
+	hg_line = View.label("", "MonoLabel", true)
+	hg_line.name = "MercuryFraction"
+	center.add_child(hg_line)
+	center.add_child(HSeparator.new())
+	hg_sulfur = _number(center, "metallurgy_panel.hg.sulfur", 0.01, 200, 0.01, 2, "MercurySulfur")
+	_extra_item(center, "grind_ethiops", "MercuryGrindEstimate", ["mercury_vapour"])
+	center.add_child(HSeparator.new())
+	hg_sublime_temperature = _number(center, "metallurgy_panel.zn.temperature", 500, 750, 5, 600, "MercurySublimeTemperature")
+	hg_sublime_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 3, "MercurySublimeHold", 1)
+	_extra_item(center, "sublime_vermilion", "MercurySublimeEstimate", ["mercury_vapour", "sulfur_dioxide"])
+	center.add_child(HSeparator.new())
+
+
+func _extra_item(center: VBoxContainer, kind: String, estimate_name: String, hazards: Array) -> void:
+	_lead_estimates[kind] = _estimate_label(center, estimate_name)
+	View.button(center, tr(str(STEPS[kind][1])), func(): lead_step(kind)).name = str(BUTTON_NAMES[kind])
+	for hazard: String in hazards:
+		var line := View.label(tr(str(HAZARD_KEYS[hazard])), "MutedLabel", true)
+		line.name = "Hazard_%s_%s" % [kind, hazard]
+		center.add_child(line)
+
+
 func _zinc_item(center: VBoxContainer, kind: String, estimate_name: String, hazards: Array) -> void:
 	_lead_estimates[kind] = _estimate_label(center, estimate_name)
 	View.button(center, tr(str(STEPS[kind][1])), func(): lead_step(kind)).name = str(BUTTON_NAMES[kind])
@@ -693,6 +888,15 @@ func _lead_step(kind: String) -> Dictionary:
 		"roast_zinc": return {"kind": "roast_zinc", "furnace_c": zinc_roast_temperature.value, "air_percent": zinc_air.value, "hold_hours": zinc_roast_hold.value}
 		"distil_zinc": return {"kind": "distil_zinc", "charge_c": zinc_retort_temperature.value, "condenser_c": zinc_condenser.value, "hold_hours": zinc_retort_hold.value}
 		"parkes": return {"kind": "parkes", "zinc_grams": parkes_zinc.value}
+		"calcine_tin": return {"kind": "calcine_tin", "furnace_c": tin_calcine_temperature.value, "air_percent": tin_air.value, "hold_hours": tin_calcine_hold.value}
+		"smelt_tin": return {"kind": "smelt_tin", "furnace_c": tin_smelt_temperature.value, "hold_hours": tin_smelt_hold.value}
+		"smelt_tin_slag": return {"kind": "smelt_tin_slag", "furnace_c": tin_slag_temperature.value, "hold_hours": tin_slag_hold.value}
+		"refine_tin": return {"kind": "refine_tin", "bath_c": tin_refine_temperature.value, "hold_hours": tin_refine_hold.value}
+		"cast_bronze": return {"kind": "cast_bronze", "melt_c": tin_bronze_temperature.value, "hold_hours": tin_bronze_hold.value, "copper_grams": tin_copper.value}
+		"dip_tinplate": return {"kind": "dip_tinplate", "bath_c": tin_plate_temperature.value, "hold_hours": tin_plate_hold.value}
+		"roast_cinnabar": return {"kind": "roast_cinnabar", "furnace_c": hg_roast_temperature.value, "condenser_c": hg_condenser.value, "air_percent": hg_air.value, "hold_hours": hg_roast_hold.value}
+		"grind_ethiops": return {"kind": "grind_ethiops", "sulfur_grams": hg_sulfur.value}
+		"sublime_vermilion": return {"kind": "sublime_vermilion", "retort_c": hg_sublime_temperature.value, "hold_hours": hg_sublime_hold.value}
 	return {"kind": kind}
 
 
@@ -705,7 +909,7 @@ func lead_step(kind: String) -> Dictionary:
 	return _request([_lead_step(kind)], str(STEPS[kind][0]), find_child(str(BUTTON_NAMES[kind]), true, false))
 
 
-const BUTTON_NAMES := {"fire_lead": "FireLead", "assay_lead": "AssayLead", "cupel": "Cupel", "reduce_litharge": "ReduceLitharge", "pattinson": "Pattinson", "roast_copper": "RoastCopper", "smelt_matte": "SmeltMatte", "convert_matte": "ConvertMatte", "roast_zinc": "RoastZinc", "distil_zinc": "DistilZinc", "assay_zinc": "AssayZinc", "parkes": "ParkesDesilver", "distil_crust": "DistilZincCrust", "dezinc": "DezincLead"}
+const BUTTON_NAMES := {"fire_lead": "FireLead", "assay_lead": "AssayLead", "cupel": "Cupel", "reduce_litharge": "ReduceLitharge", "pattinson": "Pattinson", "roast_copper": "RoastCopper", "smelt_matte": "SmeltMatte", "convert_matte": "ConvertMatte", "roast_zinc": "RoastZinc", "distil_zinc": "DistilZinc", "assay_zinc": "AssayZinc", "parkes": "ParkesDesilver", "distil_crust": "DistilZincCrust", "dezinc": "DezincLead", "calcine_tin": "CalcineTin", "smelt_tin": "SmeltTin", "smelt_tin_slag": "SmeltTinSlag", "refine_tin": "RefineTin", "cast_bronze": "CastBronze", "dip_tinplate": "DipTinplate", "assay_tin": "AssayTin", "roast_cinnabar": "RoastCinnabar", "assay_mercury": "AssayMercury", "grind_ethiops": "GrindEthiops", "sublime_vermilion": "SublimeVermilion"}
 
 
 func _build_notebook(right: VBoxContainer) -> void:
@@ -737,7 +941,7 @@ func _study_spec() -> Dictionary:
 	}
 
 
-const PREDICT_KEYS := {"iron": "metallurgy_panel.predict_iron", "lead": "metallurgy_panel.predict_lead", "silver": "metallurgy_panel.predict_silver", "zinc": "metallurgy_panel.zn.predict"}
+const PREDICT_KEYS := {"iron": "metallurgy_panel.predict_iron", "lead": "metallurgy_panel.predict_lead", "silver": "metallurgy_panel.predict_silver", "zinc": "metallurgy_panel.zn.predict", "tin": "metallurgy_panel.tin.predict", "mercury": "metallurgy_panel.hg.predict"}
 
 
 ## MET3S.1: what the prediction is of: the fraction of the reading the claim
@@ -750,6 +954,8 @@ func _fraction_target() -> String:
 			"met-lead-analysis": return "lead"
 			"met-silver-analysis": return "silver"
 			"met-zinc-analysis": return "zinc"
+			"met-tin-analysis": return "tin"
+			"met-mercury-analysis": return "mercury"
 	return "iron"
 
 
@@ -783,19 +989,23 @@ func _source_items() -> Array:
 	var bench: Variant = state.get("bench")
 	var copper_items: Array = []
 	var zinc_items: Array = []
+	var extra_items: Array = []
 	if bench is Dictionary:
 		for lot: Dictionary in bench.get("lots", []):
 			if str(lot.tag) == "copperflux": continue
 			var name := tr(COPPER_STOCK_NAMES[str(lot.id)]) if COPPER_STOCK_NAMES.has(str(lot.id)) else lot_name(str(lot.tag), lot.get("material"))
 			if ZINC_STOCK_NAMES.has(str(lot.id)): name = tr(ZINC_STOCK_NAMES[str(lot.id)])
+			if TIN_STOCK_NAMES.has(str(lot.id)): name = tr(TIN_STOCK_NAMES[str(lot.id)])
 			if name.is_empty(): continue
 			var item := {"kind": "bench", "id": str(lot.id), "name": name, "text": bench_item(str(lot.tag), name, float(lot.get("kg", 0.0)))}
 			# MET2S-1: the copper ores follow the older stocks (the first item is what the screen opens on).
 			if COPPER_STOCK_NAMES.has(str(lot.id)): copper_items.append(item)
 			elif ZINC_STOCK_NAMES.has(str(lot.id)): zinc_items.append(item)
+			elif TIN_STOCK_NAMES.has(str(lot.id)): extra_items.append(item)
 			else: items.append(item)
 	items.append_array(copper_items)
 	items.append_array(zinc_items)
+	items.append_array(extra_items)
 	return items
 
 
@@ -1022,6 +1232,13 @@ func _step_text(step: Dictionary) -> String:
 		"roast_zinc": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.furnace_c)))
 		"distil_zinc": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.charge_c))) + "　" + tr("metallurgy_panel.zn.condenser") % int(round(float(step.condenser_c)))
 		"parkes": return name + "　" + tr("metallurgy_panel.zn.zinc") % _number_text(float(step.zinc_grams))
+		"calcine_tin": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.furnace_c)))
+		"smelt_tin", "smelt_tin_slag": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.furnace_c)))
+		"refine_tin", "dip_tinplate": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.bath_c)))
+		"cast_bronze": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.melt_c))) + "　" + tr("metallurgy_panel.tin.copper") % _number_text(float(step.copper_grams))
+		"roast_cinnabar": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.furnace_c))) + "　" + tr("metallurgy_panel.zn.condenser") % int(round(float(step.condenser_c)))
+		"grind_ethiops": return name + "　" + tr("metallurgy_panel.hg.sulfur") % _number_text(float(step.sulfur_grams))
+		"sublime_vermilion": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.retort_c)))
 	return name
 
 
@@ -1177,7 +1394,7 @@ func _refresh_estimates() -> void:
 	var shown := Work.active() and Work.pending(KEY).is_empty() and not _working
 	var steps := {"fire": _fire_steps() if draft.is_empty() else [], "retort": _retort_steps() if draft.is_empty() else [], "draft": _draft_steps()}
 	for kind: String in _lead_estimates:
-		var on_show: bool = not kind in ZINC_KINDS or operation_tabs.current_tab == 1
+		var on_show: bool = (not kind in ZINC_KINDS or operation_tabs.current_tab == 1) and (not kind in TIN_KINDS or operation_tabs.current_tab == 2) and (not kind in MERCURY_KINDS or operation_tabs.current_tab == 3)
 		steps[kind] = [_lead_step(kind)] if draft.is_empty() and on_show else []
 	var labels := _estimate_labels()
 	for name: String in labels:
@@ -1239,6 +1456,10 @@ func evidence_source() -> Dictionary:
 					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_LEAD_ASSAY}
 				if instrument == "met-zinc-analysis":
 					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_ZINC_ASSAY}
+				if instrument == "met-tin-analysis":
+					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_TIN_ASSAY}
+				if instrument == "met-mercury-analysis":
+					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_MERCURY_ASSAY}
 				if instrument == "met-silver-analysis":
 					return {"source": {"record": record.metadata.id, "step": step_index, "datum": {"Measurement": datum}}, "rationale": SavedText.METALLURGY_SILVER_ASSAY}
 				if found.is_empty() and step.operation is Dictionary and step.operation.has("WeighLot"):
@@ -1308,6 +1529,8 @@ func refresh() -> void:
 	_render_iron(state.get("assay"))
 	_render_lead(state.get("lead_assay"))
 	_render_zinc(state.get("zinc_assay"))
+	_render_tin(state.get("tin_assay"))
+	_render_mercury(state.get("mercury_assay"))
 	_render_results(state.get("last_run"))
 	# A result that has just arrived is brought into view.
 	var run := JSON.stringify(state.get("last_run"))
@@ -1359,6 +1582,27 @@ func _render_zinc(assay: Variant) -> void:
 	zinc_line.visible = not zinc_line.text.is_empty()
 
 
+## MET5S: the tin and the mercury worked out from the weighings the player made; a bronze's class
+## from that tin fraction (never from the model).
+func _render_tin(assay: Variant) -> void:
+	tin_line.text = ""
+	tin_class_line.text = ""
+	if assay is Dictionary and assay.get("fraction_percent") != null:
+		tin_line.text = tr("metallurgy_panel.tin.assay.result") % ("%.2f" % float(assay.fraction_percent))
+		if assay.get("bronze_class") != null:
+			tin_class_line.text = tr(str(BRONZE_CLASS_KEYS.get(str(assay.bronze_class), BRONZE_CLASS_KEYS["bronze.other"])))
+	tin_line.visible = not tin_line.text.is_empty()
+	tin_class_line.visible = not tin_class_line.text.is_empty()
+	tin_class_note.visible = tin_class_line.visible
+
+
+func _render_mercury(assay: Variant) -> void:
+	hg_line.text = ""
+	if assay is Dictionary and assay.get("fraction_percent") != null:
+		hg_line.text = tr("metallurgy_panel.hg.assay.result") % ("%.2f" % float(assay.fraction_percent))
+	hg_line.visible = not hg_line.text.is_empty()
+
+
 func _render_results(run: Variant) -> void:
 	for child in results.get_children():
 		results.remove_child(child)
@@ -1390,7 +1634,7 @@ func _render_results(run: Variant) -> void:
 		_render_lead_run(run)
 		return
 	# MET2S-1: the copper sulfide route shows its products only (notes stand under the items).
-	if str(run.get("kind", "")) in ["copper_roast", "copper_matte", "copper_converter", "zinc"]:
+	if str(run.get("kind", "")) in ["copper_roast", "copper_matte", "copper_converter", "zinc", "tin", "mercury"]:
 		return
 	match str(run.get("branch", "")):
 		"assay500":

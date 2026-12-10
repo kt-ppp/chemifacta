@@ -3544,5 +3544,467 @@
     "text": "亜鉛の取れ高 ",
     "category": "test_expectation",
     "reason": "MET4S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "スズの分析",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "水銀の分析",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測するスズの割合 {value}%",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/scripts/saved_text.gd",
+    "text": "予測する水銀の割合 {value}%",
+    "category": "saved_gd",
+    "reason": "保存データの固定値（原文）と表示用キー saved_text.* の対応表。上流クレートの saved.rs（chemifacta-challenge・chemifacta-economy・chemifacta-research）と data/challenges/salt_lake.toml の原文もここで対応付ける。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "スズ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "錫石を焼いて不純物を飛ばし、炭で還元してスズを取り出します。銅と合わせると青銅に、鉄板にかけるとブリキになります。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "鉱石を焙焼する",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "炭で還元する",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "からみを製錬し直す",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "スズを精錬する",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "青銅を鋳込む",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "鉄板をスズに浸す",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "スズを分析する",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "焙焼でヒ素の白い煙が出ます。猛毒です。吸い込まず、煙を外へ逃がしてください。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "焙焼で二酸化硫黄が出ます。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "レトルトの口から一酸化炭素が出ます。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "砂錫",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "錫石の鉱石",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "木炭",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "くず鉄",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "石灰",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "銅",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "黒い鉄板",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "酸洗いの液",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "品位の高い辰砂",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "品位の低い辰砂",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "硫黄",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "焙焼した鉱石",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "粗スズ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "からみ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "からみ（",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "からみからのスズ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "捨てるからみ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "粗スズ（",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "精錬したスズ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "スズのかす",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "精錬したスズ（",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "青銅",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "すくい取ったかす",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "ブリキ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "使った酸洗いの液",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "青銅（",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "スズの割合 ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "砲金",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "鐘の青銅",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "鏡の青銅",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "そのほかの青銅",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "青銅の区分は、スズの割合で決まります。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "辰砂を焼くと水銀が蒸気になって出てきます。冷やして集めます。水銀と硫黄から朱をつくることもできます。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀は常温でも蒸発し、熱するとさらに多く出ます。吸い込むと神経を冒します。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "辰砂を焼いて水銀を集める",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀を分析する",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀と硫黄をすり合わせる",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "昇華させて朱にする",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "集めた水銀",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "焼いた後の鉱石",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀の割合 ",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀（",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "黒い硫化水銀",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "朱",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "スズの製錬所",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "青銅の鋳造所",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "ブリキの工場",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀の製錬所",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "♠ スズの製錬所",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "⌘ 青銅の鋳造所",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "♁ ブリキの工場",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "♂ 水銀の製錬所",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "倉庫にスズがないため、止まっています。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "街の商人から今年買える量を使い切ったため、止まっています。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "スズの在庫がありません。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "青銅の在庫がありません。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "ブリキの在庫がありません。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "水銀の在庫がありません。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "朱の在庫がありません。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
+  },
+  {
+    "file": "game/tests/met5s_smoke_test.gd",
+    "text": "この工場は水銀の製錬所ではありません。",
+    "category": "test_expectation",
+    "reason": "MET5S の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   }
 ]
