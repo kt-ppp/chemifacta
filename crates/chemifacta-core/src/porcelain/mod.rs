@@ -499,7 +499,7 @@ pub fn fire(body: &Lot, s: &FireSettings, elements: &ElementTable) -> Result<Fir
     lot.origin = body.origin.clone();
     check_balance(body, &lot, &r.released, elements)?;
     let state = state_of(&r, s)?;
-    lot.porcelain = Some(state.clone());
+    lot.porcelain = Some(Box::new(state.clone()));
     Ok(FireResult {
         lot,
         state,
@@ -551,7 +551,7 @@ pub fn glaze(
         seal,
         mass_fraction: fraction,
     });
-    lot.porcelain = Some(state.clone());
+    lot.porcelain = Some(Box::new(state.clone()));
     let mut released = piece.released_mol.clone();
     for (f, mol) in r.released {
         *released.entry(f).or_insert(0.0) += mol;

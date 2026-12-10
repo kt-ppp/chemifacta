@@ -272,7 +272,7 @@ pub struct Lot {
     /// GEO1d: the firing history and pore state of a fired porcelain piece.
     /// Omitted when absent, so other lots keep their bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub porcelain: Option<crate::porcelain::FiredState>,
+    pub porcelain: Option<Box<crate::porcelain::FiredState>>,
     /// NUC1d: the nuclides of the lot's radioactive-series elements (U, Th,
     /// Pa, Ac, Ra, Rn, Po, Bi, Pb, Tl and the helium of the alpha decay).
     /// The components carry the same elements as chemicals; [`Lot::decay`]

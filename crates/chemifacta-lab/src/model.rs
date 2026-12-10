@@ -226,6 +226,9 @@ pub enum Selection {
     Suspension,
 }
 
+// `ReceiveLot` carries a whole `Lot` (GEO1d added the porcelain state to it and crossed the
+// lint's 200-byte gap to the next variant); boxing it would change every caller for no gain.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Operation {
     /// NOTE2d: the blank test of a chemical analysis: the same operation run

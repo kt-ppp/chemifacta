@@ -363,7 +363,8 @@ impl Lab {
             .ok_or_else(|| LabError::MissingVessel(glaze.into()))?;
         let state = lot
             .porcelain
-            .clone()
+            .as_deref()
+            .cloned()
             .ok_or_else(|| LabError::Invalid("not a fired piece".into()))?;
         let fired = porcelain::FireResult {
             lot: lot.clone(),
@@ -401,7 +402,7 @@ impl Lab {
             .ok_or_else(|| LabError::MissingVessel(id.into()))?;
         let state = lot
             .porcelain
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| LabError::Invalid("not a fired piece".into()))?;
         let seen = porcelain::appearance(state).map_err(core)?;
         r.observations.push(Observation {
@@ -433,7 +434,7 @@ impl Lab {
             .ok_or_else(|| LabError::MissingVessel(id.into()))?;
         let state = lot
             .porcelain
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| LabError::Invalid("not a fired piece".into()))?;
         let percent = state.absorption_percent().map_err(core)?;
         let dry = lot.mass_kg(&self.chemistry.elements).map_err(core)?;
