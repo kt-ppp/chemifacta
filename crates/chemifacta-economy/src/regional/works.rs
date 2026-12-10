@@ -3159,11 +3159,15 @@ impl RegionalIndustry {
     /// before the first works is built, what the copy would be (the data's
     /// prices; the earlier ones if the region has works but no copy).
     pub fn input_prices(&self) -> Result<WorksInputPrices> {
-        match &self.input_prices {
-            Some(prices) => Ok(prices.clone()),
-            None if self.works.is_empty() => WorksInputPrices::current(),
-            None => WorksInputPrices::earlier(),
-        }
+        let mut prices = match &self.input_prices {
+            Some(prices) => prices.clone(),
+            None if self.works.is_empty() => WorksInputPrices::current()?,
+            None => WorksInputPrices::earlier()?,
+        };
+        // ECON4d: the later wares follow the day's basic chemicals (a game with
+        // the new methods; a table from before them is not linked).
+        prices.index = self.basic_index.filter(|_| prices.version >= 2);
+        Ok(prices)
     }
 
     pub fn works(&self) -> &BTreeMap<u64, Works> {

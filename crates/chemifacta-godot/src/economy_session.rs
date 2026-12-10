@@ -497,6 +497,9 @@ impl EconomySession {
             // ECON2b-1: a new game trades sulfuric acid and ammonia in the
             // merchant chemical markets from its first day.
             planet.ensure_chemical_markets().map_err(planet_error)?;
+            // ECON4d: a new game's cities learn the new method of the basic
+            // chemicals from the player's sales.
+            planet.adopt_new_methods().map_err(planet_error)?;
             next.economy = planet.economy().clone();
             self.regional_map = Some(crate::regional_view::RegionalMap::new(
                 &candidate_world.region,

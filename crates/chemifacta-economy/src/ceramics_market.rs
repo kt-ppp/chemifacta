@@ -451,6 +451,10 @@ pub struct WareSettings {
     /// Glycerin: the price, over P0, at which glycerin comes in from outside.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outside_price_ratio: Option<f64>,
+    /// ECON4d: the code (data/economy/price-links.toml) by which the reference
+    /// price follows the basic chemicals of the day; absent: it does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_link: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1017,7 +1021,11 @@ impl WareSettings {
                 && soda_ok
                 && chlorine_ok
                 && causticizing_ok
-                && linked_ok,
+                && linked_ok
+                && self
+                    .price_link
+                    .as_deref()
+                    .is_none_or(crate::price_links::has),
             "invalid ware market settings",
         )
     }
@@ -1036,6 +1044,22 @@ impl WareSettings {
 /// incumbents' capacity, kg a day. Glycerin's capacity follows the city's
 /// soapmakers, and outside glycerin comes in above their costs.
 fn day_curve(
+    data: &SaveData,
+    settings: &WareSettings,
+    region: u32,
+    d0: f64,
+) -> Result<(Curve, f64), EconomyError> {
+    let (curve, capacity) = day_curve_plain(data, settings, region, d0)?;
+    // ECON4d: the caustic soda market's new method.
+    if settings.causticizing.is_none() {
+        return Ok((curve, capacity));
+    }
+    let p0 = reference_price(data, settings, region)?;
+    let band = crate::new_method::band(data, region, crate::new_method::CAUSTIC, p0, d0);
+    Ok((curve.with_new_method(band), capacity))
+}
+
+fn day_curve_plain(
     data: &SaveData,
     settings: &WareSettings,
     region: u32,
@@ -1281,8 +1305,12 @@ pub(crate) fn adopted(data: &SaveData, ware: Ware) -> bool {
 pub(crate) fn adopt(
     data: &mut SaveData,
     ware: Ware,
-    settings: WareSettings,
+    mut settings: WareSettings,
 ) -> Result<(), EconomyError> {
+    // ECON4d: a save without the new methods is not linked (and keeps its bytes).
+    if !crate::new_method::started(data) {
+        settings.price_link = None;
+    }
     settings.validate(ware)?;
     require(
         data.config.market.is_some(),
@@ -1424,17 +1452,52 @@ pub(crate) fn quote(
 }
 
 /// A ware's reference price of the day: caustic soda's is the incumbents'
-/// causticizing cost at the city's soda ash price.
+/// causticizing cost at the city's soda ash price. ECON4d: a ware with a
+/// `price_link` follows the basic chemicals of the day.
 fn reference_price(
     data: &SaveData,
     settings: &WareSettings,
     region: u32,
 ) -> Result<f64, EconomyError> {
-    Ok(match settings.causticizing {
+    let price = match settings.causticizing {
         Some(c) => crate::market::city_price_per_kg(data, region, "Na2CO3")?
             .map_or(settings.reference_price_per_kg, |p| c.silver_per_kg(p)),
         None => settings.reference_price_per_kg,
+    };
+    Ok(match &settings.price_link {
+        Some(code) => crate::price_links::linked_price(
+            code,
+            price,
+            crate::new_method::basic_index(data, region),
+        ),
+        None => price,
     })
+}
+
+/// ECON4d: what the player sold a city of `ware` today, kg (None: the ware
+/// has no market there).
+pub(crate) fn sold_today_kg(data: &SaveData, region: u32, ware: Ware) -> Option<f64> {
+    Some(slot(data, ware)?.markets.get(&region)?.today_kg)
+}
+
+/// ECON4d: the caustic soda's price in a city with no sale of the day, silver
+/// per kg, with or without the new method (its reference price follows the
+/// soda ash's, which is then also with or without it).
+pub(crate) fn caustic_zero_price(
+    data: &SaveData,
+    region: u32,
+    with_new_method: bool,
+) -> Option<f64> {
+    let m = slot(data, Ware::Caustic)?;
+    m.markets.get(&region)?;
+    let cost = m.settings.causticizing?;
+    let soda = crate::market::soda_zero_price(data, region, with_new_method)?;
+    let p0 = cost.silver_per_kg(soda);
+    let d0 = demand(data, &m.settings, region).ok()?;
+    let (curve, _) = day_curve_plain(data, &m.settings, region, d0).ok()?;
+    let band = crate::new_method::band(data, region, crate::new_method::CAUSTIC, p0, d0)
+        .filter(|_| with_new_method);
+    Some(p0 * curve.with_new_method(band).price(0.0))
 }
 
 /// ELEC2d: a bleaching powder sale's kg of powder of the reference

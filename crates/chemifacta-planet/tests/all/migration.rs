@@ -152,6 +152,8 @@ fn a_new_planet_matches_the_legacy_single_region_start() {
     let mut account = economy;
     // ECON2b: a new planet starts the merchant chemical markets.
     assert!(account.adopt_chemical_markets(&home_freight()).unwrap());
+    // ECON4d: and the new methods of the basic chemicals.
+    assert!(account.adopt_new_methods().unwrap());
     for _ in 0..5 {
         world.advance_day().unwrap();
         runtime.advance_day(&mut region, &mut account).unwrap();

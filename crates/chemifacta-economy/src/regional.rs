@@ -1341,6 +1341,11 @@ pub struct RegionalIndustry {
     /// they bring only so much of. Omitted until such a ware is bought.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     merchant_year: Option<works::MerchantYear>,
+    /// ECON4d: the city's basic chemicals' prices of the day against the base
+    /// era's, set at the start of each day of a game with the new methods. Omitted
+    /// without them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    basic_index: Option<crate::BasicIndex>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works_store: BTreeMap<String, chemifacta_core::metallurgy::lot::Lot>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1898,6 +1903,7 @@ impl RegionalIndustry {
             works: BTreeMap::new(),
             input_prices: None,
             merchant_year: None,
+            basic_index: None,
             works_store: BTreeMap::new(),
             works_released: BTreeMap::new(),
             works_pending: Vec::new(),
@@ -4336,6 +4342,8 @@ impl RegionalIndustry {
         budget: &mut u64,
     ) -> Result<PendingStage> {
         let market = economy.merchant_day_book(number);
+        // ECON4d: the day's prices of the later wares follow the basic chemicals'.
+        self.basic_index = economy.basic_price_index(number);
         self.advance_physical(
             region,
             economy,

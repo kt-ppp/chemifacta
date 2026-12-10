@@ -119,6 +119,8 @@ impl Band {
 pub(crate) struct Curve {
     elasticity: f64,
     bands: Vec<Band>,
+    /// ECON4d: the new method's band (None: the curve is exactly the one before).
+    extra: Option<crate::new_method::NewBand>,
 }
 
 impl Curve {
@@ -137,7 +139,13 @@ impl Curve {
                     width: b.cost_high_ratio - b.cost_low_ratio,
                 })
                 .collect(),
+            extra: None,
         }
+    }
+
+    /// ECON4d: the curve with the new method's band added to the supply.
+    pub(crate) fn with_new_method(self, extra: Option<crate::new_method::NewBand>) -> Self {
+        Self { extra, ..self }
     }
 
     /// Incumbent output at price x, per D0.
@@ -158,14 +166,22 @@ impl Curve {
     }
 
     fn residual(&self, x: f64) -> f64 {
-        pow_neg(x, self.elasticity) - self.incumbent_supply(x)
+        match self.extra {
+            None => pow_neg(x, self.elasticity) - self.incumbent_supply(x),
+            Some(band) => pow_neg(x, self.elasticity) - self.incumbent_supply(x) - band.supply(x),
+        }
     }
 
     fn floor(&self) -> f64 {
-        self.bands
+        let floor = self
+            .bands
             .iter()
             .map(Band::floor)
-            .fold(f64::INFINITY, f64::min)
+            .fold(f64::INFINITY, f64::min);
+        match self.extra {
+            None => floor,
+            Some(band) => floor.min(band.floor()),
+        }
     }
 
     /// x(u), nonincreasing in u ≥ 0.
@@ -175,8 +191,12 @@ impl Curve {
             return root_neg(u, self.elasticity);
         }
         let top = self.bands.iter().map(Band::top).fold(0.0, f64::max);
+        let (top, capacity) = match self.extra {
+            None => (top, self.capacity()),
+            Some(band) => (top.max(band.top()), self.capacity() + band.capacity),
+        };
         let mut lo = floor;
-        let mut hi = 2.0 * top.max(root_neg(self.capacity(), self.elasticity));
+        let mut hi = 2.0 * top.max(root_neg(capacity, self.elasticity));
         for _ in 0..SEARCH_STEPS {
             let mid = 0.5 * (lo + hi);
             if self.residual(mid) > u {
@@ -205,7 +225,11 @@ impl Curve {
                     }
             })
             .sum();
-        demand_primitive(x, self.elasticity) - incumbents
+        let base = demand_primitive(x, self.elasticity) - incumbents;
+        match self.extra {
+            None => base,
+            Some(band) => base - band.primitive(x),
+        }
     }
 
     fn revenue(&self, u: f64, g0: f64) -> f64 {
