@@ -1438,6 +1438,7 @@ impl RegionalIndustry {
                 bronze_foundry: None,
                 tinplate: None,
                 mercury: None,
+                silver_patio: None,
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,

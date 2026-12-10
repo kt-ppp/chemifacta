@@ -7271,6 +7271,23 @@ metallurgy_panel.hg.assay.calculate,水銀の割合を計算する
 metallurgy_panel.hg.assay.result,水銀の割合 %s %%
 metallurgy_panel.hg.grind.button,水銀と硫黄をすり合わせる
 metallurgy_panel.hg.sublime.button,昇華させて朱にする
+metallurgy_panel.patio.description,（仮）砕いた銀鉱石の試料に、塩と青い硫酸銅と水銀を加えて山にします。日数を置いてから洗い、水銀に溶けた銀（アマルガム）を取り出します。
+metallurgy_panel.patio.heap.button,（仮）銀鉱石の山をつくる
+metallurgy_panel.patio.distil.button,（仮）アマルガムを蒸留する
+metallurgy_panel.patio.days,（仮）寝かせる日数 %d 日
+metallurgy_panel.patio.salt,（仮）塩（鉱石に対して）%s %%
+metallurgy_panel.patio.vitriol,（仮）青い硫酸銅（鉱石に対して）%s %%
+metallurgy_panel.patio.mercury,（仮）水銀（銀の何倍か）%s 倍
+metallurgy_panel.patio.name.ore_sulfide,（仮）銀鉱石（輝銀鉱）
+metallurgy_panel.patio.name.ore_horn,（仮）銀鉱石（角銀鉱）
+metallurgy_panel.patio.name.ore_mixed,（仮）銀鉱石（まじり）
+metallurgy_panel.patio.name.salt,（仮）塩
+metallurgy_panel.patio.name.vitriol,（仮）青い硫酸銅
+metallurgy_panel.patio.name.amalgam,（仮）アマルガム
+metallurgy_panel.patio.name.washed_quicksilver,（仮）洗い出した水銀
+metallurgy_panel.patio.name.tailings,（仮）洗いかす
+metallurgy_panel.patio.name.distilled_quicksilver,（仮）蒸留した水銀
+metallurgy_panel.patio.name.silver,（仮）蒸留で残った銀
 metallurgy_panel.hg.sulfur,硫黄 %s g
 metallurgy_panel.hg.instrument,水銀の分析
 metallurgy_panel.hg.reading.hg,水銀の質量
@@ -7294,6 +7311,15 @@ works.bronze.description,銅とスズを溶かし合わせて青銅を鋳込み�
 works.tinplate.description,酸で洗った鉄板を融けたスズに浸し、ブリキにします。
 works.mercury.description,辰砂を焼いて水銀を集めます。水銀の一部と硫黄から朱をつくることもできます。
 works.mercury.vermilion_share,朱にする水銀の割合 %d %%
+works.name.silver_patio_works,（仮）銀のアマルガム工場
+works.silver_patio.description,（仮）砕いた銀鉱石に塩と青い硫酸銅と水銀を加えて山にし、日数をかけて銀を水銀に溶かします。洗って水銀を蒸留し、銀を取り出します。
+works.silver_patio.days,（仮）山を寝かせる日数 %d 日
+works.silver_patio.salt,（仮）塩の割合（鉱石に対して）%s %%
+works.silver_patio.vitriol,（仮）青い硫酸銅の割合（鉱石に対して）%s %%
+works.silver_patio.mercury,（仮）水銀の量（銀の何倍か）%s 倍
+works.silver_patio.error.settings,（仮）設定が範囲の外です、またはこの工場は銀のアマルガム工場ではありません。
+works.silver_patio.heaps,（仮）寝かせている山 %s 個
+works.silver_patio.silver,（仮）銀 %s kg/日
 works.bronze.rate,1 日に鋳込む青銅 %s t
 works.tinplate.rate,1 日に処理する黒い鉄板 %s t
 works.reason.no_tin,倉庫にスズがないため、止まっています。

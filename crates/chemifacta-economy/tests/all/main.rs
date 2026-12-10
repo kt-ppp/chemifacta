@@ -52,6 +52,7 @@ mod met3a2_lead_works;
 mod met3b2_silver_refinery;
 mod met4_parkes_works;
 mod met5_works;
+mod met6_patio_works;
 mod org1f_dye_market;
 mod pet1c_acid;
 mod proc5;

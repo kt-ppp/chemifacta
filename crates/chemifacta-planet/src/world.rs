@@ -3328,6 +3328,18 @@ impl World {
             Ok(industry.set_mercury_works(works, state)?)
         })
     }
+    /// MET6: a silver patio works' heap days, salt, blue vitriol and quicksilver (from the next
+    /// heap).
+    pub fn set_silver_patio(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: chemifacta_economy::regional::works::SilverPatioInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_silver_patio(works, input)?)
+        })
+    }
     /// MET1d-2: a blast furnace's fuel, limestone and blast temperature
     /// (from the next day).
     pub fn set_furnace(

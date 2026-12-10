@@ -874,6 +874,13 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		draw_line(center + Vector2(7.0, -7.0), center + Vector2(2.4, -7.0), ACCENT, 1.8)
 		draw_line(center + Vector2(7.0, -7.0), center + Vector2(7.0, -2.4), ACCENT, 1.8)
 		return
+	if kind == "silver_patio_works":
+		# MET6S: a silver patio works (a ring with a cross inside, for the heap of ore and salt).
+		draw_circle(center, 9.5, Color("11151B"))
+		draw_arc(center, 6.0, 0.0, TAU, 24, ACCENT, 1.8, true)
+		draw_line(center + Vector2(-3.5, 0), center + Vector2(3.5, 0), ACCENT, 1.6)
+		draw_line(center + Vector2(0, -3.5), center + Vector2(0, 3.5), ACCENT, 1.6)
+		return
 	if kind == "silver_refinery":
 		# MET3S-2: ▧ silver refinery (a square hatched with diagonal lines).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))

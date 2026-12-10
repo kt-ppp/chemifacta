@@ -12,6 +12,14 @@
 //! sample (from a survey or the warehouse) and calculating the iron fraction
 //! from recorded weighings are immediate (no bench time).
 use chemifacta_core::metallurgy::{
+    amalgam::{BenchHeapSettings, DistilSettings},
+    mercury::{MercuryRoastSettings, MercuryValues, SublimeSettings},
+    tin::{
+        BronzeClass, BronzeSettings, TinCalcineSettings, TinRefineSettings, TinSmeltSettings,
+        TinValues, TinplateSettings,
+    },
+};
+use chemifacta_core::metallurgy::{
     carbonization::{self, Branch},
     copper_sulfide::{self as cu, MatteSettings, RoastSettings},
     lead::{self, LeadThermo, ReverbSettings, So2Equilibrium},
@@ -20,13 +28,6 @@ use chemifacta_core::metallurgy::{
     silver::{self, CupelSettings, PattinsonSettings, ReduceSettings, SilverValues},
     thermo::{Species, Thermochemistry},
     zinc::{ZincRetortSettings, ZincRoastSettings, ZincValues},
-};
-use chemifacta_core::metallurgy::{
-    mercury::{MercuryRoastSettings, MercuryValues, SublimeSettings},
-    tin::{
-        BronzeClass, BronzeSettings, TinCalcineSettings, TinRefineSettings, TinSmeltSettings,
-        TinValues, TinplateSettings,
-    },
 };
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, Operation, Selection, StepResult, Warning,
@@ -247,6 +248,20 @@ enum Step {
     SublimeVermilion {
         retort_c: f64,
         hold_hours: f64,
+    },
+    /// MET6S 「銀鉱石の山をつくる」: the weighed ore sample with salt, blue vitriol and quicksilver
+    /// from the stocks (percent of the ore's mass, and times the silver in it), worked for days
+    /// at a temperature in ℃ and then washed.
+    PatioHeap {
+        days: f64,
+        temperature_c: f64,
+        salt_percent: f64,
+        vitriol_percent: f64,
+        mercury_ratio: f64,
+    },
+    /// MET6S 「アマルガムを蒸留する」: the weighed amalgam in the retort.
+    DistilAmalgam {
+        retort_c: f64,
     },
 }
 
@@ -483,6 +498,36 @@ fn classify_zinc(m: &str, step: &Step) -> Option<Fail> {
 
 /// MET5S: the tin and mercury steps' refusals (the ranges in ℃ for the screen).
 fn classify_tin_mercury(m: &str, step: &Step) -> Option<Fail> {
+    // MET6S: the patio steps' refusals.
+    if matches!(step, Step::PatioHeap { .. } | Step::DistilAmalgam { .. }) {
+        let has = |parts: &[&str]| parts.iter().any(|p| m.contains(p));
+        if has(&["263 to 318 K"]) {
+            return Some(Fail::Code(celsius_window(-10.0, 45.0)));
+        }
+        if has(&["673 and 1073 K"]) {
+            return Some(Fail::Code(celsius_window(400.0, 800.0)));
+        }
+        if has(&[
+            "between 1 and 90 days",
+            "positive number of days",
+            "above 10 % of the ore",
+            "above 1 % of the ore",
+            "nonnegative",
+            "needs quicksilver",
+        ]) {
+            return Some(code("input"));
+        }
+        if has(&[
+            "stock holds less",
+            "holds no ore",
+            "holds no silver",
+            "does not take",
+            "takes silver amalgam",
+        ]) {
+            return Some(code("unsupported"));
+        }
+        return None;
+    }
     if !matches!(
         step,
         Step::CalcineTin { .. }
@@ -775,7 +820,13 @@ fn tag_of(id: &str) -> &str {
         hg_stock::RICH_ORE
         | hg_stock::POOR_ORE
         | hg_stock::QUICKSILVER_STOCK
-        | hg_stock::SULFUR => "mercurystock",
+        | hg_stock::SULFUR
+        | patio_stock::SULFIDE_ORE
+        | patio_stock::HORN_ORE
+        | patio_stock::MIXED_ORE
+        | patio_stock::SALT
+        | patio_stock::VITRIOL
+        | patio_stock::QUICKSILVER_STOCK => "mercurystock",
         _ => id
             .strip_prefix("met-")
             .and_then(|rest| rest.rsplit_once('-'))
@@ -2207,6 +2258,73 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
             }
             result?;
         }
+        Step::PatioHeap {
+            days,
+            temperature_c,
+            salt_percent,
+            vitriol_percent,
+            mercury_ratio,
+        } => {
+            if ![
+                days,
+                temperature_c,
+                salt_percent,
+                vitriol_percent,
+                mercury_ratio,
+            ]
+            .iter()
+            .all(|x| x.is_finite())
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let ore = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["patioamalgam", "patioquick", "patiotailings"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::PatioHeap {
+                    ore,
+                    salt: patio_stock::SALT.into(),
+                    vitriol: patio_stock::VITRIOL.into(),
+                    mercury: patio_stock::QUICKSILVER_STOCK.into(),
+                    amalgam: ids[0].clone(),
+                    quicksilver: ids[1].clone(),
+                    tailings: ids[2].clone(),
+                    settings: BenchHeapSettings {
+                        days: *days,
+                        temperature_k: temperature_c + 273.15,
+                        salt_share: salt_percent / 100.0,
+                        vitriol_share: vitriol_percent / 100.0,
+                        mercury_per_silver: *mercury_ratio,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
+        Step::DistilAmalgam { retort_c } => {
+            if !retort_c.is_finite() {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let amalgam = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["patiodistilled", "patiosilver"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::DistilAmalgam {
+                    amalgam,
+                    quicksilver: ids[0].clone(),
+                    silver: ids[1].clone(),
+                    settings: DistilSettings {
+                        retort_k: retort_c + 273.15,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
         Step::SublimeVermilion {
             retort_c,
             hold_hours,
@@ -2256,6 +2374,7 @@ fn stock_of(lab: &Lab, material: &str, preferred: &str) -> Option<String> {
 
 use chemifacta_lab::copper as cu_stock;
 use chemifacta_lab::mercury as hg_stock;
+use chemifacta_lab::patio as patio_stock;
 use chemifacta_lab::tin as tin_stock;
 use chemifacta_lab::zinc as zn_stock;
 
@@ -2466,6 +2585,8 @@ fn last_run(file: &MetallurgyFile) -> Value {
                 | Operation::RoastCinnabar { .. }
                 | Operation::GrindEthiops { .. }
                 | Operation::SublimeVermilion { .. }
+                | Operation::PatioHeap { .. }
+                | Operation::DistilAmalgam { .. }
         )
     }) else {
         return Value::Null;
@@ -2757,6 +2878,25 @@ fn last_run(file: &MetallurgyFile) -> Value {
             _,
         ) => json!({"kind": "mercury", "products": role_products(&[
             ("hgvermilion", vermilion), ("hgquick", quicksilver), ("hgresidue", residue)], &weighed)}),
+        (
+            Operation::PatioHeap {
+                amalgam,
+                quicksilver,
+                tailings,
+                ..
+            },
+            _,
+        ) => json!({"kind": "mercury", "products": role_products(&[
+            ("patioamalgam", amalgam), ("patioquick", quicksilver), ("patiotailings", tailings)], &weighed)}),
+        (
+            Operation::DistilAmalgam {
+                quicksilver,
+                silver,
+                ..
+            },
+            _,
+        ) => json!({"kind": "mercury", "products": role_products(&[
+            ("patiodistilled", quicksilver), ("patiosilver", silver)], &weighed)}),
         _ => Value::Null,
     }
 }

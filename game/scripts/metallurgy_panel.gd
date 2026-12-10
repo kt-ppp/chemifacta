@@ -200,6 +200,12 @@ const TAGS := {
 	"hgvermilion": "metallurgy_panel.hg.name.vermilion",
 	"hgresidue": "metallurgy_panel.hg.name.residue",
 	"hgsulfur": "metallurgy_panel.hg.name.sulfur",
+	# MET6S: the patio heap and the retort.
+	"patioamalgam": "metallurgy_panel.patio.name.amalgam",
+	"patioquick": "metallurgy_panel.patio.name.washed_quicksilver",
+	"patiotailings": "metallurgy_panel.patio.name.tailings",
+	"patiodistilled": "metallurgy_panel.patio.name.distilled_quicksilver",
+	"patiosilver": "metallurgy_panel.patio.name.silver",
 }
 ## MET5S: the tin and mercury benches' stocks, by ID.
 const TIN_STOCK_NAMES := {
@@ -215,6 +221,13 @@ const TIN_STOCK_NAMES := {
 	"mercury-ore-poor": "metallurgy_panel.hg.name.ore_poor",
 	"mercury-quicksilver-stock": "metallurgy_panel.hg.name.quicksilver_stock",
 	"mercury-sulfur": "metallurgy_panel.hg.name.sulfur",
+	# MET6S: the patio bench's stocks.
+	"patio-ore-sulfide": "metallurgy_panel.patio.name.ore_sulfide",
+	"patio-ore-horn": "metallurgy_panel.patio.name.ore_horn",
+	"patio-ore-mixed": "metallurgy_panel.patio.name.ore_mixed",
+	"patio-salt": "metallurgy_panel.patio.name.salt",
+	"patio-vitriol": "metallurgy_panel.patio.name.vitriol",
+	"patio-quicksilver-stock": "metallurgy_panel.hg.name.quicksilver_stock",
 }
 ## MET4S: the zinc bench's stocks, by ID.
 const ZINC_STOCK_NAMES := {
@@ -276,18 +289,21 @@ const STEPS := {
 	"assay_mercury": ["assay_mercury", "metallurgy_panel.hg.assay.button"],
 	"grind_ethiops": ["grind_ethiops", "metallurgy_panel.hg.grind.button"],
 	"sublime_vermilion": ["sublime_vermilion", "metallurgy_panel.hg.sublime.button"],
+	# MET6S: the patio items on the mercury tab.
+	"patio_heap": ["patio_heap", "metallurgy_panel.patio.heap.button"],
+	"distil_amalgam": ["distil_amalgam", "metallurgy_panel.patio.distil.button"],
 }
 ## MET5S: a bronze's class (the keys of `BronzeClass`) and its name.
 const BRONZE_CLASS_KEYS := {"bronze.gunmetal": "metallurgy_panel.tin.bronze_class.gunmetal", "bronze.bell_metal": "metallurgy_panel.tin.bronze_class.bell_metal", "bronze.speculum": "metallurgy_panel.tin.bronze_class.speculum", "bronze.other": "metallurgy_panel.tin.bronze_class.other"}
 ## MET5S: what each of the new items warns of (the hazard sentences by name).
 const HAZARD_KEYS := {"sulfur_dioxide": "metallurgy_panel.zn.hazard.sulfur_dioxide", "carbon_monoxide": "metallurgy_panel.zn.hazard.carbon_monoxide", "arsenic_fume": "metallurgy_panel.tin.hazard.arsenic_fume", "mercury_vapour": "metallurgy_panel.hg.hazard.mercury_vapour"}
 ## The lead and silver operations (each one is a work of its own).
-const LEAD_KINDS := ["fire_lead", "assay_lead", "cupel", "reduce_litharge", "pattinson", "roast_copper", "smelt_matte", "convert_matte", "roast_zinc", "distil_zinc", "assay_zinc", "parkes", "distil_crust", "dezinc", "calcine_tin", "smelt_tin", "smelt_tin_slag", "refine_tin", "cast_bronze", "dip_tinplate", "assay_tin", "roast_cinnabar", "assay_mercury", "grind_ethiops", "sublime_vermilion"]
+const LEAD_KINDS := ["fire_lead", "assay_lead", "cupel", "reduce_litharge", "pattinson", "roast_copper", "smelt_matte", "convert_matte", "roast_zinc", "distil_zinc", "assay_zinc", "parkes", "distil_crust", "dezinc", "calcine_tin", "smelt_tin", "smelt_tin_slag", "refine_tin", "cast_bronze", "dip_tinplate", "assay_tin", "roast_cinnabar", "assay_mercury", "grind_ethiops", "sublime_vermilion", "patio_heap", "distil_amalgam"]
 ## MET4S: those on the zinc tab (their estimates are worked out only there).
 const ZINC_KINDS := ["roast_zinc", "distil_zinc", "assay_zinc", "parkes", "distil_crust", "dezinc"]
 ## MET5S: those on the tin tab (the third) and the mercury tab (the fourth).
 const TIN_KINDS := ["calcine_tin", "smelt_tin", "smelt_tin_slag", "refine_tin", "cast_bronze", "dip_tinplate", "assay_tin"]
-const MERCURY_KINDS := ["roast_cinnabar", "assay_mercury", "grind_ethiops", "sublime_vermilion"]
+const MERCURY_KINDS := ["roast_cinnabar", "assay_mercury", "grind_ethiops", "sublime_vermilion", "patio_heap", "distil_amalgam"]
 ## The assay's steps (a draft of two or more is named 「鉄の分析」).
 const ASSAY_KINDS := ["digest", "ammonia", "filter", "wash", "ignite", "weigh", "calculate"]
 ## Containers of the standard bench and of received samples (item forms).
@@ -377,6 +393,12 @@ var hg_roast_hold: SpinBox
 var hg_sulfur: SpinBox
 var hg_sublime_temperature: SpinBox
 var hg_sublime_hold: SpinBox
+var patio_days: SpinBox
+var patio_temperature: SpinBox
+var patio_salt: SpinBox
+var patio_vitriol: SpinBox
+var patio_mercury: SpinBox
+var patio_retort: SpinBox
 var hg_line: Label
 ## The estimate label of each of the lead and silver items (name -> label).
 var _lead_estimates := {}
@@ -854,6 +876,18 @@ func _build_mercury(center: VBoxContainer) -> void:
 	hg_sublime_hold = _number(center, "metallurgy_panel.zn.hold", 0, 24, 0.5, 3, "MercurySublimeHold", 1)
 	_extra_item(center, "sublime_vermilion", "MercurySublimeEstimate", ["mercury_vapour", "sulfur_dioxide"])
 	center.add_child(HSeparator.new())
+	# MET6S: the silver patio heap and the retort of its amalgam.
+	center.add_child(View.label(tr("metallurgy_panel.patio.description"), "MutedLabel", true))
+	patio_days = _number(center, "metallurgy_panel.patio.days", 1, 90, 1, 28, "PatioDays")
+	patio_temperature = _number(center, "metallurgy_panel.zn.temperature", -10, 45, 1, 20, "PatioTemperature")
+	patio_salt = _number(center, "metallurgy_panel.patio.salt", 0.5, 10, 0.1, 4, "PatioSalt", 1)
+	patio_vitriol = _number(center, "metallurgy_panel.patio.vitriol", 0, 1, 0.01, 0.2, "PatioVitriol", 2)
+	patio_mercury = _number(center, "metallurgy_panel.patio.mercury", 1, 20, 0.5, 7, "PatioMercury", 1)
+	_extra_item(center, "patio_heap", "PatioHeapEstimate", ["mercury_vapour"])
+	center.add_child(HSeparator.new())
+	patio_retort = _number(center, "metallurgy_panel.zn.temperature", 400, 800, 10, 600, "PatioRetortTemperature")
+	_extra_item(center, "distil_amalgam", "PatioDistilEstimate", ["mercury_vapour"])
+	center.add_child(HSeparator.new())
 
 
 func _extra_item(center: VBoxContainer, kind: String, estimate_name: String, hazards: Array) -> void:
@@ -897,6 +931,8 @@ func _lead_step(kind: String) -> Dictionary:
 		"roast_cinnabar": return {"kind": "roast_cinnabar", "furnace_c": hg_roast_temperature.value, "condenser_c": hg_condenser.value, "air_percent": hg_air.value, "hold_hours": hg_roast_hold.value}
 		"grind_ethiops": return {"kind": "grind_ethiops", "sulfur_grams": hg_sulfur.value}
 		"sublime_vermilion": return {"kind": "sublime_vermilion", "retort_c": hg_sublime_temperature.value, "hold_hours": hg_sublime_hold.value}
+		"patio_heap": return {"kind": "patio_heap", "days": patio_days.value, "temperature_c": patio_temperature.value, "salt_percent": patio_salt.value, "vitriol_percent": patio_vitriol.value, "mercury_ratio": patio_mercury.value}
+		"distil_amalgam": return {"kind": "distil_amalgam", "retort_c": patio_retort.value}
 	return {"kind": kind}
 
 
@@ -909,7 +945,7 @@ func lead_step(kind: String) -> Dictionary:
 	return _request([_lead_step(kind)], str(STEPS[kind][0]), find_child(str(BUTTON_NAMES[kind]), true, false))
 
 
-const BUTTON_NAMES := {"fire_lead": "FireLead", "assay_lead": "AssayLead", "cupel": "Cupel", "reduce_litharge": "ReduceLitharge", "pattinson": "Pattinson", "roast_copper": "RoastCopper", "smelt_matte": "SmeltMatte", "convert_matte": "ConvertMatte", "roast_zinc": "RoastZinc", "distil_zinc": "DistilZinc", "assay_zinc": "AssayZinc", "parkes": "ParkesDesilver", "distil_crust": "DistilZincCrust", "dezinc": "DezincLead", "calcine_tin": "CalcineTin", "smelt_tin": "SmeltTin", "smelt_tin_slag": "SmeltTinSlag", "refine_tin": "RefineTin", "cast_bronze": "CastBronze", "dip_tinplate": "DipTinplate", "assay_tin": "AssayTin", "roast_cinnabar": "RoastCinnabar", "assay_mercury": "AssayMercury", "grind_ethiops": "GrindEthiops", "sublime_vermilion": "SublimeVermilion"}
+const BUTTON_NAMES := {"fire_lead": "FireLead", "assay_lead": "AssayLead", "cupel": "Cupel", "reduce_litharge": "ReduceLitharge", "pattinson": "Pattinson", "roast_copper": "RoastCopper", "smelt_matte": "SmeltMatte", "convert_matte": "ConvertMatte", "roast_zinc": "RoastZinc", "distil_zinc": "DistilZinc", "assay_zinc": "AssayZinc", "parkes": "ParkesDesilver", "distil_crust": "DistilZincCrust", "dezinc": "DezincLead", "calcine_tin": "CalcineTin", "smelt_tin": "SmeltTin", "smelt_tin_slag": "SmeltTinSlag", "refine_tin": "RefineTin", "cast_bronze": "CastBronze", "dip_tinplate": "DipTinplate", "assay_tin": "AssayTin", "roast_cinnabar": "RoastCinnabar", "assay_mercury": "AssayMercury", "grind_ethiops": "GrindEthiops", "sublime_vermilion": "SublimeVermilion", "patio_heap": "PatioHeap", "distil_amalgam": "DistilAmalgam"}
 
 
 func _build_notebook(right: VBoxContainer) -> void:
@@ -1239,6 +1275,8 @@ func _step_text(step: Dictionary) -> String:
 		"roast_cinnabar": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.furnace_c))) + "　" + tr("metallurgy_panel.zn.condenser") % int(round(float(step.condenser_c)))
 		"grind_ethiops": return name + "　" + tr("metallurgy_panel.hg.sulfur") % _number_text(float(step.sulfur_grams))
 		"sublime_vermilion": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.retort_c)))
+		"patio_heap": return name + "　" + tr("metallurgy_panel.patio.days") % int(round(float(step.days)))
+		"distil_amalgam": return name + "　" + tr("metallurgy_panel.zn.temperature") % int(round(float(step.retort_c)))
 	return name
 
 

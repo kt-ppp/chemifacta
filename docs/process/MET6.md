@@ -119,3 +119,58 @@ S1 pp.637–642 の式から。**化学の量論は [史料・OCR]、道ごと�
 ## 6. 質問（Orca で送る）
 
 1〜7 の推奨はすべて A。答えを待たずに A で中核から進める。
+
+## 7. 回答と実装の記録
+
+### 7.1 回答
+
+コーディネーターの答え：(1)〜(7) すべて A。付け加え：**硫酸銅の値段は推算で暫定であることを台帳の出典の欄に書く**。
+
+### 7.2 実装した内容（段階ごと）
+
+- **MET6a**（`5e10eb7d`）：`chemifacta-core` の `metallurgy/amalgam.rs`、値 `data/metallurgy/amalgam.toml`、台帳 `data/ledger/met6.toml`。山（`patio`）、洗い、蒸留（`distil`）。元素の保存・決定論・損失の傾向の試験 11 件。
+- **MET6b**（`5e569f94`）：実験台の操作 `PatioHeap`・`DistilAmalgam`（lab・research・検証）、試料と生成物、`MercuryVapourHazard` の警告。
+- **MET6c-1**（`24ca0d90`）：地域 4（火山原）の銀の鉱床（`Mineral::Acanthite`、輝銀鉱 Ag₂S 0.10〜0.30 %＋角銀鉱 AgCl＋黄鉄鉱 2 %、0.5〜2 Mt [暫定]）。`apart(own_stream(…))` で辰砂のあとに足したので、種 8141 のほかの鉱床の位置は変わらない（辰砂の位置のハッシュを試験で固定）。資源 `silver_ore`。古い保存の地域の資源の表も通る。W4 の基準（`w4-6-regions.json`）は地域 4 の 17 部分だけを更新した。
+- **MET6c-2**：工場の種類 `silver_patio_works`（「銀のアマルガム工場」）。`crates/chemifacta-economy/src/regional/works/silver_patio.rs`。毎日の鉱石で山を 1 つ積み、日数がたった山を洗い、アマルガムを蒸留する。進行中の山は工場の状態（`silver_patio.tortas`）が持ち、`works_audit` が数える。
+  - 食塩・青い硫酸銅は商人、水銀は倉庫（`mercury`）を先に、足りない分は商人（帳簿の行は既存の「薬品代」）。
+  - 銀は倉庫の銀地金へ、洗った水銀と蒸留した水銀は倉庫の水銀へ、洗いかす（甘汞・黒い HgS・粉の水銀）は陸へ（`silver-patio-tailings`）、レトルトの蒸気は大気へ（`silver-patio-vapour`、環境の記録）、石炭は燃やして煙道へ。
+  - 古いセーブ：`Works.silver_patio`・`WorksRecord.silver_patio` は欄がなければ保存に出ない。新しい種類・鉱床・値段はどれも新しい世界か新しく建てた工場だけ。
+  - 設定は工場ごと（日数・塩・硫酸銅・水銀の倍率）。`set_silver_patio`。
+- **MET6S**：工場の一覧・建設・地図の印・稼働の表示・設定欄、実験台の「水銀」タブへ 2 つの操作（山をつくる・アマルガムを蒸留する）。文はすべて「（仮）」。
+
+### 7.3 値段
+
+| 品 | 値（銀/kg） | 区分 |
+|---|---|---|
+| 食塩 | 0.5 | [暫定] |
+| 青い硫酸銅（CuSO₄·5H₂O） | 21.4 | **[推算]・[暫定]**：基準の時代の銅 64.6 × 銅の含有 0.2545 = 16.4、これに 30 %。出典の欄は `price-eras.toml` の行 `patio_vitriol`（`method = 'pending'`、「ESTIMATE, PROVISIONAL」と書いた） |
+| 水銀（足りない分） | 157.0 | `met5-markets.toml` の値と同じ（王室の独占価格、[史料]） |
+
+銀の鉱石に市場はない（辰砂と同じ）。既存の 34.4（セルロース工場の商人の硫酸銅）は別の決定なので変えていない。
+
+### 7.4 未確認・簡略化
+
+- 山の温度は設定の定数（天気なし）[簡略化]。レトルトの石炭は暫定の値 [暫定]。
+- 山を積む量は工場の大きさ（t/日）で決まり、山の数に上限はない。
+- 地図の印と画面は目で見て確かめていない（Godot の試験で構造だけ確かめる）。
+
+### 7.5 画面の文（仮）の鍵
+
+`RUST_WORLD_MINERAL_ACANTHITE`、`planet.resource.silver_ore`、`works.name.silver_patio_works`、`works.silver_patio.description`、`works.silver_patio.days`、`works.silver_patio.salt`、`works.silver_patio.vitriol`、`works.silver_patio.mercury`、`works.silver_patio.error.settings`、`works.silver_patio.heaps`、`works.silver_patio.silver`、`metallurgy_panel.patio.description`、`metallurgy_panel.patio.heap.button`、`metallurgy_panel.patio.distil.button`、`metallurgy_panel.patio.days`、`metallurgy_panel.patio.salt`、`metallurgy_panel.patio.vitriol`、`metallurgy_panel.patio.mercury`、`metallurgy_panel.patio.name.*`（`ore_sulfide`・`ore_horn`・`ore_mixed`・`salt`・`vitriol`・`amalgam`・`washed_quicksilver`・`tailings`・`distilled_quicksilver`・`silver`）。
+
+停止の理由（鉱石なし・石炭なし・商人への道なし・運転資金）は既存の鍵（`works.reason.no_ore` など）を使う。
+
+### 7.6 確かめたこと
+
+| 確認 | 結果 |
+|---|---|
+| 古いセーブのバイト一致（基準 `23854c42` の世界：地域 3・4、石炭鉱山・伐採・炭焼き・コークス炉・辰砂の鉱山、10 日目の保存を今の版で読んで 40 日進め、基準の 50 日目の保存と比べた。台帳の内容ハッシュ `fnv1a64:24cba353fc03f0c7` → `fnv1a64:ff0357bffc16940b` だけ置き換え） | **2,618,351 バイトが一致**（臨時の試験と作業用 worktree は消した） |
+| `chemifacta-core` `met6_amalgam`（11 件）、`chemifacta-lab` `met6_patio`（3 件）、`chemifacta-economy` `met6_patio_works`（4 件：毎日の元素と質量の収支・40 日・決定論・設定の範囲） | 通った |
+| `chemifacta-economy` の `econ3 econ4 met4 met5 met6 works` | 通った（108 件） |
+| `chemifacta-planet` 全部（W4 の基準は地域 4 の 17 部分だけ更新） | 239 件通った |
+| `chemifacta-world`、`chemifacta-industry` | 通った |
+| `cargo clippy`（core・lab・research・world・planet・economy・industry・godot、`--all-targets -D warnings`）、`cargo fmt --check` | きれい |
+| `tools/check-ui-text.py`、`tools/check-ledger.py` | 通った |
+| Godot：`met5s`（238）、`w2`（88）、`w3`（647、工場名の並びに「銀のアマルガム工場」を最後に足した）、`adv1s`（969） | 通った |
+
+**確かめていないこと**：画面の見た目（地図の印・設定欄・実験台のタブ）は目で見ていない。実験台の「山をつくる」「アマルガムを蒸留する」の Godot からの通し操作の試験は書いていない（Rust 側の操作と試験は通っている）。
