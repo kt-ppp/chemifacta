@@ -2562,7 +2562,7 @@ works.error.not_land,この地点には建てられません（陸ではあり�
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
 works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
-works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場　♨ 膠とゼラチンの工場　⌂ 保存食の工場　♣ 亜鉛の製錬所　♠ スズの製錬所　⌘ 青銅の鋳造所　♁ ブリキの工場　♂ 水銀の製錬所　⬡ 磁器窯（仮）
+works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場　♨ 膠とゼラチンの工場　⌂ 保存食の工場　♣ 亜鉛の製錬所　♠ スズの製錬所　⌘ 青銅の鋳造所　♁ ブリキの工場　♂ 水銀の製錬所　⬡ 磁器窯
 works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
@@ -2689,8 +2689,8 @@ location_study.build_ui.notice_lime,△ 価格と費用は、19 世紀の史料�
 location_study.glass.kiln_crucible,窯：るつぼ窯
 location_study.glass.kiln_regenerative,窯：蓄熱式
 RUST_PLANET_CARGO_RIVER_SAND,砂
-RUST_PLANET_CARGO_PEGMATITE_ORE,ペグマタイトの鉱石（仮）
-RUST_PLANET_CARGO_PORCELAIN,磁器（仮）
+RUST_PLANET_CARGO_PEGMATITE_ORE,ペグマタイトの鉱石
+RUST_PLANET_CARGO_PORCELAIN,磁器
 RUST_PLANET_CARGO_MANGANESE_ORE,軟マンガン鉱
 RUST_PLANET_CARGO_NICKEL_ORE,針ニッケル鉱
 ceramics_panel.title,窯業の実験
@@ -7507,26 +7507,26 @@ water_panel.hardness.temporary,一時硬度（全硬度と煮沸後の硬度の�
 water_panel.estimate.line,見込み：第 %d 日に結果　試薬と燃料 約 %s 銀
 water_panel.record.operation,水の分析
 water_panel.refusal.laboratory,研究所が作業を受けられません。
-works.name.porcelain_kiln,磁器窯（仮）
-works.porcelain.rate,1 日に焼く素地の量 %s t（仮）
-works.porcelain.kaolin,カオリン（素地 1 t あたり）%s t（仮）
-works.porcelain.sand,川砂（同）%s t（仮）
-works.porcelain.feldspar_ore,ペグマタイトの鉱石（同）%s t（仮）
-works.porcelain.kiln_c,窯の温度 %s ℃（仮）
-works.porcelain.hold,保持の時間 %s 時間（仮）
-works.porcelain.ware,磁器 %s t/日（仮）
-works.porcelain.fuel_line,燃料 %s t/日（磁器 1 t あたり %s t）（仮）
-works.porcelain.grade_line,吸水率 %s %%（等級：%s）（仮）
-works.porcelain.kaolin_cost,商人から買ったカオリンの代金 %s 銀（仮）
-works.porcelain.grade_name.impervious,吸水しない（仮）
-works.porcelain.grade_name.vitreous,ほとんど吸水しない（仮）
-works.porcelain.grade_name.semivitreous,やや吸水する（仮）
-works.porcelain.grade_name.nonvitreous,よく吸水する（仮）
-works.porcelain.grade_name.bloated,焼き過ぎで膨れた（仮）
-works.porcelain.note_firing,カオリンは商人から買います。窯の中で素地の融けた分が気孔をふさぎ、吸水率が下がるとしています。融ける熱と窯道具を温める熱は数えていません。（仮）
-works.porcelain.grade,品位の係数 %s（吸水率の等級から）（仮）
-works.reason.no_feldspar_ore,倉庫にペグマタイトの鉱石がないため、止まっています。（仮）
-works.reason.no_kaolin,商人がカオリンを運べないため、止まっています。（仮）
-works.reason.not_firing,この配合と窯の温度では磁器になりません（生焼け、または焼き過ぎで形が崩れます）。（仮）
-works.item.porcelain,磁器（仮）
-regional_inventory.porcelain_market.incumbents_title,在来の生産者（磁器）（仮）
+works.name.porcelain_kiln,磁器窯
+works.porcelain.rate,1 日に焼く素地の量 %s t
+works.porcelain.kaolin,カオリン（素地 1 t あたり）%s t
+works.porcelain.sand,川砂（同）%s t
+works.porcelain.feldspar_ore,ペグマタイトの鉱石（同）%s t
+works.porcelain.kiln_c,窯の温度 %s ℃
+works.porcelain.hold,保持の時間 %s 時間
+works.porcelain.ware,磁器 %s t/日
+works.porcelain.fuel_line,燃料 %s t/日（磁器 1 t あたり %s t）
+works.porcelain.grade_line,吸水率 %s %%（等級：%s）
+works.porcelain.kaolin_cost,商人から買ったカオリンの代金 %s 銀
+works.porcelain.grade_name.impervious,吸水しない
+works.porcelain.grade_name.vitreous,ほとんど吸水しない
+works.porcelain.grade_name.semivitreous,やや吸水する
+works.porcelain.grade_name.nonvitreous,よく吸水する
+works.porcelain.grade_name.bloated,焼き過ぎで膨れた
+works.porcelain.note_firing,カオリンは商人から買います。窯の中で素地の融けた分が気孔をふさぎ、吸水率が下がるとしています。融ける熱と窯道具を温める熱は数えていません。
+works.porcelain.grade,品位の係数 %s（吸水率の等級から）
+works.reason.no_feldspar_ore,倉庫にペグマタイトの鉱石がないため、止まっています。
+works.reason.no_kaolin,商人からカオリンを買えないため、止まっています。
+works.reason.not_firing,この配合と窯の温度では磁器になりません（生焼け、または焼き過ぎで形が崩れます）。
+works.item.porcelain,磁器
+regional_inventory.porcelain_market.incumbents_title,在来の生産者（磁器）
