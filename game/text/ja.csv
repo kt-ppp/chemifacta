@@ -7384,3 +7384,23 @@ water_panel.refusal.short,（仮）水が足りません。
 water_panel.refusal.full,（仮）この水には、これ以上分析を記録できません。
 water_panel.refusal.lot,（仮）分析する水を選んでください。
 water_panel.refusal.input,（仮）入力を受け付けられませんでした。
+incident_log.ground,風下の都市の濃度 %s µg/m³（1 日の平均）
+incident_log.ground_none,風下に都市はありません。
+works.leak.heading,漏れへの備え
+works.leak.ventilation_button,換気の設備を付ける（%s 銀）
+works.leak.sealing_button,継ぎ目を密閉する（%s 銀）
+works.leak.ventilation_yes,換気の設備：あり
+works.leak.sealing_yes,密閉：あり
+works.leak.note,備えがあると、漏れの事故が起きにくくなります。
+works.leak.ventilation_action,（仮）換気の設備を付けます
+works.leak.sealing_action,（仮）継ぎ目を密閉します
+works.leak.ventilation_result,（仮）換気の設備を付けました（%s 銀）。
+works.leak.sealing_result,（仮）継ぎ目を密閉しました（%s 銀）。
+region.environment_modes.radon,ラドン
+region_map.radon.heading,ラドン
+region_map.radon.received,大気に入った量 %s Bq
+region_map.radon.decayed,崩壊した量 %s Bq
+region_map.radon.exported,地域の外へ出た量 %s Bq
+region_map.radon.ground,都市の地表の濃度 %s Bq/m³
+region_map.radon.note,ラドンは気体の放射性の元素で、半減期 3.8 日で減っていきます。
+region_map.radon.unavailable,（仮）都市の地表の濃度は推定できません（排出源から遠いため）。

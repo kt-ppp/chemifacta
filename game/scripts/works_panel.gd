@@ -2342,6 +2342,9 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 		NucAl.add_nuclear_details(details, works, read, _own_command.bind(region, id), RegionWorkspace.selected)
 	if kind in NucAl.AL_KINDS:
 		NucAl.add_aluminium_details(details, works, read, _own_command.bind(region, id))
+	# ENV2S: only a works built with leak safeguards has the section (an old works has none).
+	if works.get("leak_safety") is Dictionary:
+		add_leak_safety(details, works, region)
 	for entry: Array in lines:
 		var text := str(TranslationServer.translate(str(entry[1])))
 		var formatted := text if (entry[2] as Array).is_empty() else (text % entry[2])
@@ -3155,6 +3158,30 @@ static func add_magazine_settings(details: VBoxContainer, works: Dictionary, reg
 			var silver := int(m.get(str(entry[5]), 0))
 			var btn := View.button(details, str(TranslationServer.translate(str(entry[1]))) % Bar.grouped(str(silver)), func(): confirm_safeguard(details, id, "powder_magazine", str(entry[2]), str(entry[3]), str(entry[4]), silver, region))
 			btn.name = "%s_%d" % [str(entry[6]), id]
+
+
+## ENV2S 「漏れへの備え」: the chlorosilane and fluoride works' ventilation and sealing.
+static func add_leak_safety(details: VBoxContainer, works: Dictionary, region: int) -> void:
+	var id := int(works.works_id)
+	var kind := str(works.kind)
+	var safety: Dictionary = works.leak_safety
+	details.add_child(View.label(str(TranslationServer.translate("works.leak.heading")), "HeadingLabel", true))
+	for entry: Array in [
+		["ventilation", "works.leak.ventilation_yes", "works.leak.ventilation_button", "works.leak.ventilation_action", "works.leak.ventilation_result", "ventilation_silver", "WorksLeakVentilation"],
+		["sealing", "works.leak.sealing_yes", "works.leak.sealing_button", "works.leak.sealing_action", "works.leak.sealing_result", "sealing_silver", "WorksLeakSealing"],
+	]:
+		if bool(safety.get(str(entry[0]), false)):
+			var status_line := View.label(str(TranslationServer.translate(str(entry[1]))), "MonoLabel", true)
+			status_line.name = "%sStatus_%d" % [str(entry[6]), id]
+			details.add_child(status_line)
+			continue
+		var silver := int(safety.get(str(entry[5]), 0))
+		var code := str(entry[0])
+		var btn := View.button(details, str(TranslationServer.translate(str(entry[2]))) % Bar.grouped(str(silver)), func(): confirm_safeguard(details, id, kind, str(entry[3]), str(entry[4]), "add_leak_safeguard_in", silver, region, [code]))
+		btn.name = "%sBtn_%d" % [str(entry[6]), id]
+	var note := View.label(str(TranslationServer.translate("works.leak.note")), "MutedLabel", true)
+	note.name = "WorksLeakNote_%d" % id
+	details.add_child(note)
 
 
 static func confirm_safeguard(parent: Node, id: int, kind: String, action_key: String, result_key: String, command: String, silver: int, region: int, extra: Array = []) -> ConfirmationDialog:

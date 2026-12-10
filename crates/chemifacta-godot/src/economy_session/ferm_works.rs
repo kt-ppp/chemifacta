@@ -353,6 +353,18 @@ pub(super) fn record_extras(v: &mut Value, w: &Works) {
 }
 
 pub(super) fn state_extras(v: &mut Value, w: &Works) {
+    // ENV2S: the leak safeguards (only a works built with them; an old works has none).
+    if let (Some(leak), Ok(settings)) = (
+        w.ferm.as_ref().and_then(|f| f.leak),
+        chemifacta_economy::regional::works::LeakSettings::bundled(),
+    ) {
+        v["leak_safety"] = json!({
+            "ventilation": leak.ventilation,
+            "sealing": leak.sealing,
+            "ventilation_silver": settings.safeguards.ventilation_silver,
+            "sealing_silver": settings.safeguards.sealing_silver,
+        });
+    }
     if let Some(state) = &w.ferm {
         v["ferm_works"] = state_view(state);
     }
@@ -542,6 +554,35 @@ impl EconomySession {
             let id = id_arg(works_id)?;
             self.mine_command(world, |planet| {
                 let silver = planet.add_distillery_bund(n, id).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "silver": silver}))
+            })
+        })())
+    }
+
+    /// ENV2S 「換気の設備を付ける」「継ぎ目を密閉する」 on a chlorosilane or fluoride works.
+    #[func]
+    fn add_leak_safeguard_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        safeguard: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let safeguard = match safeguard.to_string().as_str() {
+                "ventilation" => chemifacta_economy::regional::works::LeakSafeguard::Ventilation,
+                "sealing" => chemifacta_economy::regional::works::LeakSafeguard::Sealing,
+                _ => return Err(code_refusal(WorksRefusal::InvalidFermSafeguard)),
+            };
+            self.mine_command(world, |planet| {
+                let silver = planet
+                    .add_leak_safeguard(n, id, safeguard)
+                    .map_err(works_refusal)?;
                 Ok(json!({"works_id": id, "region": n, "silver": silver}))
             })
         })())

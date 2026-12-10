@@ -764,6 +764,8 @@ pub(crate) struct RegionalMap {
     river_nodes: BTreeSet<u32>,
     extent_m: u32,
     pub(crate) market_node: chemifacta_logistics::NodeId,
+    /// ENV2S: the cities' positions (the radon's ground concentration is read there).
+    cities: Vec<(i64, i64)>,
 }
 impl RegionalMap {
     pub(crate) fn new(region: &Region) -> Self {
@@ -778,6 +780,12 @@ impl RegionalMap {
         Self {
             river_nodes,
             extent_m: terrain.extent_m(),
+            cities: region
+                .truth()
+                .cities()
+                .iter()
+                .map(|c| (i64::from(c.position.x_m), i64::from(c.position.z_m)))
+                .collect(),
             market_node: region
                 .truth()
                 .cities()
@@ -856,6 +864,14 @@ pub(crate) fn environment_view(
                 points.push(json!({"id":id,"x_m":x,"z_m":z,"chloride_mg_l":Value::Null,"ph":Value::Null,"ph_reason":"","hcl_ug_m3":Value::Null,"ug_m3":i.value,"reference_ug_m3":i.upper_reference,"reference_source":i.source,"outside_reference":i.outside_reference,"mass_kg":0.0}));
             }
         }
+        // ENV2S: the radon's ground concentration (Bq/m³) at each city.
+        "radon" => {
+            for (id, (x, z)) in map.cities.iter().enumerate() {
+                let at = Point { x_m: *x, z_m: *z };
+                let value = env.radon_ground_bq_m3(at).map_err(|e| e.to_string())?;
+                points.push(json!({"id":id,"x_m":x,"z_m":z,"chloride_mg_l":Value::Null,"ph":Value::Null,"ph_reason":"","hcl_ug_m3":Value::Null,"bq_m3":value,"outside_reference":Value::Null,"mass_kg":0.0}));
+            }
+        }
         "land" => {
             let mut ids: BTreeSet<_> = env
                 .land_cells()
@@ -875,7 +891,21 @@ pub(crate) fn environment_view(
         }
         _ => return Err(crate::translation::source("RUST_COMMON_ERROR_INPUT").into()),
     }
-    Ok(json!({"ok":true,"mode":mode,"day":env.day(),"points":points}))
+    // ENV2S: the radon ledger as activity (Bq = decay constant × atoms); no ledger, no radon rows.
+    let ledger = env.radon_ledger();
+    let radon = if ledger.is_empty() {
+        Value::Null
+    } else {
+        let lambda = chemifacta_environment::radon_decay_constant().map_err(|e| e.to_string())?;
+        json!({
+            "received_bq": ledger.received as f64 * lambda,
+            "decayed_bq": ledger.decayed as f64 * lambda,
+            "exported_bq": ledger.exported as f64 * lambda,
+        })
+    };
+    Ok(
+        json!({"ok":true,"mode":mode,"day":env.day(),"points":points,"has_radon":!ledger.is_empty(),"radon":radon}),
+    )
 }
 
 #[cfg(test)]

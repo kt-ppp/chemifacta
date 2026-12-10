@@ -141,7 +141,7 @@ pub(super) fn incidents_view(planet: &World) -> Value {
     let out: Vec<Value> = rows
         .into_iter()
         .map(|(day, region, rec, advice)| {
-            json!({
+            let mut row = json!({
                 "day": day,
                 "region": region,
                 "kind": rec.kind.code(),
@@ -156,7 +156,12 @@ pub(super) fn incidents_view(planet: &World) -> Value {
                 "land_emitted_kg": rec.land_emitted_kg,
                 "river_emitted_kg": rec.river_emitted_kg,
                 "advice": advice.iter().map(|a| a.code()).collect::<Vec<_>>(),
-            })
+            });
+            // ENV2S: only a leak record has the downwind city's concentration (null: no city downwind).
+            if matches!(rec.kind.code(), "chlorosilane_leak" | "fluoride_leak") {
+                row["ground_ug_m3"] = json!(rec.ground_ug_m3);
+            }
+            row
         })
         .collect();
     Value::Array(out)

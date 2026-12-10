@@ -14,7 +14,7 @@ static var MODES: Dictionary:
 static var ENVIRONMENT_MODES: Dictionary:
 	get:
 		# CH1c-2: the lead chamber's SO2 and NO2, after the HCl of the air.
-		return {"water":str(TranslationServer.translate("region.environment_modes.water")), "air":str(TranslationServer.translate("region.environment_modes.air")), "air_so2":str(TranslationServer.translate("region.environment_modes.air_so2")), "air_no2":str(TranslationServer.translate("region.environment_modes.air_no2")), "land":str(TranslationServer.translate("region.environment_modes.land"))}
+		return {"water":str(TranslationServer.translate("region.environment_modes.water")), "air":str(TranslationServer.translate("region.environment_modes.air")), "air_so2":str(TranslationServer.translate("region.environment_modes.air_so2")), "air_no2":str(TranslationServer.translate("region.environment_modes.air_no2")), "land":str(TranslationServer.translate("region.environment_modes.land")), "radon":str(TranslationServer.translate("region.environment_modes.radon"))}
 @export var show_map := false
 var world: Node3D
 var viewport: SubViewport
@@ -255,6 +255,8 @@ func refresh() -> void:
 	if map.mode == "environment":
 		map.set_environment(SandboxWorkspace.environment_view(environment_mode) if SandboxWorkspace.active else {}, environment_mode)
 	for key in environment_buttons: environment_buttons[key].set_pressed_no_signal(key == environment_mode)
+	# ENV2S: the radon mode only where the environment has received radon (an old save has none).
+	if environment_buttons.has("radon"): environment_buttons["radon"].visible = bool(map.environment_data.get("has_radon", false))
 	map.select_position(RegionWorkspace.selected)
 	details.text = map.location_text(RegionWorkspace.selected)
 	survey_result.text = ""
