@@ -63,7 +63,17 @@ slump_liquid_volume = 0.60
 # the standard itself was not read].
 class_limits_percent = [7.0, 3.0, 0.5]
 
+[appearance]
+# What the eye and the ear tell [provisional]: a body is translucent when its liquid volume
+# share is at least this and its absorption is below the second limit; it rings clear when
+# its absorption is below the trade class limit of the vitreous class (pores.class_limits).
+translucent_liquid_volume = 0.15
+translucent_absorption_percent = 0.5
+
 [glaze]
+# A thin film melts faster than the body: its own hold scale replaces melt.hold_scale_s
+# [provisional].
+melt_hold_scale_s = 1800.0
 # Each unit mass fraction of CaO in the glaze's oxides lowers the melting range by this many K
 # [provisional]; the lime of a feldspar glaze is its flux.
 cao_lowering_k = 600.0

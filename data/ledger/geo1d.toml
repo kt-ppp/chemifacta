@@ -57,3 +57,51 @@ formula = "Al6Si2O13"
 phase = "s"
 description = "Mullite Al6Si2O13 (USGS B2131 p.307): the needle phase that fired kaolin leaves in porcelain (GEO1d)."
 components = []
+
+[[records]]
+id = "material.porcelain_body"
+name = "porcelain body"
+aliases = ["porcelain clay body", "white-ware body"]
+kind = "formulation"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A shaped, dry body of kaolinite, quartz, potash and soda feldspar, white mica and (as whiting) calcite with some water, in the lot's stated amounts (GEO1d). It is fired in the kiln; its settings are provisional (data/porcelain/porcelain.toml)."
+components = ["substance.kaolinite", "substance.quartz", "substance.microcline", "substance.albite", "substance.muscovite", "species.legacy_023", "species.legacy_001"]
+
+[[records]]
+id = "material.fired_porcelain"
+name = "fired porcelain"
+aliases = ["porcelain", "biscuit"]
+kind = "material"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "What the kiln leaves of a body or a glaze (GEO1d): mullite, the free silica of the clay (cristobalite), alumina, quartz, the feldspars and mica that did not melt, lime and a feldspathic glass of K2O, Na2O, CaO, Al2O3 and SiO2 (oxide basis), in the lot's stated amounts. Its pores and look are backend truth, not part of the lot."
+components = ["substance.mullite", "phase.cristobalite", "substance.alumina", "substance.quartz", "substance.microcline", "substance.albite", "substance.muscovite", "species.legacy_024", "substance.potassium_oxide", "substance.sodium_oxide"]
+
+[[records]]
+id = "material.porcelain_glaze"
+name = "porcelain glaze"
+aliases = ["feldspar glaze"]
+kind = "formulation"
+priority = "one"
+domain = "b"
+source = "project-candidates"
+[records.structure]
+description = "A glaze batch of feldspar, quartz, whiting and a little clay in the lot's stated amounts, to be fired on a fired piece (GEO1d)."
+components = ["substance.microcline", "substance.albite", "substance.quartz", "species.legacy_023", "substance.kaolinite"]
+
+[[sources]]
+id = "nbs-t310-1926"
+citation = "Pressler, E.E. and Shearer, W.L. (1926), Properties of potters' flints and their effects in white-ware bodies, Technologic Papers of the Bureau of Standards No. 310 (Vol. 20), Washington: Government Printing Office"
+url = "https://nvlpubs.nist.gov/nistpubs/nbstechnologic/nbstechnologicpaperT310.pdf"
+retrieved = "2026-12-10"
+revision = "Original NIST PDF (text layer; the Table 8 digits are OCR and not checked against the page image)"
+sha256 = "97f92d4eb68462a6a4ff812a26f741d0c965da1f40cf2c94a261f82c87122019"
+permission = "cleared"
+terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
+terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
+scope = "Comparison only, no value is used by the model: the apparent porosity (water absorption, boiled under vacuum) of vitreous china bodies fired to Orton cones 9, 11 and 12 (Table 8, series 1, 2 and 4 averages 11.8 %, 0.35 %, 0.73 %) and of the semiporcelain bodies at cone 9 (17.9 %); read from the OCR text. The cone temperatures are not in the paper. No NIST endorsement."

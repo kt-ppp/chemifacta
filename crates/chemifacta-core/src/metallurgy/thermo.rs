@@ -198,7 +198,13 @@ impl Species {
             Self::Cristobalite => &[("Si", 1.0), ("O", 2.0)],
             Self::Microcline => &[("K", 1.0), ("Al", 1.0), ("Si", 3.0), ("O", 8.0)],
             Self::Albite => &[("Na", 1.0), ("Al", 1.0), ("Si", 3.0), ("O", 8.0)],
-            Self::Muscovite => &[("K", 1.0), ("Al", 3.0), ("Si", 3.0), ("O", 12.0), ("H", 2.0)],
+            Self::Muscovite => &[
+                ("K", 1.0),
+                ("Al", 3.0),
+                ("Si", 3.0),
+                ("O", 12.0),
+                ("H", 2.0),
+            ],
             Self::Mullite => &[("Al", 6.0), ("Si", 2.0), ("O", 13.0)],
         }
     }

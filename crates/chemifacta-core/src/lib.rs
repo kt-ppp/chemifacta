@@ -47,6 +47,7 @@ pub mod pharma;
 pub mod photo;
 pub mod pitzer;
 pub mod polymer;
+pub mod porcelain;
 pub mod power;
 pub mod provenance;
 pub mod provisions;

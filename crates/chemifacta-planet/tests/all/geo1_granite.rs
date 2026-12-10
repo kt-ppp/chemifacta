@@ -134,8 +134,8 @@ fn the_lode_of_an_older_world_in_sandstone_is_still_accepted() {
 /// sample's mass and elements.
 #[test]
 fn a_granite_sample_is_quartz_feldspars_and_mica() {
-    use chemifacta_core::{element::ElementTable, metallurgy::lot::species_molar_mass};
     use chemifacta_core::metallurgy::thermo::Species;
+    use chemifacta_core::{element::ElementTable, metallurgy::lot::species_molar_mass};
     let config = PlanetConfig::bundled().unwrap();
     let mut region = config.generate_region(8141, 2).unwrap();
     let terrain = region.truth().terrain();
@@ -146,7 +146,11 @@ fn a_granite_sample_is_quartz_feldspars_and_mica() {
         .find(|&p| matches!(region.surface_target(p), Ok(SurveyTarget::Surface(_))))
         .expect("a bare granite cell");
     let sample = region
-        .sample_surface(position, chemifacta_world::Grams(1000), chemifacta_world::WaterLiters(1))
+        .sample_surface(
+            position,
+            chemifacta_world::Grams(1000),
+            chemifacta_world::WaterLiters(1),
+        )
         .unwrap();
     let lot = sample.lot(&region).unwrap();
     let elements = ElementTable::builtin().unwrap();
