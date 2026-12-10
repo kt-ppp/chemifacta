@@ -262,6 +262,8 @@ fn stage_view(c: &AluminiumComparison) -> Value {
                     "aluminium": {
                         "metal_t_per_day": e.metal_t_per_day,
                         "dc_kwh_per_day": e.dc_mwh_per_t * e.metal_t_per_day * 1000.0,
+                        // FIX8: kg a year beyond the city's merchants, by code (no text yet).
+                        "own_kg_per_year": e.own_kg_per_year,
                     },
                     "transport": e.legs.iter().map(|l| json!({
                         "material": l.material,

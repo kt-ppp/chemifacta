@@ -283,3 +283,61 @@ fn chlorosilane_day_rectifies() {
         );
     }
 }
+
+/// FIX8: the chlorine route charges what Si + 2 Cl2 = SiCl4 takes (with the
+/// excess), so the silicon of the metal all reacts. Before FIX8 it charged 1.1
+/// mol of Cl2 to a mol of silicon: about half the silicon was left unreacted in
+/// the chlorination residue.
+#[test]
+fn chlorosilane_chlorine_charges_the_stoichiometric_chlorine() {
+    let el = e();
+    let sd = sand(180.0);
+    let ck = adv::furnace_carbon_kg(&sd, &coke(1.0), FurnaceMake::Metal, &el).unwrap();
+    let f = adv::run_furnace(&sd, &coke(ck), FurnaceMake::Metal, &el).unwrap();
+    let metal = f
+        .products
+        .iter()
+        .find(|p| p.0 == "silicon_metal")
+        .unwrap()
+        .1
+        .clone();
+    let si_in = metal.element_mol(&el).unwrap()["Si"];
+    let cl2_molar = 0.070906;
+    let mut left = Vec::new();
+    for before_fix8 in [false, true] {
+        let kg = adv::chlorosilane_reagent_kg_as(
+            &metal,
+            None,
+            ChlorosilaneMake::Chlorine,
+            before_fix8,
+            &el,
+        )
+        .unwrap();
+        let reagent = chlorine(kg);
+        let cl2_per_si = kg / cl2_molar / si_in;
+        let b = adv::run_chlorosilane(&metal, &reagent, ChlorosilaneMake::Chlorine, &el).unwrap();
+        // Every element of the feeds is in the outputs, as for the other route.
+        assert_nothing_lost(&b, &[&metal, &reagent], 0.0, &el);
+        let residue = b
+            .wastes
+            .iter()
+            .find(|w| w.port == "chlorination-residue")
+            .unwrap();
+        let si_left = residue
+            .lot
+            .element_mol(&el)
+            .unwrap()
+            .get("Si")
+            .copied()
+            .unwrap_or(0.0);
+        if before_fix8 {
+            assert!((cl2_per_si - 1.1).abs() < 0.01, "{cl2_per_si}");
+        } else {
+            // 2 mol for the reaction and a tenth more.
+            assert!((cl2_per_si - 2.2).abs() < 0.01, "{cl2_per_si}");
+        }
+        left.push(si_left / si_in);
+    }
+    assert!(left[0] < 1e-3, "the silicon reacts: {} left", left[0]);
+    assert!(left[1] > 0.4, "before FIX8 half was left: {}", left[1]);
+}

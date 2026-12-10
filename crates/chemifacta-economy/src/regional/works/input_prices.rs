@@ -191,7 +191,7 @@ impl WorksInputPrices {
 
 /// ECON4c: the days of the merchants' year, counted from the first day (as the
 /// outside supply of sulfuric acid).
-const DAYS_PER_YEAR: u64 = 365;
+pub const DAYS_PER_YEAR: u64 = 365;
 
 /// ECON4c: what a city's merchants have brought in one year of the wares with a
 /// yearly limit, µg by code.

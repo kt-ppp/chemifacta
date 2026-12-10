@@ -89,6 +89,18 @@ fn the_aluminium_study_ranks_sites_and_breaks_down_the_cost() {
                 *entry = entry.min(e.total_cost_per_t);
                 // The merchants' chemicals are in the cost.
                 assert!(e.costs["merchants"] > 0.0);
+                // FIX8: the city's merchants bring only a year's cap of each ware (what a
+                // 20 kg a day works uses); a works of this size needs the player's own make
+                // of the rest, which is listed and is no more than the whole need.
+                let metal_kg_year = e.metal_t_per_day * 1000.0 * 365.0;
+                assert!(e.metal_t_per_day * 1000.0 > 20.0, "{}", e.metal_t_per_day);
+                let own_alumina = e.own_kg_per_year["alumina"];
+                assert!(own_alumina > 0.0 && own_alumina < 2.0 * metal_kg_year);
+                // The cap of the table of the shown city is the merchants' (14,000 kg).
+                assert!(
+                    (own_alumina + 14_000.0) / metal_kg_year > 1.8
+                        && (own_alumina + 14_000.0) / metal_kg_year < 2.0
+                );
             }
         }
     }

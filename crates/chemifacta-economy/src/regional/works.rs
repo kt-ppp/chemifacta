@@ -99,7 +99,7 @@ pub use refining::{
 mod adv1;
 mod ferm;
 mod input_prices;
-pub use input_prices::{MerchantYear, WorksInputPrices};
+pub use input_prices::{DAYS_PER_YEAR as MERCHANT_YEAR_DAYS, MerchantYear, WorksInputPrices};
 mod ferm2;
 mod resin;
 mod resin_own;

@@ -636,6 +636,7 @@ impl RegionalIndustry {
     fn adv1_previews(
         &self,
         make: AdvMake,
+        practice: u8,
         kg: f64,
         road: &mut Haul,
         region: &Region,
@@ -756,10 +757,11 @@ impl RegionalIndustry {
                 )
             }
             AdvMake::ChlorosilaneChlorine => {
-                let kg2 = match adv::chlorosilane_reagent_kg(
+                let kg2 = match adv::chlorosilane_reagent_kg_as(
                     &main,
                     None,
                     ChlorosilaneMake::Chlorine,
+                    practice == 0,
                     e,
                 ) {
                     Ok(k) => k,
@@ -938,7 +940,7 @@ impl RegionalIndustry {
             )));
         }
         let (main, second, feeds, sand, carbon_item) =
-            match self.adv1_previews(make, kg, road, region, to)? {
+            match self.adv1_previews(make, state.practice, kg, road, region, to)? {
                 Ok(p) => p,
                 Err(l) => return Ok(Err(l)),
             };
@@ -1300,10 +1302,11 @@ impl RegionalIndustry {
             let second_lot = match (make, second_lot) {
                 (AdvMake::ChlorosilaneChlorine, _) => {
                     let e = elements()?;
-                    let kg = adv::chlorosilane_reagent_kg(
+                    let kg = adv::chlorosilane_reagent_kg_as(
                         &main_lot,
                         None,
                         ChlorosilaneMake::Chlorine,
+                        state.practice == 0,
                         e,
                     )
                     .map_err(error)?;
