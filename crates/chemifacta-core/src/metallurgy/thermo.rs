@@ -65,13 +65,24 @@ pub enum Species {
     /// MET1d-2b: cristobalite SiO2, the free silica of the slag at a hearth
     /// above 1700 K (the last printed quartz row). Not an equilibrium phase.
     Cristobalite,
+    /// GEO1d: microcline KAlSi3O8, the potash feldspar of granite (printed
+    /// rows 298.15-1400 K).
+    Microcline,
+    /// GEO1d: albite NaAlSi3O8 (298.15-1400 K).
+    Albite,
+    /// GEO1d: muscovite KAl3Si3O12H2, the Al/Si disordered row
+    /// (298.15-1000 K).
+    Muscovite,
+    /// GEO1d: mullite Al6Si2O13, the needle phase of fired porcelain
+    /// (298.15-1800 K).
+    Mullite,
 }
 
 /// (element, atoms) per formula unit.
 type Composition = &'static [(&'static str, f64)];
 
 impl Species {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 25] = [
         Self::Iron,
         Self::FerrousOxide,
         Self::Wustite,
@@ -93,6 +104,10 @@ impl Species {
         Self::Periclase,
         Self::Kaolinite,
         Self::Cristobalite,
+        Self::Microcline,
+        Self::Albite,
+        Self::Muscovite,
+        Self::Mullite,
     ];
 
     /// The species the equilibrium may form. The stoichiometric FeO (Fictive)
@@ -139,6 +154,10 @@ impl Species {
             Self::Periclase => "MgO",
             Self::Kaolinite => "Al2Si2O9H4",
             Self::Cristobalite => "SiO2",
+            Self::Microcline => "KAlSi3O8",
+            Self::Albite => "NaAlSi3O8",
+            Self::Muscovite => "KAl3Si3O12H2",
+            Self::Mullite => "Al6Si2O13",
         }
     }
 
@@ -177,6 +196,10 @@ impl Species {
             Self::Periclase => &[("Mg", 1.0), ("O", 1.0)],
             Self::Kaolinite => &[("Al", 2.0), ("Si", 2.0), ("O", 9.0), ("H", 4.0)],
             Self::Cristobalite => &[("Si", 1.0), ("O", 2.0)],
+            Self::Microcline => &[("K", 1.0), ("Al", 1.0), ("Si", 3.0), ("O", 8.0)],
+            Self::Albite => &[("Na", 1.0), ("Al", 1.0), ("Si", 3.0), ("O", 8.0)],
+            Self::Muscovite => &[("K", 1.0), ("Al", 3.0), ("Si", 3.0), ("O", 12.0), ("H", 2.0)],
+            Self::Mullite => &[("Al", 6.0), ("Si", 2.0), ("O", 13.0)],
         }
     }
 
@@ -211,6 +234,10 @@ impl Species {
             Self::Periclase => "substance.magnesia",
             Self::Kaolinite => "substance.kaolinite",
             Self::Cristobalite => "phase.cristobalite",
+            Self::Microcline => "substance.microcline",
+            Self::Albite => "substance.albite",
+            Self::Muscovite => "substance.muscovite",
+            Self::Mullite => "substance.mullite",
         }
     }
 
@@ -238,6 +265,10 @@ impl Species {
             Self::Periclase => &["periclase"],
             Self::Kaolinite => &["kaolinite"],
             Self::Cristobalite => &["cristobalite"],
+            Self::Microcline => &["microcline"],
+            Self::Albite => &["albite"],
+            Self::Muscovite => &["muscovite"],
+            Self::Mullite => &["mullite"],
         }
     }
 }

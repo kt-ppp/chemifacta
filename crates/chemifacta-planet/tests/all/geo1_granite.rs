@@ -128,3 +128,43 @@ fn the_lode_of_an_older_world_in_sandstone_is_still_accepted() {
     assert!(!Mineral::CassiteriteSand.accepts_host(Geology::Sandstone));
     assert!(!Mineral::Hematite.accepts_host(Geology::Granite));
 }
+
+/// GEO1d: a sample of the granite's ground is made of the rock's minerals (quartz, the two
+/// feldspars and the mica), not the GEO1 proxy of quartz and kaolinite, and its lot keeps the
+/// sample's mass and elements.
+#[test]
+fn a_granite_sample_is_quartz_feldspars_and_mica() {
+    use chemifacta_core::{element::ElementTable, metallurgy::lot::species_molar_mass};
+    use chemifacta_core::metallurgy::thermo::Species;
+    let config = PlanetConfig::bundled().unwrap();
+    let mut region = config.generate_region(8141, 2).unwrap();
+    let terrain = region.truth().terrain();
+    let position = terrain
+        .cells()
+        .filter(|&c| terrain.geology_at(c) == Some(Geology::Granite))
+        .filter_map(|c| terrain.position(c))
+        .find(|&p| matches!(region.surface_target(p), Ok(SurveyTarget::Surface(_))))
+        .expect("a bare granite cell");
+    let sample = region
+        .sample_surface(position, chemifacta_world::Grams(1000), chemifacta_world::WaterLiters(1))
+        .unwrap();
+    let lot = sample.lot(&region).unwrap();
+    let elements = ElementTable::builtin().unwrap();
+    let mut kg = 0.0;
+    for sp in [
+        Species::Quartz,
+        Species::Microcline,
+        Species::Albite,
+        Species::Muscovite,
+    ] {
+        let mol = lot.phase_mol(sp);
+        assert!(mol > 0.0, "{sp:?}");
+        kg += mol * species_molar_mass(sp, &elements).unwrap();
+    }
+    assert_eq!(lot.phase_mol(Species::Kaolinite), 0.0);
+    // The whole 1 kg sample is accounted for, in the rock's modal proportions.
+    assert!((kg - 1.0).abs() < 1e-9, "{kg}");
+    let share = |sp: Species| lot.phase_mol(sp) * species_molar_mass(sp, &elements).unwrap();
+    assert!((share(Species::Microcline) - 0.35).abs() < 1e-9);
+    assert!((share(Species::Muscovite) - 0.05).abs() < 1e-9);
+}

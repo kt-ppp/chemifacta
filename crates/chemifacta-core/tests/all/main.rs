@@ -41,6 +41,7 @@ mod ferm2_pharma;
 mod ferm2_works;
 mod ferm3_provisions;
 mod foundations;
+mod geo1d_porcelain;
 mod high_temperature;
 mod hp1b_ammonia;
 mod hp1d_plant;

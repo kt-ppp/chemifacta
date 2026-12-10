@@ -245,11 +245,15 @@ fn background_composition(geology: Geology) -> Result<MassInventory, WorldError>
             (Substance::SiO2, Grams(980_000)),
             (Substance::S, Grams(20_000)),
         ],
-        // GEO1 [provisional bookkeeping proxy]: quartz and the clay of weathered feldspar; the
-        // feldspars and micas are not in the ledger yet (GEO1d).
+        // GEO1d [provisional]: a granite's textbook mode by mass (quartz, potash feldspar,
+        // sodic plagioclase counted as albite, white mica); no source gives this region's rock,
+        // and a real granite's plagioclase carries calcium and its micas iron and magnesium
+        // [simplification]. Replaces GEO1's quartz-and-kaolinite proxy.
         Geology::Granite => vec![
-            (Substance::SiO2, Grams(700_000)),
-            (Substance::Kaolinite, Grams(300_000)),
+            (Substance::SiO2, Grams(300_000)),
+            (Substance::Microcline, Grams(350_000)),
+            (Substance::Albite, Grams(300_000)),
+            (Substance::Muscovite, Grams(50_000)),
         ],
     };
     MassInventory::new(entries)
@@ -354,6 +358,9 @@ impl FieldSample {
                 Substance::Fe2O3 => phase(Species::Hematite)?,
                 Substance::SiO2 => phase(Species::Quartz)?,
                 Substance::Kaolinite => phase(Species::Kaolinite)?,
+                Substance::Microcline => phase(Species::Microcline)?,
+                Substance::Albite => phase(Species::Albite)?,
+                Substance::Muscovite => phase(Species::Muscovite)?,
                 Substance::CaCO3 => phase(Species::Calcite)?,
                 Substance::C => phase(Species::Carbon)?,
                 Substance::FeS2 => chemical("species.legacy_071", "FeS2")?,

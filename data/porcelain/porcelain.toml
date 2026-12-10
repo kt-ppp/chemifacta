@@ -1,0 +1,93 @@
+# GEO1d porcelain body and glaze: the provisional and simplified settings of the model
+# (docs/process/GEO1d.md). Nothing marked [provisional] is a measured property; the densities
+# are derived from the molar volumes printed in USGS B2131 (Robie & Hemingway 1995; density =
+# formula weight / molar volume, the volume page of each mineral) and the glass's own density
+# is a [provisional] handbook-order value. The comparison points (NIST/NBS Technologic Paper
+# T310, apparent porosity of vitreous china and semiporcelain bodies by Orton cone) are read
+# only by the tests, never fitted.
+schema_version = 1
+classification = "provisional"
+
+[firing]
+# Highest furnace temperature: the last printed USGS B2131 row of mullite (1800 K).
+maximum_k = 1800.0
+# Free water leaves from here.
+drying_k = 373.15
+# Kaolinite gives up its hydroxyl from about 550 C (the CER1b-2 setting, lime.toml)
+# [provisional].
+dehydroxylation_k = 823.15
+# Muscovite's hydroxyl leaves from here; only the muscovite that melts loses it in this model
+# (the rest keeps its water) [provisional, simplification].
+muscovite_dehydroxylation_k = 1123.15
+# Calcite's CO2 pressure reaches 1 bar (computed from USGS B2131 in CER1b-1, about 1161 K);
+# above it the whole calcite is taken as calcined [simplification].
+calcite_decomposition_k = 1161.0
+# Longest hold a firing may be asked for, s.
+maximum_hold_s = 259200.0
+# Heating and cooling rate of the kiln, K/s (about 150 K/h) [provisional].
+rate_k_per_s = 0.0416667
+
+[mullite]
+# The share of the clay's alumina that forms mullite rises linearly from onset to plateau,
+# times 1 - exp(-hold / hold_scale_s) [provisional; GEO1d.md 4.3]. The rest stays as
+# the oxides of the dehydroxylated clay (alumina and free silica) [simplification].
+onset_k = 1223.15
+plateau_k = 1473.15
+hold_scale_s = 7200.0
+
+[melt]
+# The flux (feldspars, the mica) melts progressively from start_k (the feldspar-silica
+# eutectic region, about 1000 C) to full_k; times 1 - exp(-hold / hold_scale_s)
+# [provisional: no liquidus was read; K2O-Al2O3-SiO2 data were not used].
+start_k = 1273.15
+full_k = 1623.15
+hold_scale_s = 10800.0
+# Silica (the clay's free silica first, then quartz) the melt takes up, kg per kg of melted
+# flux oxides [provisional].
+silica_mass_per_flux_mass = 0.35
+
+[pores]
+# Open pores of the dry shaped body, share of the bulk volume [provisional].
+green_porosity = 0.30
+# Open porosity = green * exp(-liquid volume share / closing_liquid_volume) [provisional].
+closing_liquid_volume = 0.05
+# Closed pores of a body that has sintered [provisional].
+sealed_initial = 0.02
+# Above this liquid volume share the melt bloats the body (closed pores grow) and above
+# the slump share it loses its shape [provisional].
+overfire_liquid_volume = 0.45
+bloat_per_liquid_volume = 0.5
+slump_liquid_volume = 0.60
+# Absorption classes of the trade standard, mass % water taken (nonvitreous at or above
+# the first, semivitreous the second, vitreous the third, impervious below it) [provisional:
+# the standard itself was not read].
+class_limits_percent = [7.0, 3.0, 0.5]
+
+[glaze]
+# Each unit mass fraction of CaO in the glaze's oxides lowers the melting range by this many K
+# [provisional]; the lime of a feldspar glaze is its flux.
+cao_lowering_k = 600.0
+# The glaze film closes the surface from this share of it melted (0) to this share (1).
+seal_start = 0.5
+seal_full = 0.9
+# Glaze mass as a fraction of the piece's mass below which no continuous film forms
+# [provisional].
+minimum_mass_fraction = 0.01
+# Mass of the glaze above which it runs off the piece [provisional].
+maximum_mass_fraction = 0.12
+
+[density_kg_per_m3]
+# Formula weight / molar volume of USGS B2131 (printed volume pages).
+quartz = 2648.0
+cristobalite = 2648.0
+kaolinite = 2599.0
+corundum = 3986.0
+microcline = 2560.0
+albite = 2620.0
+muscovite = 2829.0
+mullite = 3165.0
+calcite = 2711.0
+lime = 3346.0
+# [provisional]
+glass = 2400.0
+water = 1000.0

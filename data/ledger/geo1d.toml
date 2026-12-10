@@ -1,0 +1,59 @@
+# GEO1d ledger records (2026-12-10, docs/process/GEO1d.md): the feldspars, the mica and the mullite of granite and of fired porcelain.
+# Records carry no values; thermochemistry is in usgs-b2131.toml (Robie & Hemingway 1995). The porcelain body's settings are data/porcelain/porcelain.toml and are [provisional].
+schema_version = 1
+
+[[records]]
+id = "substance.microcline"
+name = "microcline"
+aliases = ["potash feldspar", "K-feldspar", "orthoclase"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "KAlSi3O8"
+phase = "s"
+description = "Potassium feldspar KAlSi3O8 (microcline, triclinic; USGS B2131 p.366). The feldspar of granite and pegmatite and a flux of the porcelain body (GEO1d)."
+components = []
+
+[[records]]
+id = "substance.albite"
+name = "albite"
+aliases = ["soda feldspar", "Na-feldspar"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "NaAlSi3O8"
+phase = "s"
+description = "Sodium feldspar NaAlSi3O8 (albite, triclinic; USGS B2131 p.373). The plagioclase of granite and a flux of the porcelain body (GEO1d)."
+components = []
+
+[[records]]
+id = "substance.muscovite"
+name = "muscovite"
+aliases = ["white mica"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "KAl3Si3O12H2"
+phase = "s"
+description = "White mica KAl2[AlSi3O10](OH)2 (muscovite, Al/Si disordered row; USGS B2131 p.386). A mineral of granite and pegmatite (GEO1d)."
+components = []
+
+[[records]]
+id = "substance.mullite"
+name = "mullite"
+aliases = ["3:2 mullite"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Al6Si2O13"
+phase = "s"
+description = "Mullite Al6Si2O13 (USGS B2131 p.307): the needle phase that fired kaolin leaves in porcelain (GEO1d)."
+components = []

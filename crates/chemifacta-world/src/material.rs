@@ -98,11 +98,17 @@ pub enum Substance {
     Cinnabar,
     /// Chlorargyrite AgCl (horn silver) of the oxidised zone of the silver vein (MET6).
     Chlorargyrite,
+    /// Microcline KAlSi3O8, the potash feldspar of the granite (GEO1d).
+    Microcline,
+    /// Albite NaAlSi3O8, the soda feldspar of the granite (GEO1d).
+    Albite,
+    /// Muscovite KAl2(AlSi3O10)(OH)2, the white mica of the granite (GEO1d).
+    Muscovite,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 40] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -140,6 +146,9 @@ impl Substance {
         Self::Arsenopyrite,
         Self::Cinnabar,
         Self::Chlorargyrite,
+        Self::Microcline,
+        Self::Albite,
+        Self::Muscovite,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -180,6 +189,9 @@ impl Substance {
             Self::Arsenopyrite => "FeAsS",
             Self::Cinnabar => "HgS",
             Self::Chlorargyrite => "AgCl",
+            Self::Microcline => "KAlSi3O8",
+            Self::Albite => "NaAlSi3O8",
+            Self::Muscovite => "KAl3Si3O12H2",
         }
     }
     pub fn is_salt(self) -> bool {
