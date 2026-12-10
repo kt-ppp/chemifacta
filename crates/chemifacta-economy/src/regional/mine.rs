@@ -301,6 +301,8 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Millerite
             | Mineral::Bauxite
             | Mineral::Sphalerite
+            | Mineral::Cassiterite
+            | Mineral::Cinnabar
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -359,6 +361,10 @@ pub fn ore_lot(
         // MET4: the zinc blende as dug (the lump; the roast takes it as it is)
         // [simplification].
         Mineral::Sphalerite => chemifacta_core::metallurgy::zinc::BLENDE_RECORD,
+        // MET5: the tin ore and the cinnabar ore as dug (the stamps and washing are the
+        // smelter's step) [simplification].
+        Mineral::Cassiterite => chemifacta_core::metallurgy::tin::LODE_RECORD,
+        Mineral::Cinnabar => chemifacta_core::metallurgy::mercury::ORE_RECORD,
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -385,7 +391,7 @@ pub fn ore_lot(
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
 /// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
 /// the eight older ones (the order of an analysis of an older ore is kept).
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 20] = [
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 23] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -410,6 +416,10 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 20] = [
     chemifacta_world::Substance::Anatase,
     // MET4, after the nineteen older ones.
     chemifacta_world::Substance::Sphalerite,
+    // MET5, after the twenty older ones.
+    chemifacta_world::Substance::Cassiterite,
+    chemifacta_world::Substance::Arsenopyrite,
+    chemifacta_world::Substance::Cinnabar,
 ];
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
@@ -521,6 +531,25 @@ fn ore_component(
             mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula("ZnS", elements)
                 .map_err(error)?,
         },
+        // MET5: cassiterite, arsenopyrite and cinnabar.
+        chemifacta_world::Substance::Cassiterite
+        | chemifacta_world::Substance::Arsenopyrite
+        | chemifacta_world::Substance::Cinnabar => {
+            let (record, formula) = match substance {
+                chemifacta_world::Substance::Cassiterite => ("substance.cassiterite", "SnO2"),
+                chemifacta_world::Substance::Arsenopyrite => ("substance.arsenopyrite", "FeAsS"),
+                _ => ("substance.cinnabar", "HgS"),
+            };
+            Component::Chemical {
+                record: record.into(),
+                formula: formula.into(),
+                phase: "s".into(),
+                mol: g / chemifacta_core::metallurgy::lot::species_molar_mass_formula(
+                    formula, elements,
+                )
+                .map_err(error)?,
+            }
+        }
         // NUC1d: uraninite (UO2) and the monazite parts; ledger substances of
         // NUC1d (the molar masses only).
         chemifacta_world::Substance::Uraninite => {
@@ -722,6 +751,9 @@ pub fn lots_only(mineral: Mineral) -> bool {
             | Mineral::Bauxite
             // MET4: zinc blende for the zinc smelter.
             | Mineral::Sphalerite
+            // MET5: tin ore and cinnabar for their works.
+            | Mineral::Cassiterite
+            | Mineral::Cinnabar
     )
 }
 /// The feed material (and freight cargo) of a mineral's principal
@@ -773,6 +805,9 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         // MET4: the zinc blende lies at 5 m like the galena, quarried
         // [provisional].
         | Mineral::Sphalerite
+        // MET5: tin ore and cinnabar, quarried [provisional].
+        | Mineral::Cassiterite
+        | Mineral::Cinnabar
         // ADV1f: the manganese beds lie at 8 m, quarried [provisional].
         | Mineral::Pyrolusite => Some(MiningMethod::Open),
         _ => None,

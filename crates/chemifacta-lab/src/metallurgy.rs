@@ -79,6 +79,9 @@ pub const LEAD_ANALYSIS: &str = "met-lead-analysis";
 pub const SILVER_ANALYSIS: &str = "met-silver-analysis";
 /// MET4: the "instrument" of a worked-out zinc fraction.
 pub const ZINC_ANALYSIS: &str = "met-zinc-analysis";
+/// MET5: the "instruments" of a worked-out tin or mercury fraction.
+pub const TIN_ANALYSIS: &str = "met-tin-analysis";
+pub const MERCURY_ANALYSIS: &str = "met-mercury-analysis";
 
 /// Initial stocks of the standard bench [provisional scenario settings].
 pub const ORE_STOCK_KG: f64 = 0.05;
@@ -193,6 +196,65 @@ pub enum MetallurgyEvaluation {
         duration_s: f64,
         atmosphere_exchange_mol: BTreeMap<String, f64>,
     },
+    /// MET5: a tin concentrate calcined.
+    TinCalcine {
+        result: Box<chemifacta_core::metallurgy::tin::TinCalcineResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: tin ore or rich slag smelted.
+    TinSmelt {
+        result: Box<chemifacta_core::metallurgy::tin::TinSmeltResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: crude tin liquated and poled.
+    TinRefine {
+        result: Box<chemifacta_core::metallurgy::tin::TinRefineResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: copper and tin melted together.
+    BronzeCast {
+        result: Box<chemifacta_core::metallurgy::tin::BronzeResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: black plate pickled and tinned.
+    TinPlating {
+        result: Box<chemifacta_core::metallurgy::tin::TinplateResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: cinnabar roasted and condensed.
+    CinnabarRoast {
+        result: Box<chemifacta_core::metallurgy::mercury::MercuryRoastResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: vermilion sublimed.
+    Vermilion {
+        result: Box<chemifacta_core::metallurgy::mercury::SublimeResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: a tin sample assayed.
+    TinAssay {
+        assay: chemifacta_core::metallurgy::tin::TinAssay,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: a mercury ore assayed with lime.
+    MercuryAssay {
+        assay: chemifacta_core::metallurgy::mercury::MercuryAssay,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
+    /// MET5: mercury and sulfur ground together (nothing leaves).
+    Ethiops {
+        result: Box<chemifacta_core::metallurgy::mercury::EthiopsResult>,
+        duration_s: f64,
+    },
     /// MET4: zinc blende roasted or calamine calcined.
     ZincRoast {
         result: Box<chemifacta_core::metallurgy::zinc::ZincRoastResult>,
@@ -283,6 +345,42 @@ impl MetallurgyEvaluation {
                 atmosphere_exchange_mol,
                 ..
             }
+            | Self::TinCalcine {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::TinSmelt {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::TinRefine {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::BronzeCast {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::TinPlating {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::CinnabarRoast {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::Vermilion {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::TinAssay {
+                atmosphere_exchange_mol,
+                ..
+            }
+            | Self::MercuryAssay {
+                atmosphere_exchange_mol,
+                ..
+            }
             | Self::ZincRoast {
                 atmosphere_exchange_mol,
                 ..
@@ -349,6 +447,16 @@ impl MetallurgyEvaluation {
             | Self::Cupellation { duration_s, .. }
             | Self::LithargeReduction { duration_s, .. }
             | Self::Pattinson { duration_s, .. }
+            | Self::TinCalcine { duration_s, .. }
+            | Self::TinSmelt { duration_s, .. }
+            | Self::TinRefine { duration_s, .. }
+            | Self::BronzeCast { duration_s, .. }
+            | Self::TinPlating { duration_s, .. }
+            | Self::CinnabarRoast { duration_s, .. }
+            | Self::Vermilion { duration_s, .. }
+            | Self::TinAssay { duration_s, .. }
+            | Self::MercuryAssay { duration_s, .. }
+            | Self::Ethiops { duration_s, .. }
             | Self::ZincRoast { duration_s, .. }
             | Self::ZincRetort { duration_s, .. }
             | Self::ZincAssay { duration_s, .. }
@@ -475,7 +583,24 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         Operation::CalculateIronFraction { .. }
         | Operation::CalculateLeadFraction { .. }
         | Operation::CalculateSilverFraction { .. }
-        | Operation::CalculateZincFraction { .. } => 0.0,
+        | Operation::CalculateZincFraction { .. }
+        | Operation::CalculateTinFraction { .. }
+        | Operation::CalculateMercuryFraction { .. } => 0.0,
+        Operation::CalcineTinOre { .. }
+        | Operation::SmeltTin { .. }
+        | Operation::SmeltTinSlag { .. }
+        | Operation::RefineTin { .. }
+        | Operation::CastBronze { .. }
+        | Operation::DipTinplate { .. }
+        | Operation::AssayTin { .. } => {
+            return crate::tin::operation_seconds(op);
+        }
+        Operation::RoastCinnabar { .. }
+        | Operation::AssayMercury { .. }
+        | Operation::GrindEthiops { .. }
+        | Operation::SublimeVermilion { .. } => {
+            return crate::mercury::operation_seconds(op);
+        }
         Operation::WeighLot { .. } => 0.0,
         Operation::FireLeadFurnace { .. } | Operation::AssayLead { .. } => {
             return crate::lead::operation_seconds(op);

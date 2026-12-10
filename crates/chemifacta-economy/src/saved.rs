@@ -53,6 +53,11 @@ pub const LEDGER_SULFUR: &str = "硫黄";
 pub const LEDGER_BLISTER_COPPER: &str = "粗銅";
 /// MET4: the zinc a Parkes silver refinery buys (the item's name).
 pub const LEDGER_ZINC: &str = "亜鉛";
+/// MET5: the merchants' scrap iron and lime of a tin smelter, copper of a bronze foundry, and
+/// black plate, acid and tallow of a tinplate works.
+pub const LEDGER_SCRAP_AND_LIME: &str = "くず鉄と石灰";
+pub const LEDGER_COPPER: &str = "銅";
+pub const LEDGER_TINPLATE_MATERIALS: &str = "黒い鉄板と酸と獣脂";
 pub const LEDGER_RUBBER_MATERIALS: &str = "布と配合剤";
 /// POLY1c-2: the dairy skim milk bought for the casein plastic works.
 pub const LEDGER_SKIM_MILK: &str = "脱脂乳";

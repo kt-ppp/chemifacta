@@ -94,6 +94,12 @@ pub const LEAD_WARE: &str = "lead";
 pub const LITHARGE_WARE: &str = "litharge";
 /// MET4: smelted zinc (spelter) by weight.
 pub const ZINC_WARE: &str = "zinc";
+/// MET5: tin, gunmetal, tinplate, mercury and vermilion by weight.
+pub const TIN_WARE: &str = "tin";
+pub const BRONZE_WARE: &str = "bronze";
+pub const TINPLATE_WARE: &str = "tinplate";
+pub const MERCURY_WARE: &str = "mercury";
+pub const VERMILION_WARE: &str = "vermilion";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -170,10 +176,16 @@ pub enum Ware {
     PreservedFood,
     /// MET4: smelted zinc by weight, as lead.
     Zinc,
+    /// MET5: tin, gunmetal, tinplate, mercury and vermilion by weight.
+    Tin,
+    Bronze,
+    Tinplate,
+    Mercury,
+    Vermilion,
 }
 
 impl Ware {
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 48] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -217,6 +229,11 @@ impl Ware {
         Self::Starch,
         Self::PreservedFood,
         Self::Zinc,
+        Self::Tin,
+        Self::Bronze,
+        Self::Tinplate,
+        Self::Mercury,
+        Self::Vermilion,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -263,6 +280,11 @@ impl Ware {
             Self::Starch => STARCH_WARE,
             Self::PreservedFood => PRESERVED_FOOD_WARE,
             Self::Zinc => ZINC_WARE,
+            Self::Tin => TIN_WARE,
+            Self::Bronze => BRONZE_WARE,
+            Self::Tinplate => TINPLATE_WARE,
+            Self::Mercury => MERCURY_WARE,
+            Self::Vermilion => VERMILION_WARE,
         }
     }
 }
@@ -582,6 +604,19 @@ struct ZincFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Met5File {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    tin: WareSettings,
+    bronze: WareSettings,
+    tinplate: WareSettings,
+    mercury: WareSettings,
+    vermilion: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LithargeFile {
     schema_version: u32,
     #[allow(dead_code)]
@@ -800,6 +835,19 @@ impl WareSettings {
                 require(file.schema_version == 1, "zinc market schema")?;
                 file.zinc
             }
+            Ware::Tin | Ware::Bronze | Ware::Tinplate | Ware::Mercury | Ware::Vermilion => {
+                let file: Met5File =
+                    toml::from_str(include_str!("../../../data/economy/met5-markets.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "MET5 market schema")?;
+                match ware {
+                    Ware::Tin => file.tin,
+                    Ware::Bronze => file.bronze,
+                    Ware::Tinplate => file.tinplate,
+                    Ware::Mercury => file.mercury,
+                    _ => file.vermilion,
+                }
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -840,6 +888,11 @@ impl WareSettings {
                 | Ware::Lead
                 | Ware::Litharge
                 | Ware::Zinc
+                | Ware::Tin
+                | Ware::Bronze
+                | Ware::Tinplate
+                | Ware::Mercury
+                | Ware::Vermilion
                 | Ware::Accumulator
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
@@ -890,6 +943,11 @@ impl WareSettings {
                 | Ware::Lead
                 | Ware::Litharge
                 | Ware::Zinc
+                | Ware::Tin
+                | Ware::Bronze
+                | Ware::Tinplate
+                | Ware::Mercury
+                | Ware::Vermilion
                 | Ware::Accumulator
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
@@ -1117,6 +1175,11 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Starch => m.starch.as_ref(),
         Ware::PreservedFood => m.preserved_food.as_ref(),
         Ware::Zinc => m.zinc.as_ref(),
+        Ware::Tin => m.tin.as_ref(),
+        Ware::Bronze => m.bronze.as_ref(),
+        Ware::Tinplate => m.tinplate.as_ref(),
+        Ware::Mercury => m.mercury.as_ref(),
+        Ware::Vermilion => m.vermilion.as_ref(),
     }
 }
 
@@ -1166,6 +1229,11 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Starch => m.starch.as_mut(),
         Ware::PreservedFood => m.preserved_food.as_mut(),
         Ware::Zinc => m.zinc.as_mut(),
+        Ware::Tin => m.tin.as_mut(),
+        Ware::Bronze => m.bronze.as_mut(),
+        Ware::Tinplate => m.tinplate.as_mut(),
+        Ware::Mercury => m.mercury.as_mut(),
+        Ware::Vermilion => m.vermilion.as_mut(),
     }
 }
 
@@ -1283,6 +1351,11 @@ pub(crate) fn adopt(
         Ware::Starch => state.starch = markets,
         Ware::PreservedFood => state.preserved_food = markets,
         Ware::Zinc => state.zinc = markets,
+        Ware::Tin => state.tin = markets,
+        Ware::Bronze => state.bronze = markets,
+        Ware::Tinplate => state.tinplate = markets,
+        Ware::Mercury => state.mercury = markets,
+        Ware::Vermilion => state.vermilion = markets,
     }
     Ok(())
 }

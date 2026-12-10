@@ -105,3 +105,61 @@
 ## 5. 危険の警告（鍵を作る）
 
 水銀の蒸気（神経を冒す）、ヒ素を含む煙、SO₂、一酸化炭素。水銀の排出は環境の記録（大気・陸）に送る。
+
+## 6. 実装の記録（MET5a-1・b-1・a-2・b-2）
+
+コーディネーターの答えは 1〜9 すべて A（`docs/design/met5-tin-mercury.md` の末尾）。
+
+### 6.1 中核と実験台
+- 台帳 `data/ledger/met5.toml`、値 `data/metallurgy/tin.toml`・`mercury.toml`、中核 `chemifacta_core::metallurgy::{tin, mercury}`。
+- 実験台は `chemifacta_lab::tin::tin_lab` と `chemifacta_lab::mercury::mercury_lab` の新しい台。**冶金の画面の棚（既存の台の試薬）には足していない**。既存の台のデータを変えないので、古い実験の記録はそのまま読める。画面の段階で棚に足す。
+- **案から変えたこと**：凝縮器の受け付ける下限は 273 K ではなく **298.15 K**。USGS B2131 の水銀の行が 298.15 K から始まるため（表の外は断る）。
+- 錫石の行は 1500 K まで。それより高い炉温では、反応は計算するが熱量は出さない（`heat_j` が空）。黄砒鉄鉱は生成熱がないので、焙焼炉は昇温の熱だけを返す [簡略化]。
+
+### 6.2 鉱床
+- 錫石：地域 2（港）の**砂岩** [簡略化：地質の種類に花崗岩がないので、花崗岩のまわりの変成した地層とみなす。花崗岩を足すときに見直す]。SnO₂ 1.5–4 %、黄砒鉄鉱 2 %、赤鉄鉱 3 %、0.5–2 Mt [暫定]。
+- 辰砂：地域 4（火山原）の火山岩。HgS 2–9 %、黄鉄鉱 2 %、0.1–0.5 Mt [暫定]。
+- どちらも地域の鉱床の末尾に、専用の乱数の流れで足し、ほかの鉱床から離して置く。ほかの鉱床は変わらない。
+
+### 6.3 工場
+| 種類 | 1 日の中身 | 商人から買うもの |
+|---|---|---|
+| `tin_smelter_works` | 鉱山の鉱石を搗いて水で選ぶ（錫石の回収 70 %、精鉱 SnO₂ 80 %、尾鉱は陸）→ 焙焼（As₂O₃ と SO₂ は大気）→ 反射炉（前日のかすも入れる）→ 富滓の製錬 → 溶離とポーリング。最後の滓は陸 | くず鉄・石灰（道がなければ滓の製錬は鉄と石灰なし） |
+| `bronze_foundry` | 倉庫のスズと精製銅をるつぼで融かして砲金（Sn 10 %）。燃えたスズはかすの品目へ戻る | 足りない銅 |
+| `tinplate_works` | 黒い鉄板を酸で洗い、スズの浴に浸ける。廃酸は川、水素は大気 | 黒い鉄板・硫酸・獣脂 |
+| `mercury_works` | 鉱石を焙焼して凝縮。蒸気は大気、壁と煤の損失は陸、SO₂ は煙突。設定の割合（既定 0）の水銀を朱にする | 足りない硫黄（倉庫の自家硫黄が先） |
+
+- 人員・建設費・商人の値段などの数値は `data/economy/works.toml`、市場は `data/economy/met5-markets.toml`、値段の出典は `data/economy/price-eras.toml`。
+- **新しく決めた暫定値**（出典なし）：製錬所の 1 人あたり鉱石 1 t/日（搗きと水選が大半）、鋳造所 0.1 t、ブリキ 0.05 t、水銀 2 t。建設費は 3 万〜9 万銀/(t/日)。黒い鉄板 19.2 銀/kg（銑鉄の 3 倍）。くず鉄は銑鉄の値段。ブリキの酸 0.03・水 0.3・獣脂 0.03・石炭 0.5 kg/kg。鋳造の石炭 0.5 kg/kg と手間 1 銀/kg。朱の石炭 1 kg/kg と手間 5 銀/kg。滓の炉の石灰 0.1・石炭 0.2 kg/kg。
+- 市場の値段：スズ 66.7、砲金 65.98（原価の式）、ブリキ 32.7、水銀 157（**王室の独占価格**。台帳の注に記録）、朱 142.33（原価の式）銀/kg。
+- 地域間で運べる品目にスズと水銀を足した。
+
+## 7. 画面の段階に渡す鍵の一覧
+
+画面は作っていない。次の鍵と接続口を使う。
+
+### 7.1 実験台
+- 操作：`CalcineTinOre`、`SmeltTin`、`SmeltTinSlag`、`RefineTin`、`CastBronze`、`DipTinplate`、`AssayTin`、`CalculateTinFraction`、`RoastCinnabar`、`AssayMercury`、`CalculateMercuryFraction`、`GrindEthiops`、`SublimeVermilion`
+- スズの試料と器具：`tin-stream`、`tin-lode`、`tin-charcoal`、`tin-scrap-iron`、`tin-lime`、`tin-copper`、`tin-black-plate`、`tin-pickle`、`tin-balance`
+- スズの生成物：`tin-roasted`、`tin-crude`、`tin-slag`、`tin-rough`、`tin-waste-slag`、`tin-refined`、`tin-dross`、`tin-bronze`、`tin-skimmings`、`tin-plate`、`tin-pickle-spent`
+- 水銀の試料と器具：`mercury-ore-rich`、`mercury-ore-poor`、`mercury-quicksilver-stock`、`mercury-sulfur`、`mercury-balance`
+- 水銀の生成物：`mercury-quicksilver`、`mercury-soot`、`mercury-burnt-ore`、`mercury-ethiops`、`mercury-vermilion`、`mercury-distilled`、`mercury-retort-residue`
+- 危険の警告（`PlayerNotice`）：**新規** `ArsenicFumeHazard`、`MercuryVapourHazard`（`research_notebook.gd` にまだ対応がない）。既存の `SulfurDioxideHazard`・`CarbonMonoxideHazard` も出る
+- 青銅の区分：`bronze.gunmetal`、`bronze.bell_metal`、`bronze.speculum`、`bronze.other`
+- 測定量・分析：`tin_fraction`、`mercury_fraction`、`met-tin-analysis`、`met-mercury-analysis`
+
+### 7.2 世界と工場
+- 鉱物と資源：`cassiterite`、`cinnabar`、`tin_ore`、`mercury_ore`
+- 工場の種類：`tin_smelter_works`、`bronze_foundry`、`tinplate_works`、`mercury_works`（`works_panel.gd` の KINDS・地図の印・建てる画面には入れていない）
+- 1 日の記録：`tin_smelter`、`bronze_foundry`、`tinplate`、`mercury`（欄は `regional/works/tin_works.rs`・`mercury_works.rs` の `*Record` と同じ名前）
+- 朱の割合：`set_mercury_works_in(world, region, works_id, vermilion_share)`（0〜1）
+- 倉庫の品目：`tin`、`tin_dross`、`bronze`、`tinplate`、`mercury`、`vermilion`
+- 市場：品目コード `tin`、`bronze`、`tinplate`、`mercury`、`vermilion`、読み出し `<コード>_market`
+- 断りの鍵：`no_tin`、`no_bronze`、`no_tinplate`、`no_mercury`、`no_vermilion`、`invalid_mercury_works`
+- 止まった理由：**新規** `no_tin`。ほかは既存の `no_ore`、`no_fuel`、`operating_funds`、`no_reagent_road`（鋳造所の銅・ブリキの黒い鉄板などが運べない）、`no_sulfur_road`
+- 帳簿の原文：「くず鉄と石灰」「銅」「黒い鉄板と酸と獣脂」（硫黄は既存の「硫黄」）
+
+### 7.3 仮の文（TODO。文を決めてほしいもの）
+`planet.resource.tin_ore`、`planet.resource.mercury_ore`、`RUST_WORLD_MINERAL_CASSITERITE`、`RUST_WORLD_MINERAL_CINNABAR`、`works.item.tin`、`works.item.tin_dross`、`works.item.bronze`、`works.item.tinplate`、`works.item.mercury`、`works.item.vermilion`、`saved_text.ledger.scrap_and_lime`、`saved_text.ledger.copper`、`saved_text.ledger.tinplate_materials`
+
+帳簿の原文（上の 3 つの日本語）はセーブに残る値なので、画面で工場を建てられるようにする前に確定してほしい。止まった理由と断りの鍵の文は、画面の段階で足す。

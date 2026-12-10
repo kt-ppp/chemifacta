@@ -59,6 +59,8 @@ mod met3b2_silver_works;
 mod met3b_silver;
 mod met4_parkes;
 mod met4_zinc;
+mod met5_mercury;
+mod met5_tin;
 mod metallurgy;
 mod nuc1a_nuclear;
 mod nuc1b_measure;

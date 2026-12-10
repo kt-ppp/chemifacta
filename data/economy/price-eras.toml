@@ -2207,3 +2207,215 @@ estimate = 154.09
 inputs = [{ row = 'h2so4_market', kg = 2.77047 }, { row = 'caustic', kg = 0.53213 }]
 other_silver_per_kg = 12.12
 note = 'The market’s P0 (ECON4 P-1): the viscose-sulfite site study of region 1, the cheapest site, without freight; other = wood, coal, auxiliaries, sulfur, charcoal, limestone, water, wages, upkeep and capital.'
+
+[[prices]]
+id = 'tin'
+ware = 'tin'
+file = 'met5-markets.toml'
+key = 'tin.reference_price_per_kg'
+value = 66.7
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'pounds'
+class = 'derived'
+tier = 1
+method = 'same'
+applied = true
+target = 66.7
+note = 'MET5: Tooke II p.418, British bar tin 1782-94, median 84s 8d a cwt (page image).'
+
+[[prices]]
+id = 'mercury'
+ware = 'mercury'
+file = 'met5-markets.toml'
+key = 'mercury.reference_price_per_kg'
+value = 157.0
+unit = 'silver/kg'
+year = 1777
+country = 'ES'
+currency = 'pesos'
+class = 'derived'
+tier = 3
+method = 'same'
+applied = true
+target = 157.0
+note = 'MET5: a royal monopoly price, not a market quotation: from 1777 the Crown supplied Almaden mercury to the mines of Mexico at 41 pesos 2 reales the quintal of 46.0 kg (Humboldt III p.283, OCR), at 24.4 g of fine silver the peso.'
+
+[[prices]]
+id = 'tinplate'
+ware = 'tinplate'
+file = 'met5-markets.toml'
+key = 'tinplate.reference_price_per_kg'
+value = 32.7
+unit = 'silver/kg'
+year = 1834
+country = 'GB'
+currency = 'shillings'
+class = 'derived'
+tier = 3
+method = 'ratio_parent'
+applied = true
+target = 32.7
+parent = 'tin'
+ratio = 0.49032258064516127
+note = 'MET5: McCulloch p.1160 (page image), March 1834: a box of IC plate 38s, bar tin 77s 6d a cwt; the ratio on the base era tin.'
+
+[[prices]]
+id = 'bronze'
+ware = 'gunmetal'
+file = 'met5-markets.toml'
+key = 'bronze.reference_price_per_kg'
+value = 65.98
+unit = 'silver/kg'
+year = 1788
+country = 'model'
+currency = 'silver'
+class = 'estimate'
+tier = 3
+method = 'same'
+applied = true
+target = 65.98
+note = 'MET5: the metals of a kg of gunmetal and the casting (the formula below).'
+
+[[prices]]
+id = 'vermilion'
+ware = 'vermilion'
+file = 'met5-markets.toml'
+key = 'vermilion.reference_price_per_kg'
+value = 142.33
+unit = 'silver/kg'
+year = 1788
+country = 'model'
+currency = 'silver'
+class = 'estimate'
+tier = 3
+method = 'same'
+applied = true
+target = 142.33
+note = 'MET5: mercury, sulfur, coal and the retorts of a kg (the formula below).'
+
+[[prices]]
+id = 'tin_scrap_iron'
+ware = 'scrap iron (tin smelter merchant)'
+file = 'works.toml'
+key = 'tin_smelter.scrap_iron_silver_per_kg'
+value = 6.4
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'ref'
+applied = true
+target = 6.4
+parent = 'pig_iron'
+note = 'MET5: scrap iron at the price of pig iron [provisional].'
+
+[[prices]]
+id = 'tin_lime'
+ware = 'lime (tin smelter merchant)'
+file = 'works.toml'
+key = 'tin_smelter.lime_silver_per_kg'
+value = 0.65
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 0.65
+parent = 'lime'
+note = 'MET5: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'tinplate_plate'
+ware = 'black plate (tinplate works merchant)'
+file = 'works.toml'
+key = 'tinplate.plate_silver_per_kg'
+value = 19.2
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'provisional'
+tier = 3
+method = 'ratio_parent'
+applied = true
+target = 19.2
+parent = 'pig_iron'
+ratio = 3.0
+note = 'MET5: no price of black plate read; three times pig iron [provisional], under what a box of tinplate of 1834 leaves after its tin.'
+
+[[prices]]
+id = 'tinplate_acid'
+ware = 'sulfuric acid (tinplate works merchant)'
+file = 'works.toml'
+key = 'tinplate.acid_silver_per_kg'
+value = 30.75
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 30.75
+parent = 'h2so4_market'
+note = 'MET5: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'tinplate_tallow'
+ware = 'tallow (tinplate works merchant)'
+file = 'works.toml'
+key = 'tinplate.tallow_silver_per_kg'
+value = 33.98
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 33.98
+parent = 'tallow'
+note = 'MET5: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[prices]]
+id = 'mercury_sulfur'
+ware = 'sulfur (mercury works merchant)'
+file = 'works.toml'
+key = 'mercury.sulfur_silver_per_kg'
+value = 2.17
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 2
+method = 'ref'
+applied = true
+target = 2.17
+parent = 'sulfur'
+note = 'MET5: the works reads the same price as the ledger row of the ware (one value for one ware).'
+
+[[costs]]
+id = 'bronze'
+basis = 'stoichiometry'
+estimate = 65.98
+inputs = [{ row = 'copper_refined', kg = 0.9009 }, { row = 'tin', kg = 0.1001 }, { row = 'coal', kg = 0.5 }]
+other_silver_per_kg = 1.0
+note = 'MET5: refined copper and tin of a kg of gunmetal with a tenth of tin (1 % of it burns), coal and 1 silver of casting [provisional].'
+
+[[costs]]
+id = 'vermilion'
+basis = 'stoichiometry'
+estimate = 142.33
+inputs = [{ row = 'mercury', kg = 0.871 }, { row = 'sulfur', kg = 0.166 }, { row = 'coal', kg = 1.0 }]
+other_silver_per_kg = 5.0
+note = 'MET5: mercury (1 % lost at the retorts) and sulfur 84 to 16, coal [provisional] and 5 silver of the retorts and grinding [provisional].'

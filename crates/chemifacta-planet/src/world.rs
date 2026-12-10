@@ -3137,6 +3137,22 @@ impl World {
                 chemifacta_economy::Ware::Zinc => {
                     industry.take_item_for_sale(item, WorksRefusal::NoZinc)?;
                 }
+                // MET5: tin, gunmetal, tinplate, mercury and vermilion by weight.
+                chemifacta_economy::Ware::Tin => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoTin)?;
+                }
+                chemifacta_economy::Ware::Bronze => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoBronze)?;
+                }
+                chemifacta_economy::Ware::Tinplate => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoTinplate)?;
+                }
+                chemifacta_economy::Ware::Mercury => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoMercury)?;
+                }
+                chemifacta_economy::Ware::Vermilion => {
+                    industry.take_item_for_sale(item, WorksRefusal::NoVermilion)?;
+                }
                 chemifacta_economy::Ware::RayonFiber => {
                     industry.take_item_for_sale(item, WorksRefusal::NoRayonFiber)?;
                 }
@@ -3280,6 +3296,17 @@ impl World {
     ) -> Result<()> {
         self.with_region(number, |_, industry, _| {
             Ok(industry.set_silver_refinery(works, state)?)
+        })
+    }
+    /// MET5: the share of a mercury works' mercury made into vermilion (from the next day).
+    pub fn set_mercury_works(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        state: chemifacta_economy::regional::works::MercuryWorksState,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_mercury_works(works, state)?)
         })
     }
     /// MET1d-2: a blast furnace's fuel, limestone and blast temperature
@@ -4514,6 +4541,11 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Starch => works::DRIED_STARCH,
         chemifacta_economy::Ware::PreservedFood => works::PRESERVED_FOOD,
         chemifacta_economy::Ware::Zinc => works::ZINC,
+        chemifacta_economy::Ware::Tin => works::TIN,
+        chemifacta_economy::Ware::Bronze => works::BRONZE,
+        chemifacta_economy::Ware::Tinplate => works::TINPLATE,
+        chemifacta_economy::Ware::Mercury => works::QUICKSILVER,
+        chemifacta_economy::Ware::Vermilion => works::VERMILION,
     }
 }
 
@@ -4707,6 +4739,26 @@ fn ware_goods(
         ),
         chemifacta_economy::Ware::Zinc => (
             held(industry, item, WorksRefusal::NoZinc)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Tin => (
+            held(industry, item, WorksRefusal::NoTin)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Bronze => (
+            held(industry, item, WorksRefusal::NoBronze)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Tinplate => (
+            held(industry, item, WorksRefusal::NoTinplate)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Mercury => (
+            held(industry, item, WorksRefusal::NoMercury)?,
+            Default::default(),
+        ),
+        chemifacta_economy::Ware::Vermilion => (
+            held(industry, item, WorksRefusal::NoVermilion)?,
             Default::default(),
         ),
         // ADV1e: sold only when the whole stock meets the buyers' standard

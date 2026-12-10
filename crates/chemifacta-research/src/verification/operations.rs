@@ -274,6 +274,85 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         } => f(Making)
             .samples([melt])
             .products([crystals, enriched, skimmings]),
+        P::CalcineTinOre {
+            charge, product, ..
+        } => f(Making).samples([charge]).products([product]),
+        P::SmeltTin {
+            charge,
+            fuel,
+            metal,
+            slag,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .reagents([fuel])
+            .products([metal, slag]),
+        P::SmeltTinSlag {
+            slag,
+            scrap,
+            lime,
+            fuel,
+            metal,
+            residue,
+            ..
+        } => f(Making)
+            .samples([slag])
+            .reagents([scrap, fuel].into_iter().chain(lime.iter()))
+            .products([metal, residue]),
+        P::RefineTin {
+            crude,
+            refined,
+            dross,
+            ..
+        } => f(Making).samples([crude]).products([refined, dross]),
+        P::CastBronze {
+            copper,
+            tin,
+            bronze,
+            skimmings,
+            ..
+        } => f(Making)
+            .samples([copper, tin])
+            .products([bronze, skimmings]),
+        P::DipTinplate {
+            plate,
+            pickle,
+            tin,
+            tinplate,
+            liquor,
+            ..
+        } => f(Making)
+            .samples([plate])
+            .reagents([pickle, tin])
+            .products([tinplate, liquor]),
+        P::AssayTin { sample, .. } => f(PORTION).samples([sample]).emptied([sample]),
+        P::RoastCinnabar {
+            charge,
+            quicksilver,
+            soot,
+            residue,
+            ..
+        } => f(Making)
+            .samples([charge])
+            .products([quicksilver, soot, residue]),
+        P::AssayMercury { sample, .. } => f(PORTION).samples([sample]).emptied([sample]),
+        P::GrindEthiops {
+            mercury,
+            sulfur,
+            ethiops,
+        } => f(Making)
+            .samples([mercury])
+            .reagents([sulfur])
+            .products([ethiops]),
+        P::SublimeVermilion {
+            ethiops,
+            vermilion,
+            quicksilver,
+            residue,
+            ..
+        } => f(Making)
+            .samples([ethiops])
+            .products([vermilion, quicksilver, residue]),
         P::RoastZincOre {
             charge, product, ..
         } => f(Making).samples([charge]).products([product]),
@@ -365,6 +444,8 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         | P::CalculateLeadFraction { .. }
         | P::CalculateSilverFraction { .. }
         | P::CalculateZincFraction { .. }
+        | P::CalculateTinFraction { .. }
+        | P::CalculateMercuryFraction { .. }
         | P::CalculateElectrodeMassChange { .. }
         | P::CalculateCurrentEfficiency { .. }
         | P::CalculatePhosphorusFraction { .. }

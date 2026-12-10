@@ -1437,7 +1437,7 @@ pub struct LotDispatch {
 }
 /// MET1d-3: the works items that may go to another region (fuel and pig
 /// iron; decision 2).
-pub const SHIPPABLE_WORKS_ITEMS: [&str; 55] = [
+pub const SHIPPABLE_WORKS_ITEMS: [&str; 57] = [
     works::CHARCOAL,
     works::COKE,
     works::PIG_IRON,
@@ -1503,6 +1503,9 @@ pub const SHIPPABLE_WORKS_ITEMS: [&str; 55] = [
     works::ALUMINA,
     // MET4: the spelter to a silver works of another region.
     works::ZINC,
+    // MET5: tin to a foundry or tinplate works, and mercury, of another region.
+    works::TIN,
+    works::QUICKSILVER,
 ];
 /// Whether a works item may go to another region: one of
 /// `SHIPPABLE_WORKS_ITEMS`, or crude brought from another region.

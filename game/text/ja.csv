@@ -1752,6 +1752,8 @@ RUST_WORLD_MINERAL_PYROLUSITE,軟マンガン鉱（MnO₂）
 RUST_WORLD_MINERAL_MILLERITE,針ニッケル鉱（NiS）
 RUST_WORLD_MINERAL_BAUXITE,ボーキサイト（Al(OH)₃ ほか）
 RUST_WORLD_MINERAL_SPHALERITE,閃亜鉛鉱（ZnS）
+RUST_WORLD_MINERAL_CASSITERITE,TODO 錫石（SnO₂）
+RUST_WORLD_MINERAL_CINNABAR,TODO 辰砂（HgS）
 RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
@@ -5807,6 +5809,15 @@ works.item.silver_bullion,銀地金
 works.item.litharge,リサージ（酸化鉛）
 works.item.zinc,亜鉛
 works.item.zinc_blue_powder,亜鉛の青い粉
+works.item.tin,TODO スズ
+works.item.tin_dross,TODO スズのかす
+works.item.bronze,TODO 砲金（青銅）
+works.item.tinplate,TODO ブリキ
+works.item.mercury,TODO 水銀
+works.item.vermilion,TODO 朱
+saved_text.ledger.scrap_and_lime,TODO くず鉄と石灰
+saved_text.ledger.copper,TODO 銅
+saved_text.ledger.tinplate_materials,TODO 黒い鉄板と酸と獣脂
 works.item.poor_lead,貧鉛（銀の少ない鉛）
 works.item.rich_lead,富鉛（銀の多い鉛）
 works.item.cupel_hearth_lead,炉床に吸われた鉛
@@ -6461,6 +6472,8 @@ planet.resource.manganese_ore,軟マンガン鉱
 planet.resource.nickel_ore,針ニッケル鉱
 planet.resource.aluminium_ore,ボーキサイト
 planet.resource.zinc_ore,閃亜鉛鉱
+planet.resource.tin_ore,TODO 錫石
+planet.resource.mercury_ore,TODO 辰砂
 chem_panel.title,化学の実験
 adv_panel.refusal.unsupported,この試料の成分は、この実験では扱えません。
 location_study.build_controls.silicon_metal,金属ケイ素

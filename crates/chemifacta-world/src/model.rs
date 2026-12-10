@@ -362,6 +362,12 @@ pub enum Mineral {
     /// Zinc blende (sphalerite ZnS) of the carbonate hills, with a little pyrite
     /// (MET4; docs/process/MET4.md).
     Sphalerite,
+    /// Cassiterite (SnO2) lode of the coastal port's hinterland, with arsenopyrite and
+    /// hematite. The sandstone host stands for altered strata around a granite
+    /// [simplification: there is no granite geology yet] (MET5; docs/process/MET5.md).
+    Cassiterite,
+    /// Cinnabar (HgS) shallow vein of the volcanic field, with a little pyrite (MET5).
+    Cinnabar,
 }
 
 impl Mineral {
@@ -385,6 +391,8 @@ impl Mineral {
             Self::Millerite => Substance::Millerite,
             Self::Bauxite => Substance::Gibbsite,
             Self::Sphalerite => Substance::Sphalerite,
+            Self::Cassiterite => Substance::Cassiterite,
+            Self::Cinnabar => Substance::Cinnabar,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
@@ -398,8 +406,9 @@ impl Mineral {
             | Self::Pumice
             | Self::Atacamite
             | Self::Chalcopyrite
-            | Self::Millerite => Geology::Volcanic,
-            Self::Hematite | Self::Pyrolusite => Geology::Sandstone,
+            | Self::Millerite
+            | Self::Cinnabar => Geology::Volcanic,
+            Self::Hematite | Self::Pyrolusite | Self::Cassiterite => Geology::Sandstone,
             Self::Clay | Self::RiverSand | Self::Nitratine | Self::Monazite => Geology::Alluvium,
             Self::Borax => Geology::Evaporite,
         }

@@ -518,9 +518,17 @@ const MILLERITE_COMPANIONS: [(Substance, u64); 1] = [(Substance::FeS2, 200_000)]
 /// MET1d-2b: kaolinite share of the region 3 ironstone's gangue, ppm.
 pub const HEMATITE_CLAY_PPM_OF_GANGUE: u64 = 120_000;
 
+/// MET5 (provisional): arsenopyrite and hematite of the tin lode, ppm of the deposit mass.
+const CASSITERITE_COMPANIONS: [(Substance, u64); 2] = [
+    (Substance::Arsenopyrite, 20_000),
+    (Substance::Fe2O3, 30_000),
+];
+/// MET5 (provisional): pyrite of the mercury ore, ppm of the deposit mass.
+const CINNABAR_COMPANIONS: [(Substance, u64); 1] = [(Substance::FeS2, 20_000)];
+
 /// W1 coastal port (provisional): limestone cliffs on the eastern coast and a
 /// small, thinner inland coal measure.
-const COAST_DEPOSITS: [DepositRule; 3] = [
+const COAST_DEPOSITS: [DepositRule; 4] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -551,6 +559,20 @@ const COAST_DEPOSITS: [DepositRule; 3] = [
         ),
         &MONAZITE_PARTS,
     )),
+    // MET5 (provisional): cassiterite lode, SnO2 1.5-4 %, 0.5-2 Mt. The monazite sand of this
+    // coast means a granite hinterland. Drawn from the own stream after the monazite, so the
+    // three older deposits keep their values.
+    apart(own_stream(with_companions(
+        deposit(
+            Mineral::Cassiterite,
+            5_000,
+            120,
+            (12000, 30000),
+            (500_000_000_000, 1_500_000_000_000),
+            (15_000, 25_000),
+        ),
+        &CASSITERITE_COMPANIONS,
+    ))),
 ];
 
 /// NUC1d (provisional): the parts of the monazite, ppm of its mass. Thorium
@@ -567,7 +589,7 @@ pub const MONAZITE_PARTS: [(Substance, u64); 4] = [
 
 /// W1.2 volcanic field (provisional): fumarolic native sulfur at shallow depth
 /// and a surface pumice bed (fixed oxide composition, see PUMICE_PPM).
-const VOLCANIC_DEPOSITS: [DepositRule; 2] = [
+const VOLCANIC_DEPOSITS: [DepositRule; 3] = [
     deposit(
         Mineral::NativeSulfur,
         2_000,
@@ -584,6 +606,19 @@ const VOLCANIC_DEPOSITS: [DepositRule; 2] = [
         (2_000_000_000_000, 6_000_000_000_000),
         (0, 0),
     ),
+    // MET5 (provisional): cinnabar vein of the hot-spring ground, HgS 2-9 %, 0.1-0.5 Mt, on
+    // its own stream (the field had none), so the sulfur and the pumice keep their values.
+    apart(own_stream(with_companions(
+        deposit(
+            Mineral::Cinnabar,
+            5_000,
+            60,
+            (28000, 24000),
+            (100_000_000_000, 400_000_000_000),
+            (20_000, 70_000),
+        ),
+        &CINNABAR_COMPANIONS,
+    ))),
 ];
 
 /// W1.2 alluvial plain (provisional): backswamp kaolinitic clay (quartz silt

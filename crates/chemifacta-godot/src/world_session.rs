@@ -928,6 +928,13 @@ fn survey_summary(report: &SurveyReport) -> String {
                 chemifacta_world::Mineral::Sphalerite => {
                     crate::translation::source("RUST_WORLD_MINERAL_SPHALERITE")
                 }
+                // MET5: the names are TODOs until the coordinator writes them.
+                chemifacta_world::Mineral::Cassiterite => {
+                    crate::translation::source("RUST_WORLD_MINERAL_CASSITERITE")
+                }
+                chemifacta_world::Mineral::Cinnabar => {
+                    crate::translation::source("RUST_WORLD_MINERAL_CINNABAR")
+                }
             };
             crate::translation::format_source(
                 "RUST_WORLD_SURVEY_ORE_SUMMARY",

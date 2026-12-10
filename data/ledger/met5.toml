@@ -1,0 +1,824 @@
+# MET5 ledger records (2026-12-08, docs/process/MET5.md): the tin and mercury materials and the USGS Bulletin 2131
+# rows of tin (crystal, liquid), cassiterite, mercury (liquid, gas) and copper (crystal, liquid), with the 298.15 K
+# formation enthalpies of cinnabar and metacinnabar (the bulletin prints no high-temperature rows for them).
+schema_version = 1
+
+[[records]]
+id = "substance.tin"
+name = "tin metal"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Sn"
+phase = "s"
+description = "Metallic tin Sn (USGS B2131 printed p.109): the metal of the tin works (MET5)."
+components = []
+
+[[records]]
+id = "substance.cassiterite"
+name = "cassiterite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "SnO2"
+phase = "s"
+description = "Tin(IV) oxide SnO2, tetragonal (USGS B2131 printed p.219): the ore mineral of tin (MET5)."
+components = []
+
+[[records]]
+id = "substance.mercury"
+name = "quicksilver metal"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Hg"
+phase = "l"
+description = "Metallic mercury Hg (USGS B2131 printed p.90): liquid to 629.0 K, ideal monatomic gas above (MET5)."
+components = []
+
+[[records]]
+id = "substance.cinnabar"
+name = "cinnabar"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HgS"
+phase = "s"
+description = "Red mercury(II) sulfide HgS (USGS B2131, 298.15 K only): the ore mineral of mercury and the pigment vermilion (MET5)."
+components = []
+
+[[records]]
+id = "substance.metacinnabar"
+name = "metacinnabar"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "HgS"
+phase = "s"
+description = "Black mercury(II) sulfide HgS (USGS B2131, 298.15 K only): the black form made by rubbing mercury and sulfur together (MET5)."
+components = []
+
+[[records]]
+id = "substance.arsenopyrite"
+name = "arsenopyrite"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeAsS"
+phase = "s"
+description = "Iron arsenide sulfide FeAsS (MET5). USGS B2131 prints no formation enthalpy: no heat is computed for it."
+components = []
+
+[[records]]
+id = "substance.arsenic"
+name = "metallic arsenic"
+aliases = []
+kind = "element"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "As"
+phase = "s"
+description = "Arsenic As carried into crude tin (MET5). No thermochemistry is used for it."
+components = []
+
+[[records]]
+id = "substance.ferrous_sulfate"
+name = "ferrous sulfate in pickle liquor"
+aliases = []
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "FeSO4"
+phase = "aq"
+description = "Iron(II) sulfate FeSO4 of the spent pickle of black plate (MET5), counted as the salt; its water is not tracked."
+components = []
+
+[[records]]
+id = "material.tin_ore"
+name = "tin lode ore concentrate"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Dressed lode ore of tin (MET5): cassiterite with arsenopyrite, iron oxide and quartz. The lot carries its own component amounts."
+components = ["substance.cassiterite", "substance.arsenopyrite", "species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.stream_tin"
+name = "stream tin"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Washed alluvial tin ore (MET5, bench sample): cassiterite with a little quartz and iron oxide. The lot carries its own component amounts."
+components = ["substance.cassiterite", "species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.roasted_tin_ore"
+name = "calcined tin ore"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Tin concentrate after the calciner (MET5): the arsenic mostly driven off. The lot carries its own component amounts."
+components = ["substance.cassiterite", "substance.arsenopyrite", "species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.crude_tin"
+name = "crude tin"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Tin tapped from the smelting furnace (MET5), with the iron and arsenic it took up. The lot carries its own component amounts."
+components = ["substance.tin", "substance.iron", "substance.arsenic"]
+
+[[records]]
+id = "material.refined_tin"
+name = "refined tin"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Tin after liquation and boiling (poling) (MET5). The lot carries its own component amounts."
+components = ["substance.tin", "substance.iron", "substance.arsenic"]
+
+[[records]]
+id = "material.tin_slag"
+name = "tin smelting slag"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Slag of the tin furnace (MET5): the tin it holds counted as SnO2 [simplification], iron oxides, iron sulfide, silica and unburnt carbon. The lot carries its own component amounts."
+components = ["substance.cassiterite", "substance.ferrous_oxide", "species.legacy_072", "substance.troilite", "substance.quartz", "species.legacy_056"]
+
+[[records]]
+id = "material.tin_dross"
+name = "tin refining dross"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Residue of the liquation hearth and the scum of the boiling (MET5). The lot carries its own component amounts."
+components = ["substance.tin", "substance.cassiterite", "substance.iron", "substance.arsenic"]
+
+[[records]]
+id = "material.bronze"
+name = "bronze"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Copper and tin melted together (MET5). The lot carries its own component amounts."
+components = ["substance.copper", "substance.tin", "substance.iron", "substance.arsenic", "substance.silver"]
+
+[[records]]
+id = "material.black_plate"
+name = "black plate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Rolled iron sheet for tinning (MET5). The lot carries its own component amounts."
+components = ["substance.iron"]
+
+[[records]]
+id = "material.tinplate"
+name = "tinplate"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Iron sheet coated with tin (MET5). The lot carries its own component amounts."
+components = ["substance.iron", "substance.tin", "substance.arsenic"]
+
+[[records]]
+id = "material.pickle_liquor"
+name = "spent pickle liquor"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Spent dilute sulfuric acid of the pickling of black plate (MET5). The lot carries its own component amounts."
+components = ["substance.ferrous_sulfate", "species.legacy_047"]
+
+[[records]]
+id = "material.cinnabar_ore"
+name = "cinnabar ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Mercury ore (MET5): cinnabar with pyrite and quartz. The lot carries its own component amounts."
+components = ["substance.cinnabar", "species.legacy_071", "substance.quartz"]
+
+[[records]]
+id = "material.quicksilver"
+name = "quicksilver"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Mercury collected in the condensers (MET5). The lot carries its own component amounts."
+components = ["substance.mercury"]
+
+[[records]]
+id = "material.mercury_soot"
+name = "mercurial soot"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Stupp: mercury held in the soot of the condensers (MET5). The lot carries its own component amounts."
+components = ["substance.mercury"]
+
+[[records]]
+id = "material.mercury_roast_residue"
+name = "mercury roast residue"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Burnt ore of the mercury furnace (MET5). The lot carries its own component amounts."
+components = ["substance.cinnabar", "species.legacy_071", "species.legacy_072", "substance.quartz"]
+
+[[records]]
+id = "material.ethiops"
+name = "ethiops mineral"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Black mercury sulfide not yet sublimed (MET5). The lot carries its own component amounts."
+components = ["substance.metacinnabar", "substance.mercury", "species.legacy_063"]
+
+[[records]]
+id = "material.vermilion"
+name = "vermilion"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Sublimed red mercury sulfide, ground (MET5). The lot carries its own component amounts."
+components = ["substance.cinnabar"]
+
+[[properties]]
+id = "usgs.tin_crystal.formation_enthalpy"
+record = "substance.tin"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.109, PDF p.115; TIN (REFERENCE STATE) Sn, crystals 298.15-505.1 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tin_crystal.heat_capacity"
+record = "substance.tin"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.109, PDF p.115; TIN (REFERENCE STATE) Sn, crystals 298.15-505.1 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 27.11, 300.0, 27.15, 400.0, 28.9, 500.0, 31.03, 505.1, 31.16]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 505.1 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tin_crystal.entropy"
+record = "substance.tin"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.109, PDF p.115; TIN (REFERENCE STATE) Sn, crystals 298.15-505.1 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 51.18, 300.0, 51.35, 400.0, 59.4, 500.0, 66.06, 505.1, 66.38]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 505.1 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tin_crystal.enthalpy_increment"
+record = "substance.tin"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.109, PDF p.115; TIN (REFERENCE STATE) Sn, crystals 298.15-505.1 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 51.0, 400.0, 2852.0, 500.0, 5845.0, 505.1, 6001.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 505.1 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tin_liquid.heat_capacity"
+record = "substance.tin"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.109, PDF p.115; TIN (REFERENCE STATE) Sn, liquid 505.1-1800 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [505.1, 29.42, 600.0, 28.66, 700.0, 28.25, 800.0, 28.04, 900.0, 27.96, 1000.0, 27.95, 1100.0, 27.98, 1200.0, 28.04, 1300.0, 28.13, 1400.0, 28.23, 1500.0, 28.34, 1600.0, 28.46, 1700.0, 28.58, 1800.0, 28.7]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 505.1, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tin_liquid.entropy"
+record = "substance.tin"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.109, PDF p.115; TIN (REFERENCE STATE) Sn, liquid 505.1-1800 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [505.1, 80.63, 600.0, 85.62, 700.0, 90.0, 800.0, 93.76, 900.0, 97.06, 1000.0, 100.0, 1100.0, 102.67, 1200.0, 105.1, 1300.0, 107.35, 1400.0, 109.44, 1500.0, 111.39, 1600.0, 113.22, 1700.0, 114.95, 1800.0, 116.59]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 505.1, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.tin_liquid.enthalpy_increment"
+record = "substance.tin"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.109, PDF p.115; TIN (REFERENCE STATE) Sn, liquid 505.1-1800 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [505.1, 13198.0, 600.0, 15948.0, 700.0, 18795.0, 800.0, 21608.0, 900.0, 24408.0, 1000.0, 27200.0, 1100.0, 29997.0, 1200.0, 32796.0, 1300.0, 35607.0, 1400.0, 38416.0, 1500.0, 41250.0, 1600.0, 44096.0, 1700.0, 46937.0, 1800.0, 49806.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 505.1, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cassiterite.formation_enthalpy"
+record = "substance.cassiterite"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.219, PDF p.225; CASSITERITE SnO2, tetragonal crystals 298.15-1903 K (rows to 1500 K); column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-577600.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cassiterite.heat_capacity"
+record = "substance.cassiterite"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.219, PDF p.225; CASSITERITE SnO2, tetragonal crystals 298.15-1903 K (rows to 1500 K); column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 53.22, 300.0, 53.54, 400.0, 65.09, 500.0, 70.83, 600.0, 74.28, 700.0, 76.66, 800.0, 78.46, 900.0, 79.92, 1000.0, 81.18, 1100.0, 82.3, 1200.0, 83.33, 1300.0, 84.3, 1400.0, 85.21, 1500.0, 86.1]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1500.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cassiterite.entropy"
+record = "substance.cassiterite"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.219, PDF p.225; CASSITERITE SnO2, tetragonal crystals 298.15-1903 K (rows to 1500 K); column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 49.02, 300.0, 49.35, 400.0, 66.56, 500.0, 81.76, 600.0, 95.0, 700.0, 106.64, 800.0, 117.0, 900.0, 126.32, 1000.0, 134.81, 1100.0, 142.6, 1200.0, 149.81, 1300.0, 156.52, 1400.0, 162.8, 1500.0, 168.71]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1500.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cassiterite.enthalpy_increment"
+record = "substance.cassiterite"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.219, PDF p.225; CASSITERITE SnO2, tetragonal crystals 298.15-1903 K (rows to 1500 K); column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 99.0, 400.0, 6108.0, 500.0, 12930.0, 600.0, 20196.0, 700.0, 27748.0, 800.0, 35512.0, 900.0, 43434.0, 1000.0, 51490.0, 1100.0, 59664.0, 1200.0, 67944.0, 1300.0, 76323.0, 1400.0, 84798.0, 1500.0, 93375.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1500.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_liquid.formation_enthalpy"
+record = "substance.mercury"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, liquid 298.15-629.0 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_liquid.heat_capacity"
+record = "substance.mercury"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, liquid 298.15-629.0 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 27.96, 300.0, 27.95, 400.0, 27.41, 500.0, 27.17, 600.0, 27.14, 629.0, 27.17]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 629.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_liquid.entropy"
+record = "substance.mercury"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, liquid 298.15-629.0 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 75.9, 300.0, 76.07, 400.0, 84.03, 500.0, 90.12, 600.0, 95.07, 629.0, 96.35]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 629.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_liquid.enthalpy_increment"
+record = "substance.mercury"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, liquid 298.15-629.0 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 51.0, 400.0, 2816.0, 500.0, 5545.0, 600.0, 8256.0, 629.0, 9045.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 629.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_gas.formation_enthalpy"
+record = "substance.mercury"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, ideal monatomic gas 629.0-1800 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_gas.heat_capacity"
+record = "substance.mercury"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, ideal monatomic gas 629.0-1800 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [629.0, 20.79, 700.0, 20.79, 800.0, 20.79, 900.0, 20.79, 1000.0, 20.79, 1100.0, 20.79, 1200.0, 20.79, 1300.0, 20.79, 1400.0, 20.79, 1500.0, 20.79, 1600.0, 20.79, 1700.0, 20.79, 1800.0, 20.79]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 629.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_gas.entropy"
+record = "substance.mercury"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, ideal monatomic gas 629.0-1800 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [629.0, 190.49, 700.0, 192.71, 800.0, 195.48, 900.0, 197.93, 1000.0, 200.12, 1100.0, 202.1, 1200.0, 203.91, 1300.0, 205.58, 1400.0, 207.12, 1500.0, 208.55, 1600.0, 209.89, 1700.0, 211.15, 1800.0, 212.34]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 629.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.mercury_gas.enthalpy_increment"
+record = "substance.mercury"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.90, PDF p.96; MERCURY (REFERENCE STATE) Hg, ideal monatomic gas 629.0-1800 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [629.0, 68259.0, 700.0, 69734.0, 800.0, 71816.0, 900.0, 73890.0, 1000.0, 75970.0, 1100.0, 78056.0, 1200.0, 80136.0, 1300.0, 82212.0, 1400.0, 84294.0, 1500.0, 86370.0, 1600.0, 88448.0, 1700.0, 90525.0, 1800.0, 92610.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 629.0, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper_crystal.formation_enthalpy"
+record = "substance.copper"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.85, PDF p.91; COPPER (REFERENCE STATE) Cu, face-centred cubic crystals 298.15-1357.8 K; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [0.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper_crystal.heat_capacity"
+record = "substance.copper"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.85, PDF p.91; COPPER (REFERENCE STATE) Cu, face-centred cubic crystals 298.15-1357.8 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 24.43, 300.0, 24.45, 400.0, 25.34, 500.0, 25.99, 600.0, 26.48, 700.0, 26.92, 800.0, 27.4, 900.0, 27.97, 1000.0, 28.69, 1100.0, 29.57, 1200.0, 30.65, 1300.0, 31.93, 1357.8, 32.77]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1357.8 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper_crystal.entropy"
+record = "substance.copper"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.85, PDF p.91; COPPER (REFERENCE STATE) Cu, face-centred cubic crystals 298.15-1357.8 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 33.14, 300.0, 33.29, 400.0, 40.45, 500.0, 46.18, 600.0, 50.96, 700.0, 55.08, 800.0, 58.7, 900.0, 61.96, 1000.0, 64.94, 1100.0, 67.72, 1200.0, 70.34, 1300.0, 72.84, 1357.8, 74.25]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1357.8 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper_crystal.enthalpy_increment"
+record = "substance.copper"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.85, PDF p.91; COPPER (REFERENCE STATE) Cu, face-centred cubic crystals 298.15-1357.8 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [298.15, 0.0, 300.0, 45.0, 400.0, 2536.0, 500.0, 5105.0, 600.0, 7728.0, 700.0, 10395.0, 800.0, 13112.0, 900.0, 15885.0, 1000.0, 18710.0, 1100.0, 21626.0, 1200.0, 24636.0, 1300.0, 27755.0, 1357.8, 29627.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 298.15, max = 1357.8 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper_liquid.heat_capacity"
+record = "substance.copper"
+quantity = "heat_capacity"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.85, PDF p.91; COPPER (REFERENCE STATE) Cu, liquid 1357.8-1800 K; column heat_capacity"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1357.8, 32.8, 1400.0, 32.8, 1500.0, 32.8, 1600.0, 32.8, 1700.0, 32.8, 1800.0, 32.8]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 1357.8, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper_liquid.entropy"
+record = "substance.copper"
+quantity = "entropy"
+unit = "J/(mol K)"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.85, PDF p.91; COPPER (REFERENCE STATE) Cu, liquid 1357.8-1800 K; column entropy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1357.8, 83.94, 1400.0, 84.95, 1500.0, 87.21, 1600.0, 89.32, 1700.0, 91.32, 1800.0, 93.19]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K)."
+[properties.validity]
+temperature_k = { min = 1357.8, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.copper_liquid.enthalpy_increment"
+record = "substance.copper"
+quantity = "enthalpy_increment"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.85, PDF p.91; COPPER (REFERENCE STATE) Cu, liquid 1357.8-1800 K; column enthalpy_increment"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "table"
+values = [1357.8, 42784.0, 1400.0, 44170.0, 1500.0, 47445.0, 1600.0, 50720.0, 1700.0, 54009.0, 1800.0, 57276.0]
+notes = "MET5: rows transcribed from the PDF text layer (OCR) and checked: S - (H-H298)/T equals the printed -(G-H298)/T, and each interval of H matches the mean Cp times the interval within 1.5 % (the steep Cp of cassiterite below 400 K). enthalpy_increment = T x printed (H-H298)/T."
+[properties.validity]
+temperature_k = { min = 1357.8, max = 1800.0 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.cinnabar.formation_enthalpy"
+record = "substance.cinnabar"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.12, PDF p.18, sulfide minerals at 298.15 K; CINNABAR HgS; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-54300.0]
+notes = "MET5: 298.15 K value only (PDF text layer)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }
+
+[[properties]]
+id = "usgs.metacinnabar.formation_enthalpy"
+record = "substance.metacinnabar"
+quantity = "formation_enthalpy"
+unit = "J/mol"
+source = "usgs-b2131"
+locator = "Robie & Hemingway (1995), Bulletin 2131, printed p.12, PDF p.18, sulfide minerals at 298.15 K; METACINNABAR HgS; column formation_enthalpy"
+permission = "cleared"
+classification = "unspecified"
+evaluated = true
+legacy = false
+model = "scalar"
+values = [-46700.0]
+notes = "MET5: 298.15 K value only (PDF text layer)."
+[properties.validity]
+temperature_k = { min = 298.15, max = 298.15 }
+pressure_pa = { min = 100000.0, max = 100000.0 }

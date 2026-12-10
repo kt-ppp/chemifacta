@@ -41,6 +41,7 @@ mod instruments;
 mod salt_operations;
 mod test_tower;
 pub use salt_operations::FLAME_ASSUMPTIONS;
+pub mod mercury;
 pub mod metallurgy;
 pub mod model;
 pub mod nitric;
@@ -55,6 +56,7 @@ pub mod salt_lake;
 pub mod samples;
 pub mod soap;
 pub mod sulfuric_acid;
+pub mod tin;
 pub mod zinc;
 
 use chemifacta_core::{
@@ -1780,6 +1782,85 @@ impl Lab {
                 skimmings,
                 settings,
             } => self.pattinson_op(b, melt, crystals, enriched, skimmings, settings, r)?,
+            Operation::CalcineTinOre {
+                charge,
+                product,
+                settings,
+            } => self.calcine_tin_op(b, charge, product, settings, r)?,
+            Operation::SmeltTin {
+                charge,
+                fuel,
+                metal,
+                slag,
+                settings,
+            } => self.smelt_tin_op(b, charge, fuel, metal, slag, settings, r)?,
+            Operation::SmeltTinSlag {
+                slag,
+                scrap,
+                lime,
+                fuel,
+                metal,
+                residue,
+                settings,
+            } => self.smelt_tin_slag_op(
+                b,
+                slag,
+                scrap,
+                lime.as_deref(),
+                fuel,
+                metal,
+                residue,
+                settings,
+                r,
+            )?,
+            Operation::RefineTin {
+                crude,
+                refined,
+                dross,
+                settings,
+            } => self.refine_tin_op(b, crude, refined, dross, settings, r)?,
+            Operation::CastBronze {
+                copper,
+                tin,
+                bronze,
+                skimmings,
+                settings,
+            } => self.cast_bronze_op(b, copper, tin, bronze, skimmings, settings, r)?,
+            Operation::DipTinplate {
+                plate,
+                pickle,
+                tin,
+                tinplate,
+                liquor,
+                settings,
+            } => self.dip_tinplate_op(b, plate, pickle, tin, tinplate, liquor, settings, r)?,
+            Operation::AssayTin { sample, instrument } => {
+                self.assay_tin_op(b, sample, instrument, r, rng)?
+            }
+            Operation::RoastCinnabar {
+                charge,
+                quicksilver,
+                soot,
+                residue,
+                settings,
+            } => self.roast_cinnabar_op(b, charge, quicksilver, soot, residue, settings, r)?,
+            Operation::AssayMercury { sample, instrument } => {
+                self.assay_mercury_op(b, sample, instrument, r, rng)?
+            }
+            Operation::GrindEthiops {
+                mercury,
+                sulfur,
+                ethiops,
+            } => self.grind_ethiops_op(b, mercury, sulfur, ethiops, r)?,
+            Operation::SublimeVermilion {
+                ethiops,
+                vermilion,
+                quicksilver,
+                residue,
+                settings,
+            } => {
+                self.sublime_vermilion_op(b, ethiops, vermilion, quicksilver, residue, settings, r)?
+            }
             Operation::RoastZincOre {
                 charge,
                 product,
@@ -1976,6 +2057,22 @@ impl Lab {
             } => {
                 r.measurements
                     .push(self.calculate_silver_fraction(b, balance, *bead_kg, *sample_kg)?);
+            }
+            Operation::CalculateTinFraction {
+                balance,
+                sno2_kg,
+                sample_kg,
+            } => {
+                r.measurements
+                    .push(self.calculate_tin_fraction(b, balance, *sno2_kg, *sample_kg)?);
+            }
+            Operation::CalculateMercuryFraction {
+                balance,
+                hg_kg,
+                sample_kg,
+            } => {
+                r.measurements
+                    .push(self.calculate_mercury_fraction(b, balance, *hg_kg, *sample_kg)?);
             }
             Operation::CalculateZincFraction {
                 balance,
