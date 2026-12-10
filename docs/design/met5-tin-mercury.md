@@ -14,3 +14,24 @@
 6. **値段**：台帳（price-eras.toml）の基準の年代（1782〜94 年の英国、£1＝800 銀）の公有の史料。見つからなければ ECON4 の原価の式で [推算]。
 7. 段階：中核 → 実験台 → 工場・市場。画面は作らず鍵の一覧を残す（画面は次の段階、文言はコーディネーター）。
 - **MET5 の答え（2026-12-08、777b96a の MET5.md）**：1〜9 はすべて A。錫石は地域 2 の砂岩（花崗岩のまわりの変成した地層とみなす [簡略化]。今の地質の種類に花崗岩がないため。花崗岩を足すときに見直す）。辰砂は地域 4 の火山岩。選鉱は製錬所の中の水選（回収 70 % [暫定]）。ヒ素は黄砒鉄鉱から As₂O₃ の煙。パティオ法と、しろめは今回やらない。水銀 157 銀/kg（1777 年のアルマデンの王室の独占価格、台帳に区分を記録）。朱は実験台＋製錬所の設定＋市場。青銅の鋳造所とブリキ工場は別の工場。
+- **MET5 の結果（b2d142f3、2026-12-10）**：中核・実験台・4 工場・5 市場。既定の種 8141 などで錫石と辰砂以外の鉱床は不変、古いセーブは 30 日後までバイト一致。帳簿の原文「くず鉄と石灰」「銅」「黒い鉄板と酸と獣脂」はそのまま確定（黒い鉄板＝スズをかける前の鉄板）。
+
+## MET5 の画面の文言（2026-12-10、コーディネーター）
+鍵の名前は Worker が既存の形に合わせる。ここにない文は TODO にして報告する。真値・組成を分析の前に出さない。
+- **鉱物と資源**：`RUST_WORLD_MINERAL_CASSITERITE` 錫石（SnO₂）、`RUST_WORLD_MINERAL_CINNABAR` 辰砂（HgS）、`planet.resource.tin_ore` 錫石、`planet.resource.mercury_ore` 辰砂。
+- **倉庫の品**：`tin` スズ、`tin_dross` スズのかす、`bronze` 青銅、`tinplate` ブリキ、`mercury` 水銀、`vermilion` 朱。帳簿の表示 `saved_text.ledger.scrap_and_lime` くず鉄と石灰、`copper` 銅、`tinplate_materials` 黒い鉄板と酸と獣脂。
+- **実験台**：冶金の実験の画面に「スズ」と「水銀」のタブ。
+  - スズの説明「錫石を焼いて不純物を飛ばし、炭で還元してスズを取り出します。銅と合わせると青銅に、鉄板にかけるとブリキになります。」
+  - 水銀の説明「辰砂を焼くと水銀が蒸気になって出てきます。冷やして集めます。水銀と硫黄から朱をつくることもできます。」
+  - 操作：`CalcineTinOre` 鉱石を焙焼する、`SmeltTin` 炭で還元する、`SmeltTinSlag` からみを製錬し直す、`RefineTin` スズを精錬する、`CastBronze` 青銅を鋳込む、`DipTinplate` 鉄板をスズに浸す、`AssayTin` スズを分析する、`CalculateTinFraction` スズの割合を計算する、`RoastCinnabar` 辰砂を焼いて水銀を集める、`AssayMercury` 水銀を分析する、`CalculateMercuryFraction` 水銀の割合を計算する、`GrindEthiops` 水銀と硫黄をすり合わせる、`SublimeVermilion` 昇華させて朱にする。入力は既存の形（「温度 %d ℃」「時間 %s 時間」「スズ %s g」「銅 %s g」など）。
+  - スズの試料と器具：`tin-stream` 砂錫、`tin-lode` 錫石の鉱石、`tin-charcoal` 木炭、`tin-scrap-iron` くず鉄、`tin-lime` 石灰、`tin-copper` 銅、`tin-black-plate` 黒い鉄板、`tin-pickle` 酸洗いの液、`tin-balance` 天秤。
+  - スズの生成物：`tin-roasted` 焙焼した鉱石、`tin-crude` 粗スズ、`tin-slag` からみ、`tin-rough` からみからのスズ、`tin-waste-slag` 捨てるからみ、`tin-refined` 精錬したスズ、`tin-dross` スズのかす、`tin-bronze` 青銅、`tin-skimmings` すくい取ったかす、`tin-plate` ブリキ、`tin-pickle-spent` 使った酸洗いの液。
+  - 水銀の試料と器具：`mercury-ore-rich` 品位の高い辰砂、`mercury-ore-poor` 品位の低い辰砂、`mercury-quicksilver-stock` 水銀、`mercury-sulfur` 硫黄、`mercury-balance` 天秤。
+  - 水銀の生成物：`mercury-quicksilver` 集めた水銀、`mercury-soot` 水銀を含むすす、`mercury-burnt-ore` 焼いた後の鉱石、`mercury-ethiops` 黒い硫化水銀、`mercury-vermilion` 朱、`mercury-distilled` 蒸留した水銀、`mercury-retort-residue` レトルトの残り。
+  - 青銅の区分：`bronze.gunmetal` 砲金、`bronze.bell_metal` 鐘の青銅、`bronze.speculum` 鏡の青銅、`bronze.other` そのほかの青銅。注記「青銅の区分は、スズの割合で決まります。」
+  - 測定：`tin_fraction`「スズの割合 %s %%」、`mercury_fraction`「水銀の割合 %s %%」、`met-tin-analysis`「スズの分析」、`met-mercury-analysis`「水銀の分析」。
+  - 危険の警告（`research_notebook.gd` にも足す）：`ArsenicFumeHazard`「焙焼でヒ素の白い煙が出ます。猛毒です。吸い込まず、煙を外へ逃がしてください。」`MercuryVapourHazard`「水銀は常温でも蒸発し、熱するとさらに多く出ます。吸い込むと神経を冒します。」既存の二酸化硫黄・一酸化炭素の警告もそのまま出す。
+- **工場**：`tin_smelter_works`「スズの製錬所」（説明「錫石を砕いて水で選び、焙焼してから炭で還元し、スズを取り出します。焙焼でヒ素の煙と二酸化硫黄が出ます。」）、`bronze_foundry`「青銅の鋳造所」（「銅とスズを溶かし合わせて青銅を鋳込みます。」）、`tinplate_works`「ブリキの工場」（「酸で洗った鉄板を融けたスズに浸し、ブリキにします。」）、`mercury_works`「水銀の製錬所」（「辰砂を焼いて水銀を集めます。水銀の一部と硫黄から朱をつくることもできます。」設定「朱にする水銀の割合 %d %%」）。1 日の行は既存の工場の形に合わせ、記録の欄ごとに「〜 %s kg/日」。排出は「（大気へ）」を付ける。
+- **止まった理由**：`no_tin`「倉庫にスズがないため、止まっています。」ほかは既存の文。
+- **市場**：スズ、青銅、ブリキ、水銀、朱。断る理由「スズの在庫がありません。」「青銅の在庫がありません。」「ブリキの在庫がありません。」「水銀の在庫がありません。」「朱の在庫がありません。」`invalid_mercury_works`「この工場は水銀の製錬所ではありません。」
+- **地図の記号**：既存の凡例と重ならない記号を Worker が選んで報告する。
