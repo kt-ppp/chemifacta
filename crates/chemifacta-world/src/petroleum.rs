@@ -740,8 +740,41 @@ impl Region {
         }
     }
 
+    /// Whether a position stands on the granite massif of the coast (GEO1).
+    fn on_granite(&self, position: Position) -> bool {
+        let terrain = &self.truth.terrain;
+        terrain
+            .cell_at(position)
+            .and_then(|cell| terrain.geology_at(cell))
+            == Some(Geology::Granite)
+    }
+
+    /// A draw from `cells` that is not on the granite massif. Oil and organic
+    /// beds do not lie in a plutonic intrusion (FIX12), but the massif is
+    /// still counted in the list drawn from (see `host_cells`), so the draw
+    /// and every position that does not fall on granite stay what they were
+    /// before GEO1. A draw that falls on granite is drawn again.
+    fn draw_off_granite(&self, stream: &mut Stream, cells: &[Position]) -> Position {
+        for _ in 0..64 {
+            let p = cells[(stream.next() % cells.len() as u64) as usize];
+            if !self.on_granite(p) {
+                return p;
+            }
+        }
+        // Practically never (the massif is a small part of the region): the
+        // first cell off the granite, or the last draw if all is granite.
+        cells
+            .iter()
+            .copied()
+            .find(|&p| !self.on_granite(p))
+            .unwrap_or(cells[0])
+    }
+
     /// Land cells of the given geology at least `margin_m` from the border;
-    /// every land cell inside the margin when none has that geology.
+    /// every land cell inside the margin when none has that geology. The
+    /// granite massif (GEO1), which replaced part of the sandstone, counts as
+    /// sandstone here: the list a draw is made from keeps its length and
+    /// order, and the draw avoids the granite itself (`draw_off_granite`).
     fn host_cells(
         &self,
         land: &Land,
@@ -766,10 +799,14 @@ impl Region {
                 continue;
             }
             all.push(position);
-            if terrain
-                .geology_at(cell)
-                .is_some_and(|g| hosts.iter().any(|h| h.geology() == g))
-            {
+            if terrain.geology_at(cell).is_some_and(|g| {
+                let g = if g == Geology::Granite {
+                    Geology::Sandstone
+                } else {
+                    g
+                };
+                hosts.iter().any(|h| h.geology() == g)
+            }) {
                 hosted.push(position);
             }
         }
@@ -815,7 +852,7 @@ impl Region {
             let rules = data.bed_rules(bed);
             let radius = stream.within(rules.radius_m) as u32;
             let cells = self.host_cells(&land, &rules.host, radius.min(extent / 8))?;
-            let position = cells[(stream.next() % cells.len() as u64) as usize];
+            let position = self.draw_off_granite(&mut stream, &cells);
             let mut organic = BTreeMap::new();
             let mut sum = 0_u32;
             for (i, (element, x)) in rules.organic.iter().enumerate() {
@@ -877,6 +914,9 @@ impl Region {
                 |stream: &mut Stream, existing: &[Structure], radius: u32| -> Option<Position> {
                     for _ in 0..32 {
                         let p = cells[(stream.next() % cells.len() as u64) as usize];
+                        if self.on_granite(p) {
+                            continue;
+                        }
                         if existing.iter().all(|s| {
                             distance_squared(p, s.position)
                                 >= u64::from(radius + s.radius_m) * u64::from(radius + s.radius_m)
