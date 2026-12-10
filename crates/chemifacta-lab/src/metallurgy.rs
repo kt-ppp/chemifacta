@@ -879,6 +879,9 @@ fn standard_bench(sets: usize, wash_water: bool) -> Result<Bench, LabError> {
         crate::copper::add_copper_stock(&mut bench)?;
         // MET4S: and the zinc bench's ores, charcoal, zinc and Parkes bullion.
         crate::zinc::add_zinc_stock(&mut bench)?;
+        // MET5S: and the tin and mercury benches' ores, fuel, metals and sulfur.
+        crate::tin::add_tin_stock(&mut bench)?;
+        crate::mercury::add_mercury_stock(&mut bench)?;
     }
     Ok(bench)
 }

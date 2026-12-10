@@ -843,6 +843,37 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 			draw_circle(center + at, 3.2, ACCENT)
 		draw_line(center + Vector2(0, -1.0), center + Vector2(0, 7.5), ACCENT, 1.8)
 		return
+	if kind == "tin_smelter_works":
+		# MET5S: ♠ tin smelter (a spade: a point over two lobes, on a stem).
+		draw_circle(center, 9.5, Color("11151B"))
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -7.5), center + Vector2(6.5, 0.5), center + Vector2(-6.5, 0.5)]), ACCENT)
+		for at: Vector2 in [Vector2(-3.2, 1.2), Vector2(3.2, 1.2)]:
+			draw_circle(center + at, 3.1, ACCENT)
+		draw_line(center + Vector2(0, 0.0), center + Vector2(0, 7.5), ACCENT, 1.8)
+		return
+	if kind == "bronze_foundry":
+		# MET5S: ⌘ bronze foundry (a small square with a ring at each corner).
+		draw_circle(center, 9.5, Color("11151B"))
+		draw_rect(Rect2(center - Vector2(3.4, 3.4), Vector2(6.8, 6.8)), ACCENT, false, 1.6)
+		for corner: Vector2 in [Vector2(-3.4, -3.4), Vector2(3.4, -3.4), Vector2(-3.4, 3.4), Vector2(3.4, 3.4)]:
+			draw_arc(center + corner * 1.45, 2.2, 0.0, TAU, 12, ACCENT, 1.4, true)
+			draw_line(center + corner, center + corner * 1.45, ACCENT, 1.2)
+		return
+	if kind == "tinplate_works":
+		# MET5S: ♁ tinplate works (a ring with a short cross on top).
+		draw_circle(center, 9.5, Color("11151B"))
+		draw_arc(center + Vector2(0, 2.0), 5.5, 0.0, TAU, 24, ACCENT, 1.8, true)
+		draw_line(center + Vector2(0, -3.5), center + Vector2(0, -8.0), ACCENT, 1.6)
+		draw_line(center + Vector2(-2.6, -6.0), center + Vector2(2.6, -6.0), ACCENT, 1.6)
+		return
+	if kind == "mercury_works":
+		# MET5S: ♂ mercury works (a ring with an arrow to the upper right).
+		draw_circle(center, 9.5, Color("11151B"))
+		draw_arc(center + Vector2(-1.8, 1.8), 4.6, 0.0, TAU, 24, ACCENT, 1.8, true)
+		draw_line(center + Vector2(1.4, -1.4), center + Vector2(7.0, -7.0), ACCENT, 1.8)
+		draw_line(center + Vector2(7.0, -7.0), center + Vector2(2.4, -7.0), ACCENT, 1.8)
+		draw_line(center + Vector2(7.0, -7.0), center + Vector2(7.0, -2.4), ACCENT, 1.8)
+		return
 	if kind == "silver_refinery":
 		# MET3S-2: ▧ silver refinery (a square hatched with diagonal lines).
 		draw_rect(Rect2(center - Vector2(8.5, 8.5), Vector2(17, 17)), Color("11151B"))

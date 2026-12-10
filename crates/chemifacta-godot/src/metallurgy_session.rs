@@ -21,6 +21,13 @@ use chemifacta_core::metallurgy::{
     thermo::{Species, Thermochemistry},
     zinc::{ZincRetortSettings, ZincRoastSettings, ZincValues},
 };
+use chemifacta_core::metallurgy::{
+    mercury::{MercuryRoastSettings, MercuryValues, SublimeSettings},
+    tin::{
+        BronzeClass, BronzeSettings, TinCalcineSettings, TinRefineSettings, TinSmeltSettings,
+        TinValues, TinplateSettings,
+    },
+};
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, Operation, Selection, StepResult, Warning,
     metallurgy::{
@@ -53,6 +60,14 @@ const REDUCTION_CHARCOAL_FRACTION: f64 = 0.05;
 /// MET4S: reducing charcoal taken per mass of the retort charge (the Engis
 /// practice the zinc smelter uses, docs/process/MET4.md 6.2) [historical, OCR].
 const ZINC_RETORT_CHARCOAL_FRACTION: f64 = 0.538;
+/// MET5S: reducing charcoal taken per mass of the tin charge (the tin furnaces' practice the
+/// tin smelter uses, `data/economy/works.toml`: 0.20 kg per kg) [historical, OCR].
+const TIN_FUEL_FRACTION: f64 = 0.20;
+/// MET5S: what the slag furnace takes per kg of rich slag: scrap iron [provisional, about 5 % of
+/// the metal it yields], burnt lime and fuel (the tin smelter's own figures).
+const TIN_SLAG_SCRAP_PER_KG: f64 = 0.02;
+const TIN_SLAG_LIME_PER_KG: f64 = 0.10;
+const TIN_SLAG_FUEL_PER_KG: f64 = 0.20;
 /// Ideal-gas molar volume at 0 ℃ and 1 atm, L/mol (gas volumes shown).
 const MOLAR_VOLUME_L: f64 = 22.414;
 
@@ -181,6 +196,58 @@ enum Step {
     DistilCrust,
     /// MET4S 「鉛から亜鉛を除く」: the weighed lead.
     Dezinc,
+    /// MET5S 「鉱石を焙焼する」: the weighed tin concentrate.
+    CalcineTin {
+        furnace_c: f64,
+        air_percent: f64,
+        hold_hours: f64,
+    },
+    /// MET5S 「炭で還元する」: the weighed ore (or dross) with charcoal.
+    SmeltTin {
+        furnace_c: f64,
+        hold_hours: f64,
+    },
+    /// MET5S 「からみを製錬し直す」: the weighed rich slag with scrap iron, lime and charcoal.
+    SmeltTinSlag {
+        furnace_c: f64,
+        hold_hours: f64,
+    },
+    /// MET5S 「スズを精錬する」: the weighed crude tin.
+    RefineTin {
+        bath_c: f64,
+        hold_hours: f64,
+    },
+    /// MET5S 「青銅を鋳込む」: the weighed tin with copper from the stock.
+    CastBronze {
+        melt_c: f64,
+        hold_hours: f64,
+        copper_grams: f64,
+    },
+    /// MET5S 「鉄板をスズに浸す」: the black plate and pickle of the stock into the weighed tin.
+    DipTinplate {
+        bath_c: f64,
+        hold_hours: f64,
+    },
+    /// MET5S 「スズを分析する」: the weighed sample, as tin dioxide.
+    AssayTin,
+    /// MET5S 「辰砂を焼いて水銀を集める」: the weighed ore.
+    RoastCinnabar {
+        furnace_c: f64,
+        condenser_c: f64,
+        air_percent: f64,
+        hold_hours: f64,
+    },
+    /// MET5S 「水銀を分析する」: the weighed sample, distilled with lime.
+    AssayMercury,
+    /// MET5S 「水銀と硫黄をすり合わせる」: the weighed mercury with sulfur from the stock.
+    GrindEthiops {
+        sulfur_grams: f64,
+    },
+    /// MET5S 「昇華させて朱にする」: the weighed black mass.
+    SublimeVermilion {
+        retort_c: f64,
+        hold_hours: f64,
+    },
 }
 
 /// A refusal the screen words (`code`), or an internal problem.
@@ -336,6 +403,12 @@ fn classify(error: LabError, step: Option<&Step>) -> Fail {
     if has(&["air ratio must be between", "hold time outside the bench"]) {
         return code("input");
     }
+    // MET5S: the tin and mercury steps' refusals.
+    if let Some(step) = step
+        && let Some(refused) = classify_tin_mercury(&m, step)
+    {
+        return refused;
+    }
     // MET4S: the zinc and Parkes steps' refusals.
     if let Some(step) = step
         && let Some(refused) = classify_zinc(&m, step)
@@ -402,6 +475,95 @@ fn classify_zinc(m: &str, step: &Step) -> Option<Fail> {
         "needs lead bullion",
         "zinc added is zinc metal",
         "zinc blende or calamine",
+    ]) {
+        return Some(code("unsupported"));
+    }
+    None
+}
+
+/// MET5S: the tin and mercury steps' refusals (the ranges in ℃ for the screen).
+fn classify_tin_mercury(m: &str, step: &Step) -> Option<Fail> {
+    if !matches!(
+        step,
+        Step::CalcineTin { .. }
+            | Step::SmeltTin { .. }
+            | Step::SmeltTinSlag { .. }
+            | Step::RefineTin { .. }
+            | Step::CastBronze { .. }
+            | Step::DipTinplate { .. }
+            | Step::AssayTin
+            | Step::RoastCinnabar { .. }
+            | Step::AssayMercury
+            | Step::GrindEthiops { .. }
+            | Step::SublimeVermilion { .. }
+    ) {
+        return None;
+    }
+    let has = |parts: &[&str]| parts.iter().any(|p| m.contains(p));
+    let window = |low: f64, high: f64| Some(Fail::Code(celsius_window(low, high)));
+    let tin = || TinValues::bundled().ok();
+    let hg = || MercuryValues::bundled().ok();
+    if has(&["the tin calciner is outside"]) {
+        let r = tin()?.calcine;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["the tin furnace is outside"]) {
+        let r = tin()?.smelt;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["the slag furnace is outside"]) {
+        let r = tin()?.slag;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["liquation is outside"]) {
+        let r = tin()?.refine;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["bronze is melted between"]) {
+        let r = tin()?.bronze;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["the tin pot is outside"]) {
+        let r = tin()?.tinplate;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["the mercury furnace is outside"]) {
+        let r = hg()?.roast;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["the condenser is outside"]) {
+        let r = hg()?.roast;
+        return window(r.condenser_min_k, r.condenser_max_k);
+    }
+    if has(&["vermilion is sublimed between"]) {
+        let r = hg()?.vermilion;
+        return window(r.min_k, r.max_k);
+    }
+    if has(&["more tin than 35 %"]) {
+        return Some(code("bronze_tin_much"));
+    }
+    if has(&["air ratio", "hold times"]) {
+        return Some(code("input"));
+    }
+    if has(&[
+        "the charge holds no",
+        "the slag holds no tin",
+        "nothing for the calciner",
+        "the scrap must be iron",
+        "the flux must be burnt lime",
+        "liquation takes crude tin",
+        "bronze takes copper metal",
+        "the pickle is sulfuric acid",
+        "the plate must be iron",
+        "the pot takes tin metal",
+        "vermilion is made from",
+        "there is no mercury sulfide",
+        "does not take",
+        "a substance the",
+        "the fuel holds",
+        "an empty sample",
+        "unknown tin ore",
+        "unknown mercury ore",
     ]) {
         return Some(code("unsupported"));
     }
@@ -601,6 +763,19 @@ fn tag_of(id: &str) -> &str {
         | zn_stock::CHARCOAL
         | zn_stock::SPELTER_STOCK
         | zn_stock::PARKES_BULLION => "zincstock",
+        // MET5S: the tin and mercury benches' stocks on the panel's bench.
+        tin_stock::STREAM_TIN
+        | tin_stock::LODE
+        | tin_stock::CHARCOAL
+        | tin_stock::SCRAP
+        | tin_stock::LIME
+        | tin_stock::COPPER
+        | tin_stock::BLACK_PLATE
+        | tin_stock::PICKLE => "tinstock",
+        hg_stock::RICH_ORE
+        | hg_stock::POOR_ORE
+        | hg_stock::QUICKSILVER_STOCK
+        | hg_stock::SULFUR => "mercurystock",
         _ => id
             .strip_prefix("met-")
             .and_then(|rest| rest.rsplit_once('-'))
@@ -1653,6 +1828,412 @@ fn run_step(file: &mut MetallurgyFile, live: &mut Option<Lab>, step: &Step) -> R
             )?;
             weigh_products(file, live, &ids, step)?;
         }
+        Step::CalcineTin {
+            furnace_c,
+            air_percent,
+            hold_hours,
+        } => {
+            if ![furnace_c, air_percent, hold_hours]
+                .iter()
+                .all(|x| x.is_finite())
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let product = new_id(file, "tinroasted");
+            execute(
+                file,
+                live,
+                Operation::CalcineTinOre {
+                    charge,
+                    product: product.clone(),
+                    settings: TinCalcineSettings {
+                        furnace_k: furnace_c + 273.15,
+                        air_ratio: air_percent / 100.0,
+                        hold_s: hold_hours * 3600.0,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &[product], step)?;
+        }
+        Step::SmeltTin {
+            furnace_c,
+            hold_hours,
+        } => {
+            if ![furnace_c, hold_hours].iter().all(|x| x.is_finite()) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let wanted = lot_kg(lab, &charge).unwrap_or(0.0) * TIN_FUEL_FRACTION;
+            let available = lot_kg(lab, tin_stock::CHARCOAL).unwrap_or(0.0);
+            if available <= 0.0 {
+                return Err(code("no_carbon"));
+            }
+            // A refusal leaves the bench as it was (the charcoal stays).
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let fuel = take_sample(
+                    file,
+                    live,
+                    tin_stock::CHARCOAL,
+                    wanted.min(available) * 1e3,
+                    "tinfuel",
+                    step,
+                )?;
+                let ids = ["tincrude", "tinslag"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::SmeltTin {
+                        charge,
+                        fuel,
+                        metal: ids[0].clone(),
+                        slag: ids[1].clone(),
+                        settings: TinSmeltSettings {
+                            furnace_k: furnace_c + 273.15,
+                            hold_s: hold_hours * 3600.0,
+                        },
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &ids, step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::SmeltTinSlag {
+            furnace_c,
+            hold_hours,
+        } => {
+            if ![furnace_c, hold_hours].iter().all(|x| x.is_finite()) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let slag = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let kg = lot_kg(lab, &slag).unwrap_or(0.0);
+            let stock = |id: &str, per_kg: f64| {
+                let have = lot_kg(lab, id).unwrap_or(0.0);
+                (have > 0.0).then(|| (id.to_owned(), (kg * per_kg).min(have) * 1e3))
+            };
+            let scrap = stock(tin_stock::SCRAP, TIN_SLAG_SCRAP_PER_KG);
+            let lime = stock(tin_stock::LIME, TIN_SLAG_LIME_PER_KG);
+            let fuel = stock(tin_stock::CHARCOAL, TIN_SLAG_FUEL_PER_KG);
+            let (Some(scrap), Some(fuel)) = (scrap, fuel) else {
+                return Err(code("sample_short"));
+            };
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let scrap = take_sample(file, live, &scrap.0, scrap.1, "tinscrap", step)?;
+                let lime = match &lime {
+                    Some((id, grams)) => {
+                        Some(take_sample(file, live, id, *grams, "tinlime", step)?)
+                    }
+                    None => None,
+                };
+                let fuel = take_sample(file, live, &fuel.0, fuel.1, "tinfuel", step)?;
+                let ids = ["tinrough", "tinwaste"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::SmeltTinSlag {
+                        slag,
+                        scrap,
+                        lime,
+                        fuel,
+                        metal: ids[0].clone(),
+                        residue: ids[1].clone(),
+                        settings: TinSmeltSettings {
+                            furnace_k: furnace_c + 273.15,
+                            hold_s: hold_hours * 3600.0,
+                        },
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &ids, step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::RefineTin { bath_c, hold_hours } => {
+            if ![bath_c, hold_hours].iter().all(|x| x.is_finite()) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let crude = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["tinrefined", "tindross"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::RefineTin {
+                    crude,
+                    refined: ids[0].clone(),
+                    dross: ids[1].clone(),
+                    settings: TinRefineSettings {
+                        bath_k: bath_c + 273.15,
+                        hold_s: hold_hours * 3600.0,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
+        Step::CastBronze {
+            melt_c,
+            hold_hours,
+            copper_grams,
+        } => {
+            if !positive(*copper_grams) || ![melt_c, hold_hours].iter().all(|x| x.is_finite()) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let tin = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let copper = take_sample(
+                    file,
+                    live,
+                    tin_stock::COPPER,
+                    *copper_grams,
+                    "tincopper",
+                    step,
+                )?;
+                let ids = ["tinbronze", "tinskim"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::CastBronze {
+                        copper,
+                        tin,
+                        bronze: ids[0].clone(),
+                        skimmings: ids[1].clone(),
+                        settings: BronzeSettings {
+                            melt_k: melt_c + 273.15,
+                            hold_s: hold_hours * 3600.0,
+                        },
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &ids, step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::DipTinplate { bath_c, hold_hours } => {
+            if ![bath_c, hold_hours].iter().all(|x| x.is_finite()) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let pot = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            // The whole of the black plate and of the pickle stands in the bench's stock.
+            let plate_grams = lot_kg(lab, tin_stock::BLACK_PLATE).unwrap_or(0.0) * 1e3;
+            let pickle_grams = lot_kg(lab, tin_stock::PICKLE).unwrap_or(0.0) * 1e3;
+            if plate_grams <= 0.0 || pickle_grams <= 0.0 {
+                return Err(code("sample_short"));
+            }
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let plate = take_sample(
+                    file,
+                    live,
+                    tin_stock::BLACK_PLATE,
+                    plate_grams,
+                    "tinblack",
+                    step,
+                )?;
+                let pickle = take_sample(
+                    file,
+                    live,
+                    tin_stock::PICKLE,
+                    pickle_grams,
+                    "tinpickle",
+                    step,
+                )?;
+                let ids = ["tinplate", "tinpot", "tinliquor"].map(|t| new_id(file, t));
+                execute(
+                    file,
+                    live,
+                    Operation::DipTinplate {
+                        plate,
+                        pickle,
+                        tin: pot.clone(),
+                        tinplate: ids[0].clone(),
+                        liquor: ids[2].clone(),
+                        settings: TinplateSettings {
+                            bath_k: bath_c + 273.15,
+                            hold_s: hold_hours * 3600.0,
+                        },
+                    },
+                    Some(step),
+                )?;
+                // The tin left in the pot stays in the sampled container: weigh it too.
+                weigh_products(file, live, &[ids[0].clone(), pot, ids[2].clone()], step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::AssayTin => {
+            let lab = lab_of(file, live)?;
+            let sample = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let sample_weighing = weighing_of(file, &sample);
+            let assayed = execute(
+                file,
+                live,
+                Operation::AssayTin {
+                    sample,
+                    instrument: met::BALANCE.into(),
+                },
+                Some(step),
+            )?;
+            if let (Some(sno2), Some(sample)) = (assayed.measurements.first(), sample_weighing) {
+                execute(
+                    file,
+                    live,
+                    Operation::CalculateTinFraction {
+                        balance: met::BALANCE.into(),
+                        sno2_kg: sno2.value,
+                        sample_kg: sample.value,
+                    },
+                    Some(step),
+                )?;
+            }
+        }
+        Step::RoastCinnabar {
+            furnace_c,
+            condenser_c,
+            air_percent,
+            hold_hours,
+        } => {
+            if ![furnace_c, condenser_c, air_percent, hold_hours]
+                .iter()
+                .all(|x| x.is_finite())
+            {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let charge = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["hgquick", "hgsoot", "hgburnt"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::RoastCinnabar {
+                    charge,
+                    quicksilver: ids[0].clone(),
+                    soot: ids[1].clone(),
+                    residue: ids[2].clone(),
+                    settings: MercuryRoastSettings {
+                        furnace_k: furnace_c + 273.15,
+                        condenser_k: condenser_c + 273.15,
+                        air_ratio: air_percent / 100.0,
+                        hold_s: hold_hours * 3600.0,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
+        Step::AssayMercury => {
+            let lab = lab_of(file, live)?;
+            let sample = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let sample_weighing = weighing_of(file, &sample);
+            let assayed = execute(
+                file,
+                live,
+                Operation::AssayMercury {
+                    sample,
+                    instrument: met::BALANCE.into(),
+                },
+                Some(step),
+            )?;
+            if let (Some(hg), Some(sample)) = (assayed.measurements.first(), sample_weighing) {
+                execute(
+                    file,
+                    live,
+                    Operation::CalculateMercuryFraction {
+                        balance: met::BALANCE.into(),
+                        hg_kg: hg.value,
+                        sample_kg: sample.value,
+                    },
+                    Some(step),
+                )?;
+            }
+        }
+        Step::GrindEthiops { sulfur_grams } => {
+            if !positive(*sulfur_grams) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let mercury = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let (saved_file, saved_live) = (file.experiment.clone(), live.clone());
+            let result = (|| {
+                let sulfur = take_sample(
+                    file,
+                    live,
+                    hg_stock::SULFUR,
+                    *sulfur_grams,
+                    "hgsulfur",
+                    step,
+                )?;
+                let ethiops = new_id(file, "hgethiops");
+                execute(
+                    file,
+                    live,
+                    Operation::GrindEthiops {
+                        mercury,
+                        sulfur,
+                        ethiops: ethiops.clone(),
+                    },
+                    Some(step),
+                )?;
+                weigh_products(file, live, &[ethiops], step)
+            })();
+            if result.is_err() {
+                file.experiment = saved_file;
+                *live = saved_live;
+            }
+            result?;
+        }
+        Step::SublimeVermilion {
+            retort_c,
+            hold_hours,
+        } => {
+            if ![retort_c, hold_hours].iter().all(|x| x.is_finite()) {
+                return Err(code("input"));
+            }
+            let lab = lab_of(file, live)?;
+            let ethiops = weighed(file, lab).ok_or_else(|| code("sample_short"))?;
+            let ids = ["hgvermilion", "hgquick", "hgresidue"].map(|t| new_id(file, t));
+            execute(
+                file,
+                live,
+                Operation::SublimeVermilion {
+                    ethiops,
+                    vermilion: ids[0].clone(),
+                    quicksilver: ids[1].clone(),
+                    residue: ids[2].clone(),
+                    settings: SublimeSettings {
+                        retort_k: retort_c + 273.15,
+                        hold_s: hold_hours * 3600.0,
+                    },
+                },
+                Some(step),
+            )?;
+            weigh_products(file, live, &ids, step)?;
+        }
     }
     Ok(())
 }
@@ -1674,6 +2255,8 @@ fn stock_of(lab: &Lab, material: &str, preferred: &str) -> Option<String> {
 }
 
 use chemifacta_lab::copper as cu_stock;
+use chemifacta_lab::mercury as hg_stock;
+use chemifacta_lab::tin as tin_stock;
 use chemifacta_lab::zinc as zn_stock;
 
 /// The newest lot of `tag` still on the bench (a product of the run before).
@@ -1874,6 +2457,15 @@ fn last_run(file: &MetallurgyFile) -> Value {
                 | Operation::ParkesDesilver { .. }
                 | Operation::DistilZincCrust { .. }
                 | Operation::DezincLead { .. }
+                | Operation::CalcineTinOre { .. }
+                | Operation::SmeltTin { .. }
+                | Operation::SmeltTinSlag { .. }
+                | Operation::RefineTin { .. }
+                | Operation::CastBronze { .. }
+                | Operation::DipTinplate { .. }
+                | Operation::RoastCinnabar { .. }
+                | Operation::GrindEthiops { .. }
+                | Operation::SublimeVermilion { .. }
         )
     }) else {
         return Value::Null;
@@ -2116,8 +2708,104 @@ fn last_run(file: &MetallurgyFile) -> Value {
             _,
         ) => json!({"kind": "zinc",
             "products": role_products(&[("zrefined", refined), ("zskim", skimmings)], &weighed)}),
+        // MET5S: the tin and mercury runs, by role and balance reading only.
+        (Operation::CalcineTinOre { product, .. }, _) => json!({"kind": "tin",
+            "products": role_products(&[("tinroasted", product)], &weighed)}),
+        (Operation::SmeltTin { metal, slag, .. }, _) => json!({"kind": "tin",
+            "products": role_products(&[("tincrude", metal), ("tinslag", slag)], &weighed)}),
+        (Operation::SmeltTinSlag { metal, residue, .. }, _) => {
+            json!({"kind": "tin", "products": role_products(&[
+            ("tinrough", metal), ("tinwaste", residue)], &weighed)})
+        }
+        (Operation::RefineTin { refined, dross, .. }, _) => {
+            json!({"kind": "tin", "products": role_products(&[
+            ("tinrefined", refined), ("tindross", dross)], &weighed)})
+        }
+        (
+            Operation::CastBronze {
+                bronze, skimmings, ..
+            },
+            _,
+        ) => json!({"kind": "tin", "products": role_products(&[
+            ("tinbronze", bronze), ("tinskim", skimmings)], &weighed)}),
+        (
+            Operation::DipTinplate {
+                tinplate, liquor, ..
+            },
+            _,
+        ) => json!({"kind": "tin", "products": role_products(&[
+            ("tinplate", tinplate), ("tinliquor", liquor)], &weighed)}),
+        (
+            Operation::RoastCinnabar {
+                quicksilver,
+                soot,
+                residue,
+                ..
+            },
+            _,
+        ) => json!({"kind": "mercury", "products": role_products(&[
+            ("hgquick", quicksilver), ("hgsoot", soot), ("hgburnt", residue)], &weighed)}),
+        (Operation::GrindEthiops { ethiops, .. }, _) => json!({"kind": "mercury",
+            "products": role_products(&[("hgethiops", ethiops)], &weighed)}),
+        (
+            Operation::SublimeVermilion {
+                vermilion,
+                quicksilver,
+                residue,
+                ..
+            },
+            _,
+        ) => json!({"kind": "mercury", "products": role_products(&[
+            ("hgvermilion", vermilion), ("hgquick", quicksilver), ("hgresidue", residue)], &weighed)}),
         _ => Value::Null,
     }
+}
+
+/// MET5S: the newest tin assay as the player's readings. The class of a bronze comes from the
+/// player's own tin fraction, not from the model result.
+fn tin_assay_view(file: &MetallurgyFile) -> Value {
+    let all = steps(file);
+    let Some(at) = all
+        .iter()
+        .rposition(|s| matches!(s.operation, Operation::CalculateTinFraction { .. }))
+    else {
+        return Value::Null;
+    };
+    let Some(m) = all[at].result.measurements.first() else {
+        return Value::Null;
+    };
+    // The sample of that assay and the lot it was taken from.
+    let source = all[..at].iter().rev().find_map(|s| match &s.operation {
+        Operation::AssayTin { sample, .. } => Some(sample.clone()),
+        _ => None,
+    });
+    let from = source.and_then(|id| source_of(file, &id));
+    let is_bronze = from.is_some_and(|from| {
+        all.iter().any(
+            |s| matches!(&s.operation, Operation::CastBronze { bronze, .. } if *bronze == from),
+        )
+    });
+    let class = if is_bronze {
+        TinValues::bundled()
+            .ok()
+            .map(|v| BronzeClass::of(m.value, &v.bronze).key())
+    } else {
+        None
+    };
+    json!({"fraction_percent": m.value * 100.0, "bronze_class": class})
+}
+
+/// MET5S: the newest mercury assay as the player's readings.
+fn mercury_assay_view(file: &MetallurgyFile) -> Value {
+    steps(file)
+        .iter()
+        .rev()
+        .find_map(|s| match &s.operation {
+            Operation::CalculateMercuryFraction { .. } => s.result.measurements.first(),
+            _ => None,
+        })
+        .map(|m| json!({"fraction_percent": m.value * 100.0}))
+        .unwrap_or(Value::Null)
 }
 
 /// MET4S: the newest zinc assay as the player's readings.
@@ -2185,7 +2873,7 @@ fn assay_view(file: &MetallurgyFile) -> Value {
 fn public_state(file: &MetallurgyFile, lab: Option<&Lab>) -> Value {
     let Some(lab) = lab else {
         return json!({"ok": true, "bench": null, "last_run": null, "assay": null,
-            "lead_assay": null, "zinc_assay": null,
+            "lead_assay": null, "zinc_assay": null, "tin_assay": null, "mercury_assay": null,
             "sets_left": met::ASSAY_SETS, "claim": file.claim});
     };
     let state = lab.state();
@@ -2208,6 +2896,8 @@ fn public_state(file: &MetallurgyFile, lab: Option<&Lab>) -> Value {
         "assay": assay_view(file),
         "lead_assay": lead_assay_view(file),
         "zinc_assay": zinc_assay_view(file),
+        "tin_assay": tin_assay_view(file),
+        "mercury_assay": mercury_assay_view(file),
         "sets_left": met::ASSAY_SETS.saturating_sub(used_sets(file).len()),
         "claim": file.claim,
         "ammonia_left_ml": ammonia_left(file) * 1e6,

@@ -566,8 +566,8 @@ fn record_view(w: &Works) -> Value {
             "recovery": z.recovery,
         });
     }
-    // MET5: the days of the tin, bronze, tinplate and mercury works (their screens are not
-    // built yet): the records' own numbers.
+    // MET5: the days of the tin, bronze, tinplate and mercury works: the records' own numbers
+    // (the screen words them).
     if let Some(t) = &r.tin_smelter {
         v["tin_smelter"] = json!(t);
     }
@@ -738,6 +738,10 @@ pub(super) fn works_view(
             // MET4S: 0 is the Pattinson chain.
             "parkes_zinc_per_lead": sr.parkes.as_ref().map_or(0.0, |p| p.zinc_per_lead),
         }});
+    }
+    // MET5S: a mercury works' share of its mercury made into vermilion.
+    if let Some(m) = &w.mercury {
+        v["mercury"] = json!({"vermilion_share": m.vermilion_share});
     }
     if w.lead_reverberatory.is_some() {
         v["lead_reverberatory"] = json!({"settings": {

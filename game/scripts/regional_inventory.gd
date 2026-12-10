@@ -23,6 +23,12 @@ const PETROLEUM_WARES := {
 	"lead": {"node": "Lead", "title": "regional_inventory.lead_market.incumbents_title", "market": "works.market_item.lead", "item": "lead_bullion"},
 	# MET4S: the zinc market.
 	"zinc": {"node": "Zinc", "title": "works.item.zinc", "market": "works.item.zinc"},
+	# MET5S: the tin, bronze, tinplate, mercury and vermilion markets.
+	"tin": {"node": "Tin", "title": "works.item.tin", "market": "works.item.tin"},
+	"bronze": {"node": "Bronze", "title": "works.item.bronze", "market": "works.item.bronze"},
+	"tinplate": {"node": "Tinplate", "title": "works.item.tinplate", "market": "works.item.tinplate"},
+	"mercury": {"node": "Mercury", "title": "works.item.mercury", "market": "works.item.mercury"},
+	"vermilion": {"node": "Vermilion", "title": "works.item.vermilion", "market": "works.item.vermilion"},
 	# MET2S-2: the refined copper and bluestone markets (the warehouse's items of the same names).
 	"refined_copper": {"node": "RefinedCopper", "title": "regional_inventory.refined_copper_market.incumbents_title", "market": "works.market_item.refined_copper"},
 	"bluestone": {"node": "Bluestone", "title": "regional_inventory.bluestone_market.incumbents_title", "market": "works.market_item.bluestone"},

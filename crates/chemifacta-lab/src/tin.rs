@@ -208,6 +208,13 @@ pub fn standard_bench() -> Result<Bench, LabError> {
     Ok(bench)
 }
 
+/// MET5S: the tin stocks on another bench (the metallurgy panel's), under the same container
+/// IDs. The balance is the panel's own.
+pub fn add_tin_stock(bench: &mut Bench) -> Result<(), LabError> {
+    bench.lots.extend(standard_bench()?.lots);
+    Ok(())
+}
+
 /// A fresh standard tin bench.
 pub fn tin_lab(seed: u64) -> Result<Lab, LabError> {
     Lab::new_metallurgy(standard_bench()?, seed)
