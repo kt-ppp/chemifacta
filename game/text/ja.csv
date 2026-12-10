@@ -7351,39 +7351,39 @@ regional_inventory.market.new_method_drop,この都市には、新しい方法�
 regional_inventory.market.merchant_left,商人から今年買える残り %s kg（1 年に %s kg まで）
 regional_inventory.market.merchant_sold_out,今年の分は売り切れました。
 location_study.aluminium.own_kg_per_year,商人の上限を超える分（自分で作る）%s kg/年
-water_panel.title,（仮）水の分析台
-water_panel.samples.title,（仮）水の試料
-water_panel.samples.none,（仮）台に載せられる水の試料はありません。現地調査で川や湖の水を取ってください。
-water_panel.name.sample,（仮）水の試料
-water_panel.receive,（仮）台に載せる
-water_panel.bench.title,（仮）台の上の水
-water_panel.lot.line,（仮）水 %d（%s で採取、第 %d 日、残り %d mL）
-water_panel.lot.coarse,（仮）古い記録の試料です。薄い成分は分析できません。
-water_panel.lot.choose,（仮）分析する水
-water_panel.method.choose,（仮）分析の方法
-water_panel.method.residue,（仮）全固形分（蒸発残留物）
-water_panel.method.chloride,（仮）塩化物（硝酸銀の滴定）
-water_panel.method.hardness,（仮）全硬度（石けん試験）
-water_panel.method.sulfate,（仮）硫酸塩（硫酸バリウムの重量分析）
-water_panel.method.density,（仮）密度（比重瓶）
-water_panel.aliquot.label,（仮）採る量（mL）
-water_panel.analyze,（仮）分析を始める
-water_panel.result.pending,（仮）水 %d・%s・%s mL：第 %d 日に結果が出ます
-water_panel.result.value,（仮）水 %d・%s・%s mL：%s ± %s %s
-water_panel.result.below,（仮）水 %d・%s・%s mL：検出限界（%s %s）未満
-water_panel.result.clark,（仮）（クラーク度 %s）
-water_panel.result.refused.too_concentrated,（仮）水 %d・%s・%s mL：濃すぎて測れませんでした。採る量を減らしてやり直してください。
-water_panel.result.refused.aliquot_range,（仮）水 %d・%s・%s mL：この量では行えません。
-water_panel.flag.much_soap,（仮）石けん液が 7 mL を超えました。マグネシウムが多いと終点が不確かです。薄めて確かめてください。
-water_panel.flag.solubility_loss,（仮）沈殿が少なく、水に溶け残る分の損失が無視できません。採る量を増やしてください。
-water_panel.refusal.not_reported,（仮）この試料はまだ報告が届いていません。
-water_panel.refusal.already_received,（仮）この試料はすでに台に載せました。
-water_panel.refusal.land,（仮）これは水の試料ではありません。
-water_panel.refusal.aliquot_range,（仮）採る量が器具の範囲を外れています。
-water_panel.refusal.short,（仮）水が足りません。
-water_panel.refusal.full,（仮）この水には、これ以上分析を記録できません。
-water_panel.refusal.lot,（仮）分析する水を選んでください。
-water_panel.refusal.input,（仮）入力を受け付けられませんでした。
+water_panel.title,水の分析台
+water_panel.samples.title,水の試料
+water_panel.samples.none,台に載せられる水の試料はありません。現地調査で川や湖の水を取ってください。
+water_panel.name.sample,水の試料
+water_panel.receive,台に載せる
+water_panel.bench.title,台の上の水
+water_panel.lot.line,水 %d（%s で採取、第 %d 日、残り %d mL）
+water_panel.lot.coarse,古いセーブで取った試料です。薄い成分は分析できません。
+water_panel.lot.choose,分析する水
+water_panel.method.choose,分析の方法
+water_panel.method.residue,全固形分（蒸発残留物）
+water_panel.method.chloride,塩化物（硝酸銀の滴定）
+water_panel.method.hardness,全硬度（石けん試験）
+water_panel.method.sulfate,硫酸塩（硫酸バリウムの重量分析）
+water_panel.method.density,密度（比重瓶）
+water_panel.aliquot.label,採る量（mL）
+water_panel.analyze,分析を始める
+water_panel.result.pending,水 %d・%s・%s mL：第 %d 日に結果が出ます
+water_panel.result.value,水 %d・%s・%s mL：%s ± %s %s
+water_panel.result.below,水 %d・%s・%s mL：検出限界（%s %s）未満
+water_panel.result.clark,（クラーク度 %s 度）
+water_panel.result.refused.too_concentrated,水 %d・%s・%s mL：濃すぎて測れませんでした。採る量を減らしてやり直してください。
+water_panel.result.refused.aliquot_range,水 %d・%s・%s mL：この量では行えません。
+water_panel.flag.much_soap,石けん液が 7 mL を超えました。マグネシウムが多いと終点が不確かです。薄めて確かめてください。
+water_panel.flag.solubility_loss,沈殿が少なく、水に溶け残る分の損失が無視できません。採る量を増やしてください。
+water_panel.refusal.not_reported,この試料の調査の結果が、まだ届いていません。
+water_panel.refusal.already_received,この試料はすでに台に載せました。
+water_panel.refusal.land,これは水の試料ではありません。
+water_panel.refusal.aliquot_range,採る量が器具の範囲を外れています。
+water_panel.refusal.short,水が足りません。
+water_panel.refusal.full,この水の分析の記録がいっぱいです。
+water_panel.refusal.lot,分析する水を選んでください。
+water_panel.refusal.input,入力した値を読み取れませんでした。
 incident_log.ground,風下の都市の濃度 %s µg/m³（1 日の平均）
 incident_log.ground_none,風下に都市はありません。
 works.leak.heading,漏れへの備え
@@ -7392,10 +7392,10 @@ works.leak.sealing_button,継ぎ目を密閉する（%s 銀）
 works.leak.ventilation_yes,換気の設備：あり
 works.leak.sealing_yes,密閉：あり
 works.leak.note,備えがあると、漏れの事故が起きにくくなります。
-works.leak.ventilation_action,（仮）換気の設備を付けます
-works.leak.sealing_action,（仮）継ぎ目を密閉します
-works.leak.ventilation_result,（仮）換気の設備を付けました（%s 銀）。
-works.leak.sealing_result,（仮）継ぎ目を密閉しました（%s 銀）。
+works.leak.ventilation_action,換気の設備を付ける
+works.leak.sealing_action,継ぎ目を密閉する
+works.leak.ventilation_result,換気の設備を付けました（%s 銀）。
+works.leak.sealing_result,継ぎ目を密閉しました（%s 銀）。
 region.environment_modes.radon,ラドン
 region_map.radon.heading,ラドン
 region_map.radon.received,大気に入った量 %s Bq
@@ -7403,4 +7403,4 @@ region_map.radon.decayed,崩壊した量 %s Bq
 region_map.radon.exported,地域の外へ出た量 %s Bq
 region_map.radon.ground,都市の地表の濃度 %s Bq/m³
 region_map.radon.note,ラドンは気体の放射性の元素で、半減期 3.8 日で減っていきます。
-region_map.radon.unavailable,（仮）都市の地表の濃度は推定できません（排出源から遠いため）。
+region_map.radon.unavailable,この都市は排出源から遠いため、地表の濃度を出せません。
