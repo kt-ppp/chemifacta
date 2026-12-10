@@ -5,7 +5,10 @@ use chemifacta_core::metallurgy::{mercury::MercuryAmounts, tin::TinAmounts};
 use chemifacta_economy::regional::mine::analysed_ore_lot;
 use chemifacta_industry::scenario::fully_surveyed_knowledge;
 use chemifacta_planet::*;
-use chemifacta_world::{Geology, Mineral, SurveyTarget};
+use chemifacta_world::{
+    Estimate, Geology, Measurement, Mineral, Property, SurveyArea, SurveyId, SurveyMethod,
+    SurveyReport, SurveyTarget,
+};
 
 const PLACED: [(RegionNumber, Mineral, Geology); 2] = [
     // [simplification] No granite among the geology kinds: the tin lies in sandstone.
@@ -53,28 +56,27 @@ fn the_new_deposits_are_clear_of_every_other_deposit() {
     }
 }
 
+/// The deposits of the default seed before MET5 (every region, in order): FNV-1a 64 of their
+/// debug lines, taken from the release before the tin ore and the cinnabar. A new deposit joins
+/// the end of its region's list on its own random stream, so these must not move.
 #[test]
-fn the_older_deposits_do_not_depend_on_the_new_ones() {
+fn the_older_deposits_of_the_default_seed_stay_where_they_were() {
     let config = PlanetConfig::bundled().unwrap();
-    let mut before = config.clone();
-    for slot in &mut before.slots {
-        slot.resources
-            .retain(|r| !matches!(r, ResourceKind::TinOre | ResourceKind::MercuryOre));
-    }
-    before.validate().unwrap();
-    for seed in [8141, 0x4348_454d, 7] {
-        for (number, mineral, _) in PLACED {
-            let new = config.generate_region(seed, number).unwrap();
-            let old = before.generate_region(seed, number).unwrap();
-            let kept: Vec<_> = new
-                .truth()
-                .deposits()
-                .iter()
-                .filter(|d| d.mineral != mineral)
-                .collect();
-            assert_eq!(kept, old.truth().deposits().iter().collect::<Vec<_>>());
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut lines = 0;
+    for number in 1..=config.slots.len() as u8 {
+        let region = config.generate_region(8141, number.into()).unwrap();
+        for d in region.truth().deposits() {
+            if matches!(d.mineral, Mineral::Cassiterite | Mineral::Cinnabar) {
+                continue;
+            }
+            for byte in format!("8141 {number} {d:?}\n").bytes() {
+                hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+            }
+            lines += 1;
         }
     }
+    assert_eq!((lines, hash), (24, 0x853b_8f09_767a_c37c));
 }
 
 #[test]
@@ -85,13 +87,46 @@ fn the_dug_ore_is_what_the_cores_take() {
         for report in fully_surveyed_knowledge(&region).unwrap().reports() {
             region.apply_survey(report.clone()).unwrap();
         }
-        let id = region
+        let deposit = region
             .truth()
             .deposits()
             .iter()
             .find(|d| d.mineral == mineral)
             .unwrap()
-            .id;
+            .clone();
+        let id = deposit.id;
+        // A sample analysis reports every component of the ore, as the sampling does.
+        let resolution = 1000;
+        let measurements = deposit
+            .initial_stock
+            .components()
+            .keys()
+            .map(|substance| {
+                let ppm = u64::from(deposit.initial_stock.fraction_ppm(*substance).unwrap());
+                Measurement {
+                    property: Property::MassFractionPpm(*substance),
+                    estimate: Estimate {
+                        value: (ppm / resolution * resolution + resolution / 2).min(1_000_000),
+                        absolute_uncertainty: resolution / 2 + 1,
+                    },
+                }
+            })
+            .collect();
+        let survey = region.knowledge().reports().len() as u64 + 1;
+        region
+            .apply_survey(SurveyReport {
+                id: SurveyId(survey),
+                target: SurveyTarget::Deposit(id),
+                area: SurveyArea {
+                    center: deposit.position,
+                    radius_m: 0,
+                },
+                day: 1,
+                method: SurveyMethod::SampleAnalysis,
+                surface: None,
+                measurements,
+            })
+            .unwrap();
         let lot = analysed_ore_lot(&region, id).unwrap().unwrap();
         if mineral == Mineral::Cassiterite {
             let (a, inert) = TinAmounts::of_lot(&lot).unwrap();

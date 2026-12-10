@@ -163,3 +163,22 @@
 `planet.resource.tin_ore`、`planet.resource.mercury_ore`、`RUST_WORLD_MINERAL_CASSITERITE`、`RUST_WORLD_MINERAL_CINNABAR`、`works.item.tin`、`works.item.tin_dross`、`works.item.bronze`、`works.item.tinplate`、`works.item.mercury`、`works.item.vermilion`、`saved_text.ledger.scrap_and_lime`、`saved_text.ledger.copper`、`saved_text.ledger.tinplate_materials`
 
 帳簿の原文（上の 3 つの日本語）はセーブに残る値なので、画面で工場を建てられるようにする前に確定してほしい。止まった理由と断りの鍵の文は、画面の段階で足す。
+
+## 8. 確かめたこと（2026-12-10、再開した Worker）
+
+前の Worker の変更をコミットして main（17dd7c7a、FIX7 まで）を取り込んだ。衝突は 3 か所（`SHIPPABLE_WORKS_ITEMS` の個数、`works::ITEMS`、`works_panel.gd` の `ITEM_KEYS`）で、両方の追加を残して個数を 58・125 に直した。
+
+| 確かめ | 結果 |
+|---|---|
+| `cargo check --workspace --all-targets`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo fmt --all -- --check` | 通った |
+| `python3 tools/check-ui-text.py` | 通った（未登録の日本語リテラル 0） |
+| core `met5_tin`・`met5_mercury`（16 件）、lab `met5_tin_mercury`（3 件）、economy `met5_works`（5 件）、planet `met5_deposits`（3 件） | 通った |
+| 古い鉱床の位置 | 基準（d3078bd8）と今で、種 8141・0x4348454d・7・12345・u64::MAX の全地域の鉱床の記録を比べ、錫石と辰砂の行を除いて**同一**。種 8141 は試験に固定（`the_older_deposits_of_the_default_seed_stay_where_they_were`、24 件のハッシュ） |
+| 古いセーブ | 基準の版で作った（亜鉛の製錬所つき、5 日目）セーブ a を今の版で読み込み、再保存して同じ、30 日進めて基準の版の 35 日目のセーブ b と**バイト一致**（台帳の内容のハッシュだけ置き換え。基準 `fnv1a64:f782e0ed1289caad`、今 `fnv1a64:24cba353fc03f0c7`） |
+| 古い実験の記録 | 基準の版の亜鉛の台の記録（焙焼と蒸留）を今の版で再生して、記録のバイトも最後の状態も一致 |
+
+**試験の直し**（前の Worker の試験の誤り）：
+- `the_older_deposits_do_not_depend_on_the_new_ones` は、台の資源の一覧から錫・水銀を外しても鉱床の生成規則は外れず、比べる相手が正しくなかった。基準の版の記録のハッシュとの比較に置き換えた。
+- `the_dug_ore_is_what_the_cores_take` は、全成分を測る「試料分析」の報告を入れて分析済みの鉱石の品にする形に直した（`fully_surveyed_knowledge` は主成分だけ）。
+
+触ったクレートの試験（world 53 件、economy 49＋312 件、research 3＋158 件、lab の metallurgy 5 件）と Godot の w3（647 件）も通った。`cargo test --workspace` と `tools/test-rust.sh` 全体は決まりにより流していない（コーディネーターがまとめて行う）。
