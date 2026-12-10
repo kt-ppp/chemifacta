@@ -9,19 +9,23 @@
 //! ECON4 (docs/process/ECON4.md) moved the later wares to their cost at the
 //! base era's prices. A table carries its version: one copied before ECON4 (and
 //! the earlier prices) keeps the values of before, also for a code it lacks.
+//!
+//! ECON4c (version 2) priced the four wares that were still under their feeds,
+//! and gave the later wares a player can make a yearly limit a city
+//! (`annual_cap_kg`; a table without it has no limit).
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::cellulose::{CUSO4_REAGENT, CelluloseWorksSettings};
+use super::cellulose::{CUSO4_REAGENT, CelluloseWorksSettings, GLUCOSE_REAGENT, ZNSO4_REAGENT};
 use super::explosives::{ExplosiveKind, ExplosivesSettings};
 use super::ferm::FermWorksSettings;
-use super::resin_own::{GLYCERIN_REAGENT, SULFUR_REAGENT};
+use super::resin_own::{BLEACHING_POWDER_REAGENT, GLYCERIN_REAGENT, SULFUR_REAGENT};
 use super::rubber::RubberWorksSettings;
 use super::*;
 
-/// The version of the table the data's prices make now (ECON4).
-const VERSION: u8 = 1;
+/// The version of the table the data's prices make now (ECON4c).
+const VERSION: u8 = 2;
 
 /// What the merchants asked before ECON4 for the chemicals it moved.
 const BEFORE_ECON4: [(&str, f64); 6] = [
@@ -31,6 +35,15 @@ const BEFORE_ECON4: [(&str, f64); 6] = [
     ("aniline", 6.0),
     ("cryolite", 2.95),
     ("hydrochloric_acid", 0.8),
+];
+
+/// What the merchants asked before ECON4c for the chemicals it moved: the
+/// FERM2 and ADV1e merchants', and the cellulose works' reagents.
+const BEFORE_ECON4C: [(&str, f64); 2] = [("bleaching_powder", 10.0), ("chlorine", 3.0)];
+const CELLULOSE_BEFORE_ECON4C: [(&str, f64); 3] = [
+    (BLEACHING_POWDER_REAGENT, 10.0),
+    (ZNSO4_REAGENT, 10.2),
+    (GLUCOSE_REAGENT, 12.0),
 ];
 
 fn is_zero(version: &u8) -> bool {
@@ -49,9 +62,14 @@ pub struct WorksInputPrices {
     pub cellulose_cuso4: f64,
     /// FERM2 and ADV1e merchants by code (`ferm2_merchant` of the data).
     pub ferm2: BTreeMap<String, f64>,
-    /// 0 for a table copied before ECON4 (absent from its save), 1 now.
+    /// 0 for a table copied before ECON4 (absent from its save), 1 before
+    /// ECON4c, 2 now.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub version: u8,
+    /// ECON4c: the kg a city's merchants can bring in a year, by code. A code
+    /// without one, and a table from before, has no limit.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub annual_cap_kg: BTreeMap<String, f64>,
 }
 
 impl WorksInputPrices {
@@ -68,6 +86,9 @@ impl WorksInputPrices {
             cellulose_cuso4: cellulose.price(CUSO4_REAGENT),
             ferm2: FermWorksSettings::bundled()?.ferm2_merchant.clone(),
             version: VERSION,
+            annual_cap_kg: FermWorksSettings::bundled()?
+                .ferm2_merchant_annual_cap_kg
+                .clone(),
         })
     }
 
@@ -77,7 +98,8 @@ impl WorksInputPrices {
     pub fn earlier() -> Result<Self> {
         let mut prices = Self::current()?;
         prices.version = 0;
-        for (code, price) in BEFORE_ECON4 {
+        prices.annual_cap_kg.clear();
+        for (code, price) in BEFORE_ECON4.into_iter().chain(BEFORE_ECON4C) {
             prices.ferm2.insert(code.to_owned(), price);
         }
         prices.black_powder = 14.4;
@@ -120,11 +142,14 @@ impl WorksInputPrices {
         }
         // A region that captured its table before a merchant's code existed (ELEC4-3's alumina,
         // cryolite, aluminium fluoride and carbon anode) reads the price of the code when it was
-        // added: the value before ECON4 if the table is older than ECON4, else the data's.
+        // added: the value before ECON4 (or ECON4c) if the table is older than it,
+        // else the data's.
         let before = || {
-            BEFORE_ECON4
-                .iter()
-                .find(|(c, _)| self.version == 0 && *c == code)
+            let econ4 = BEFORE_ECON4.iter().filter(|_| self.version == 0);
+            let econ4c = BEFORE_ECON4C.iter().filter(|_| self.version < 2);
+            econ4
+                .chain(econ4c)
+                .find(|(c, _)| *c == code)
                 .map(|(_, price)| *price)
         };
         match self.ferm2.get(code).copied().or_else(before) {
@@ -144,14 +169,87 @@ impl WorksInputPrices {
         if self.version == 0 { 1.0 } else { content }
     }
 
-    /// The cellulose works' reagent price: the three that moved come from the
-    /// table, the others from the data.
+    /// The cellulose works' reagent price: the three ECON3c moved come from the
+    /// table, the three ECON4c moved from the data or what they were before,
+    /// the others from the data.
     pub fn cellulose_price(&self, settings: &CelluloseWorksSettings, reagent: &str) -> f64 {
+        if self.version < 2
+            && let Some((_, price)) = CELLULOSE_BEFORE_ECON4C
+                .iter()
+                .find(|(code, _)| *code == reagent)
+        {
+            return *price;
+        }
         match reagent {
             SULFUR_REAGENT => self.cellulose_sulfur,
             GLYCERIN_REAGENT => self.cellulose_glycerin,
             CUSO4_REAGENT => self.cellulose_cuso4,
             _ => settings.price(reagent),
         }
+    }
+}
+
+/// ECON4c: the days of the merchants' year, counted from the first day (as the
+/// outside supply of sulfuric acid).
+const DAYS_PER_YEAR: u64 = 365;
+
+/// ECON4c: what a city's merchants have brought in one year of the wares with a
+/// yearly limit, µg by code.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MerchantYear {
+    pub year: u64,
+    pub bought_ug: BTreeMap<String, u64>,
+}
+
+fn year_of(day: u64) -> u64 {
+    day.saturating_sub(1) / DAYS_PER_YEAR
+}
+
+fn micrograms(kg: f64) -> u64 {
+    (kg * 1e9).round() as u64
+}
+
+impl RegionalIndustry {
+    /// ECON4c: the kg of `code` the city's merchants can still bring in the
+    /// year of `day`; None when they bring any amount.
+    pub fn merchant_left_kg(&self, code: &str, day: u64) -> Result<Option<f64>> {
+        let Some(cap) = self.input_prices()?.annual_cap_kg.get(code).copied() else {
+            return Ok(None);
+        };
+        let bought = self
+            .merchant_year
+            .as_ref()
+            .filter(|y| y.year == year_of(day))
+            .and_then(|y| y.bought_ug.get(code))
+            .copied()
+            .unwrap_or(0);
+        Ok(Some(micrograms(cap).saturating_sub(bought) as f64 / 1e9))
+    }
+
+    /// ECON4c: a day's merchants' wares come out of the year's.
+    pub(super) fn record_merchant_year(
+        &mut self,
+        day: u64,
+        merchants: &[(&'static str, f64)],
+    ) -> Result<()> {
+        let caps = self.input_prices()?.annual_cap_kg;
+        let year = year_of(day);
+        for (code, kg) in merchants {
+            let Some(cap) = caps.get(*code) else {
+                continue;
+            };
+            let state = self.merchant_year.get_or_insert_with(|| MerchantYear {
+                year,
+                bought_ug: BTreeMap::new(),
+            });
+            if state.year != year {
+                state.year = year;
+                state.bought_ug.clear();
+            }
+            let bought = state.bought_ug.entry((*code).to_owned()).or_default();
+            *bought = bought.saturating_add(micrograms(*kg)).min(micrograms(*cap));
+        }
+        Ok(())
     }
 }

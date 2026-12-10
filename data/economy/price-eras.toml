@@ -429,18 +429,18 @@ id = 'bleach'
 ware = 'bleaching powder'
 file = 'chlor-alkali-market.toml'
 key = 'bleaching_powder.reference_price_per_kg'
-value = 10.0
+value = 12.43
+target = 12.43
+before_econ4 = 10.0
 unit = 'silver/kg at 36 %'
 year = 1869
 country = 'GB'
 currency = 'pounds'
 class = 'derived'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'price of bleaching liquor/powder 1799-1810 (Tennant), cost of the cloth bleacher'
-reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
-note = 'Invented 1799; incumbents in the base era are sun-bleaching (no price). Priced beside the soda ash, caustic soda is 106.7 and bleaching powder 10: the eras differ by a factor of ten.'
+method = 'cost_formula'
+applied = true
+note = 'ECON4c: the formula of this id under [[costs]]. Invented 1799: the base era has no price.'
 
 [[prices]]
 id = 'caustic'
@@ -522,18 +522,18 @@ id = 'zinc_sulfate'
 ware = 'zinc sulfate (works input)'
 file = 'cellulose-works.toml'
 key = 'merchant.znso4_silver_per_kg'
-value = 10.2
-unit = 'silver/kg'
-year = 1927
+value = 23.93
+target = 23.93
+before_econ4 = 10.2
+unit = 'silver/kg ZnSO4'
+year = 1929
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 2
-method = 'pending'
-applied = false
-pending = 'the 1927 US wage (needed for wage parity)'
-reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
-note = 'CM29 p.655 (1927).'
+method = 'cost_formula'
+applied = true
+note = 'ECON4c: the formula of this id under [[costs]], a kg of anhydrous ZnSO4 as the works charges. The 10.2 of before was the 1929 row of CM29 p.656 (24,903,841 lb, $698,092; page image read) at the gold parity; the census does not say the water of the salt (the zinc vitriol of commerce is ZnSO4.7H2O, [未確認] for this row).'
 
 [[prices]]
 id = 'black_powder'
@@ -771,7 +771,7 @@ id = 'acetanilide'
 ware = 'acetanilide'
 file = 'ferm2-markets.toml'
 key = 'acetanilide.reference_price_per_kg'
-value = 54.69
+value = 53.49
 before_econ4 = 29.4
 previous = 174.0
 unit = 'silver/kg'
@@ -782,7 +782,7 @@ class = 'derived'
 tier = 3
 method = 'cost_formula'
 applied = true
-target = 54.69
+target = 53.49
 note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
@@ -809,7 +809,7 @@ id = 'rayon'
 ware = 'rayon fibre'
 file = 'cellulose-market.toml'
 key = 'rayon_fiber.reference_price_per_kg'
-value = 154.09
+value = 155.72
 before_econ4 = 69.72
 previous = 510.0
 unit = 'silver/kg'
@@ -820,7 +820,7 @@ class = 'derived'
 tier = 3
 method = 'cost_formula'
 applied = true
-target = 154.09
+target = 155.72
 note = 'ECON4: the formula of this id under [[costs]].'
 
 [[prices]]
@@ -1142,7 +1142,7 @@ id = 'cel_bleach'
 ware = 'bleaching powder (cellulose works merchant)'
 file = 'cellulose-works.toml'
 key = 'merchant.bleaching_powder_silver_per_kg'
-value = 10.0
+value = 12.43
 unit = 'silver/kg'
 year = 1788
 country = 'GB'
@@ -1151,7 +1151,7 @@ class = 'derived'
 tier = 2
 method = 'ref'
 applied = true
-target = 10.0
+target = 12.43
 parent = 'bleach'
 note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
 
@@ -1345,7 +1345,7 @@ id = 'ferm_bleach'
 ware = 'bleaching powder (FERM2 merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.bleaching_powder'
-value = 10.0
+value = 12.43
 previous = 1.5
 unit = 'silver/kg'
 year = 1788
@@ -1355,7 +1355,7 @@ class = 'derived'
 tier = 2
 method = 'ref'
 applied = true
-target = 10.0
+target = 12.43
 parent = 'bleach'
 note = 'ECON3c: the works reads the same price as the ledger row of the ware (one value for one ware).'
 
@@ -1516,18 +1516,18 @@ id = 'cel_glucose'
 ware = 'glucose (cellulose works merchant)'
 file = 'cellulose-works.toml'
 key = 'merchant.glucose_silver_per_kg'
-value = 12.0
+value = 29.3
+target = 29.3
+before_econ4 = 12.0
 unit = 'silver/kg'
 year = 1900
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'glucose price of the base era (starch sugar, 1811 and later)'
-reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
-note = ''
+method = 'cost_formula'
+applied = true
+note = 'ECON4c: the formula of this id under [[costs]]. No works of the game makes glucose, so the merchants bring any amount.'
 
 [[prices]]
 id = 'rub_other'
@@ -1768,18 +1768,18 @@ id = 'ferm_chlorine'
 ware = 'chlorine (ADV1e merchant)'
 file = 'fermentation-works.toml'
 key = 'ferm2_merchant.chlorine'
-value = 3.0
+value = 34.0
+target = 34.0
+before_econ4 = 3.0
 unit = 'silver/kg'
 year = 1900
 country = 'US'
 currency = 'dollars'
 class = 'derived'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'liquid chlorine: a ware of 1890 and later'
-reason = 'ECON3c: no base-era datum; the works input stays at its own source until the datum is found (see docs/process/ECON3.md 14)'
-note = ''
+method = 'cost_formula'
+applied = true
+note = 'ECON4c: the formula of this id under [[costs]].'
 
 [[prices]]
 id = 'nitre_old_config'
@@ -2195,15 +2195,43 @@ note = 'As black powder; US census 1900 dynamite 85,846,456 lb, $8,247,223.'
 [[costs]]
 id = 'acetanilide'
 basis = 'stoichiometry'
-estimate = 54.69
+estimate = 53.49
 inputs = [{ row = 'acetic', kg = 0.48871 }, { row = 'ferm_aniline', kg = 0.689 }]
-works = { silver_per_day = 249.32, product_kg_per_day = 187.14 }
-note = 'The market’s P0 (ECON4 P-1): acetic acid (10 % over, as the works charges) and aniline by the equation, and the pharmaceutical works’ day over what its model makes. The model’s own yield is far lower (docs/process/ECON4.md): not used.'
+works = { silver_per_day = 249.32, product_kg_per_day = 1883.6 }
+note = 'The market’s P0 (ECON4 P-1): acetic acid (10 % over, as the works charges) and aniline by the equation, and the pharmaceutical works’ day over what its model makes as it runs since FIX7 (ECON4c; 54.69 on the 187.14 kg of before). The model takes 0.531 and 0.749 kg: its losses are not counted.'
 
 [[costs]]
 id = 'rayon'
 basis = 'site_study'
-estimate = 154.09
+estimate = 155.72
 inputs = [{ row = 'h2so4_market', kg = 2.77047 }, { row = 'caustic', kg = 0.53213 }]
-other_silver_per_kg = 12.12
-note = 'The market’s P0 (ECON4 P-1): the viscose-sulfite site study of region 1, the cheapest site, without freight; other = wood, coal, auxiliaries, sulfur, charcoal, limestone, water, wages, upkeep and capital.'
+other_silver_per_kg = 13.75
+note = 'The market’s P0 (ECON4 P-1): the viscose-sulfite site study of region 1, the cheapest site, without freight; other = wood, coal, auxiliaries, sulfur, charcoal, limestone, water, wages, upkeep and capital. ECON4c: the auxiliaries (zinc sulfate, glucose, bleaching powder) at their cost; it was 154.09 (other 12.12).'
+
+[[costs]]
+id = 'ferm_chlorine'
+basis = 'stoichiometry'
+estimate = 34.0
+inputs = [{ row = 'ferm_hcl', kg = 1.02843 }]
+note = 'ECON4c: hydrogen chloride oxidised, 4 HCl + O2 -> 2 Cl2 + 2 H2O. A lower bound (the oxidant of the older manganese way, the fuel and the works not counted).'
+
+[[costs]]
+id = 'bleach'
+basis = 'stoichiometry'
+estimate = 12.43
+inputs = [{ row = 'ferm_chlorine', kg = 0.36 }, { row = 'lime', kg = 0.28470 }]
+note = 'ECON4c: powder of 36 % available chlorine, Ca(OH)2 + Cl2 -> CaOCl2.H2O, a mole of CaO for a mole of Cl2. A lower bound (the unchlorinated lime and the works not counted).'
+
+[[costs]]
+id = 'zinc_sulfate'
+basis = 'stoichiometry'
+estimate = 23.93
+inputs = [{ row = 'h2so4_market', kg = 0.60750 }, { row = 'zinc', kg = 0.40499 }]
+note = 'ECON4c: Zn + H2SO4 -> ZnSO4 + H2, a kg of anhydrous ZnSO4. A lower bound (evaporation and the works not counted).'
+
+[[costs]]
+id = 'cel_glucose'
+basis = 'stoichiometry'
+estimate = 29.3
+inputs = [{ row = 'tuber_starch', kg = 0.90000 }]
+note = 'ECON4c: (C6H10O5)n + n H2O -> n C6H12O6, on the starch market’s P0. A lower bound (the acid, the chalk, the fuel and the works not counted).'

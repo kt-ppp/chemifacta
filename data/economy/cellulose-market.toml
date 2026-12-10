@@ -16,7 +16,8 @@ classification = "provisional"
 # 1 dollar = 22.47 coins): 510 x 22.47 / 164.39. It was 510.0.
 # ECON4 [推算]: raised to the cost of making it at the base era's prices (P-1, price-eras.toml
 # [[costs]]). It was 69.72.
-reference_price_per_kg = 154.09
+# ECON4c: with the zinc sulfate, glucose and bleaching powder at their cost. It was 154.09.
+reference_price_per_kg = 155.72
 kg_per_person_year = 0.15
 elasticity = 1.2
 [[rayon_fiber.bands]]

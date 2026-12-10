@@ -6754,6 +6754,8 @@ works.al.row.red_mud,赤泥 %s t/日
 works.al.reason.no_road,材料を運ぶ道がないため、止まっています。
 works.al.reason.no_bauxite,ボーキサイトが届いていないため、止まっています。
 works.al.reduced.power,直流が足りないため、減らして動かしています。
+works.al.reason.merchant_cap,（TODO）街の商人が今年運べる量を使い切ったため、止まっています。
+works.al.reduced.merchant_cap,（TODO）街の商人が今年運べる量が足りないため、減らして動かしています。
 works.al.error.no_aluminium,倉庫にアルミニウムがありません。
 works.al.error.no_power,同じ場所に動力所がありません。
 works.nuc.buyer.uranium_yellow,釉薬とガラスの色付け職人

@@ -20,14 +20,14 @@ use chemifacta_core::{
 };
 use chemifacta_environment::{Chemical, Micrograms, Phase, Stock};
 
-struct Site {
-    region: Region,
-    industry: RegionalIndustry,
-    economy: Economy,
+pub(crate) struct Site {
+    pub(crate) region: Region,
+    pub(crate) industry: RegionalIndustry,
+    pub(crate) economy: Economy,
     at: chemifacta_world::Position,
 }
 
-fn site(seed: u64) -> Site {
+pub(crate) fn site(seed: u64) -> Site {
     let mut region = Region::generate(seed).unwrap();
     for r in fully_surveyed_knowledge(&region).unwrap().reports() {
         region.apply_survey(r.clone()).unwrap();
@@ -87,7 +87,7 @@ fn site(seed: u64) -> Site {
 }
 
 impl Site {
-    fn build(&mut self, kind: WorksKind, make: AdvMake) -> u64 {
+    pub(crate) fn build(&mut self, kind: WorksKind, make: AdvMake) -> u64 {
         let grams = works::FermWorksSettings::bundled()
             .unwrap()
             .plant(kind)
@@ -107,10 +107,10 @@ impl Site {
             .unwrap()
     }
     #[allow(dead_code)]
-    fn give(&mut self, item: &str, lot: Lot) {
+    pub(crate) fn give(&mut self, item: &str, lot: Lot) {
         self.industry.receive_works_item(item, &lot).unwrap();
     }
-    fn day(&mut self) {
+    pub(crate) fn day(&mut self) {
         self.industry
             .advance_day(&mut self.region, &mut self.economy)
             .unwrap();

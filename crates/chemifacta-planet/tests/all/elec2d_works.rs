@@ -380,7 +380,8 @@ fn steam_power_feeds_the_cells_with_conservation_determinism_and_markets() {
     let strength =
         world.region(2).unwrap().industry().bleach_grades().unwrap()["available_chlorine"];
     assert!((bleach.quality_coefficient - strength / 0.36).abs() < 1e-12);
-    assert_eq!(bleach.base_price_per_kg, 10.0);
+    // ECON4c: the powder's cost at the base era's prices.
+    assert_eq!(bleach.base_price_per_kg, 12.43);
     let caustic = world.quote_caustic(2, works::CAUSTIC_SODA).unwrap();
     let soda_price = world
         .economy()

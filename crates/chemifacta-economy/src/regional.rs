@@ -1337,6 +1337,10 @@ pub struct RegionalIndustry {
     /// has works without it (a save from before) runs on the earlier prices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     input_prices: Option<works::WorksInputPrices>,
+    /// ECON4c: what the city's merchants have brought this year of the wares
+    /// they bring only so much of. Omitted until such a ware is bought.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    merchant_year: Option<works::MerchantYear>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works_store: BTreeMap<String, chemifacta_core::metallurgy::lot::Lot>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1890,6 +1894,7 @@ impl RegionalIndustry {
             depot_seam_lots: BTreeMap::new(),
             works: BTreeMap::new(),
             input_prices: None,
+            merchant_year: None,
             works_store: BTreeMap::new(),
             works_released: BTreeMap::new(),
             works_pending: Vec::new(),

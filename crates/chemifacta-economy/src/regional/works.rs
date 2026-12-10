@@ -99,7 +99,7 @@ pub use refining::{
 mod adv1;
 mod ferm;
 mod input_prices;
-pub use input_prices::WorksInputPrices;
+pub use input_prices::{MerchantYear, WorksInputPrices};
 mod ferm2;
 mod resin;
 mod resin_own;
@@ -1322,6 +1322,8 @@ pub enum WorksReason {
     NoReagentFunds,
     /// ORG1f: no road brings the merchants' chemicals from the city.
     NoReagentRoad,
+    /// ECON4c: the city's merchants have no more of a ware this year.
+    MerchantCap,
     /// POLY1e 「倉庫に生ゴムがないため、止まっています。」
     NoCrudeRubber,
     /// POLY1e 「硫黄を運ぶ道がないため、止まっています。」
@@ -1443,6 +1445,7 @@ impl WorksReason {
             Self::NoCrudeAnthracene => "no_crude_anthracene",
             Self::NoReagentFunds => "no_reagent_funds",
             Self::NoReagentRoad => "no_reagent_road",
+            Self::MerchantCap => "merchant_cap",
             Self::NoCrudeRubber => "no_crude_rubber",
             Self::NoSulfurRoad => "no_sulfur_road",
             Self::Damaged => "damaged",

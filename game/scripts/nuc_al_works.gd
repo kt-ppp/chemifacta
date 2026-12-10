@@ -44,6 +44,7 @@ const AL_REASONS := {
 	"no_petroleum_coke": ["works.pot.reason.no_petroleum_coke", "MutedLabel"],
 	"no_coke": ["works.reason.no_coke", "MutedLabel"],
 	"no_pitch": ["works.pot.reason.no_pitch", "MutedLabel"],
+	"merchant_cap": ["works.al.reason.merchant_cap", "WarningLabel"],
 }
 const AL_LIMITS := {
 	"power": "works.al.reduced.power",
@@ -53,6 +54,7 @@ const AL_LIMITS := {
 	"reagent_road": "works.resin.reduced_reagent_road",
 	"fuel": "works.nitric.reduced",
 	"bauxite": "works.nitric.reduced",
+	"merchant_cap": "works.al.reduced.merchant_cap",
 }
 ## Refusals of the commands.
 const ERRORS := {

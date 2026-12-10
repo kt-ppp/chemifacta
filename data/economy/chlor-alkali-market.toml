@@ -6,9 +6,11 @@
 schema_version = 1
 
 [bleaching_powder]
-# P0 10 silver/kg at 36 % available chlorine (the price follows the available
-# chlorine / 36 %), D0 0.40 kg/person/year of such powder; no export.
-reference_price_per_kg = 10.0
+# P0 at 36 % available chlorine (the price follows the available chlorine /
+# 36 %), D0 0.40 kg/person/year of such powder; no export.
+# ECON4c [推算]: the cost of its chlorine and lime at the base era's prices
+# (P-1, price-eras.toml [[costs]]). It was 10.0.
+reference_price_per_kg = 12.43
 kg_per_person_year = 0.40
 elasticity = 0.5
 reference_available_chlorine = 0.36

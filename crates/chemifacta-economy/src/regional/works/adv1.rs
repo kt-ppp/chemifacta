@@ -970,6 +970,7 @@ impl RegionalIndustry {
         node: u32,
         available: u64,
         pool: &PowerPool,
+        day: u64,
     ) -> Result<std::result::Result<Plan, FermLimit>> {
         let pos = works.position;
         let (need, carbon_item) = match self.adv1_need(works, grams, road, region)? {
@@ -985,6 +986,14 @@ impl RegionalIndustry {
         }
         if let Some(d) = &need.soda {
             freight += d.freight(1.0);
+        }
+        // ECON4c: the merchants bring only so much of some wares in a year.
+        for (code, kg) in &need.merchants {
+            if let Some(left) = self.merchant_left_kg(code, day)?
+                && *kg > left + MERCHANT_TRACE_KG
+            {
+                return Ok(Err(FermLimit::MerchantCap));
+            }
         }
         let reagent_silver = merchants_silver(&self.input_prices()?, &need.merchants)?;
         let reagent_kg: f64 = need.merchants.iter().map(|(_, kg)| kg).sum();
@@ -1084,7 +1093,16 @@ impl RegionalIndustry {
         let full = works.grams_per_day;
         let (plan, limit) = {
             let mut try_day = |grams: u64| {
-                self.adv1_day(works, grams, at.road, at.region, node, at.available, pool)
+                self.adv1_day(
+                    works,
+                    grams,
+                    at.road,
+                    at.region,
+                    node,
+                    at.available,
+                    pool,
+                    day,
+                )
             };
             match try_day(full)? {
                 Ok(plan) => (plan, None),
@@ -1328,6 +1346,7 @@ impl RegionalIndustry {
             cooling_water_kg,
             ..
         } = batch;
+        self.record_merchant_year(day, &merchants)?;
         let mut released_kg: BTreeMap<String, f64> = BTreeMap::new();
         for w in wastes {
             let kg =

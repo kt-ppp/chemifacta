@@ -57,11 +57,12 @@ caustic_soda_silver_per_kg = 106.69
 slaked_lime_silver_per_kg = 0.65
 sulfur_silver_per_kg = 2.17
 limestone_silver_per_kg = 1.5
-bleaching_powder_silver_per_kg = 10.0
-# CM29 p. 655: ZnSO4 10.2 silver/kg (CuSO4.5H2O 20.2 there; ECON3c: the bluestone row of the ledger, 34.4).
-znso4_silver_per_kg = 10.2
+# ECON4c: the bleaching powder, zinc sulfate (a kg of anhydrous ZnSO4) and glucose are their cost
+# at the base era's prices (price-eras.toml [[costs]]); they were 10.0, 10.2 and 12.0.
+bleaching_powder_silver_per_kg = 12.43
+znso4_silver_per_kg = 23.93
 na2s_silver_per_kg = 15.0
-glucose_silver_per_kg = 12.0
+glucose_silver_per_kg = 29.3
 # FAT1e glycerin market P0.
 glycerin_silver_per_kg = 10.46
 cuso4_5h2o_silver_per_kg = 34.4

@@ -450,10 +450,11 @@ impl World {
                 let v_crew = settings.viscose_works.size().crew(v_grams);
                 let (vw, vu, vc) = site_costs(self, v_con, v_crew)?;
 
-                let extra = vreq.znso4_kg * m.znso4_silver_per_kg
-                    + vreq.glucose_kg * m.glucose_silver_per_kg
+                let price = |code| input_prices.cellulose_price(settings, code);
+                let extra = vreq.znso4_kg * price(works::ZNSO4_REAGENT)
+                    + vreq.glucose_kg * price(works::GLUCOSE_REAGENT)
                     + vreq.na2s_kg * m.na2s_silver_per_kg
-                    + pulp_req.bleach_powder_kg * m.bleaching_powder_silver_per_kg;
+                    + pulp_req.bleach_powder_kg * price("bleaching_powder");
                 let water = pulp_water_kg
                     + cs2_r_batch.cs2_kg * settings.cs2_works.water_kg_per_kg
                     + target_pulp_kg * settings.viscose_works.water_kg_per_kg
@@ -505,7 +506,8 @@ impl World {
                 let (cw, cu, cc) = site_costs(self, c_con, c_crew)?;
                 let extra = creq.cuso4_5h2o_kg * input_prices.cellulose_cuso4
                     + creq.nh3_kg * m.ammonia_silver_per_kg
-                    + pulp_req.bleach_powder_kg * m.bleaching_powder_silver_per_kg;
+                    + pulp_req.bleach_powder_kg
+                        * input_prices.cellulose_price(settings, "bleaching_powder");
                 let water = pulp_water_kg
                     + target_pulp_kg * settings.cuprammonium_works.water_kg_per_kg
                     + cbatch.kept_water_kg;
