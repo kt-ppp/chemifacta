@@ -7228,8 +7228,8 @@ metallurgy_panel.tin.assay.calculate,スズの割合を計算する
 metallurgy_panel.tin.assay.result,スズの割合 %s %%
 metallurgy_panel.tin.copper,銅 %s g
 metallurgy_panel.tin.instrument,スズの分析
-metallurgy_panel.tin.reading.sno2,TODO 酸化スズの質量
-metallurgy_panel.tin.refusal.bronze_tin_much,TODO 青銅のスズの割合が、模型の範囲（35 % まで）を外れています。
+metallurgy_panel.tin.reading.sno2,酸化スズの質量
+metallurgy_panel.tin.refusal.bronze_tin_much,青銅のスズの割合が、模型の範囲（35 % まで）を外れています。
 metallurgy_panel.tin.bronze_class.gunmetal,砲金
 metallurgy_panel.tin.bronze_class.bell_metal,鐘の青銅
 metallurgy_panel.tin.bronze_class.speculum,鏡の青銅
@@ -7262,9 +7262,9 @@ metallurgy_panel.hg.assay.calculate,水銀の割合を計算する
 metallurgy_panel.hg.assay.result,水銀の割合 %s %%
 metallurgy_panel.hg.grind.button,水銀と硫黄をすり合わせる
 metallurgy_panel.hg.sublime.button,昇華させて朱にする
-metallurgy_panel.hg.sulfur,TODO 硫黄 %s g
+metallurgy_panel.hg.sulfur,硫黄 %s g
 metallurgy_panel.hg.instrument,水銀の分析
-metallurgy_panel.hg.reading.hg,TODO 水銀の質量
+metallurgy_panel.hg.reading.hg,水銀の質量
 metallurgy_panel.hg.hazard.mercury_vapour,水銀は常温でも蒸発し、熱するとさらに多く出ます。吸い込むと神経を冒します。
 metallurgy_panel.hg.name.ore_rich,品位の高い辰砂
 metallurgy_panel.hg.name.ore_poor,品位の低い辰砂
@@ -7285,8 +7285,8 @@ works.bronze.description,銅とスズを溶かし合わせて青銅を鋳込み�
 works.tinplate.description,酸で洗った鉄板を融けたスズに浸し、ブリキにします。
 works.mercury.description,辰砂を焼いて水銀を集めます。水銀の一部と硫黄から朱をつくることもできます。
 works.mercury.vermilion_share,朱にする水銀の割合 %d %%
-works.bronze.rate,TODO 1 日に鋳込む青銅 %s t
-works.tinplate.rate,TODO 1 日に処理する黒い鉄板 %s t
+works.bronze.rate,1 日に鋳込む青銅 %s t
+works.tinplate.rate,1 日に処理する黒い鉄板 %s t
 works.reason.no_tin,倉庫にスズがないため、止まっています。
 works.tin.error.no_tin,スズの在庫がありません。
 works.tin.error.no_bronze,青銅の在庫がありません。
@@ -7294,8 +7294,8 @@ works.tin.error.no_tinplate,ブリキの在庫がありません。
 works.tin.error.no_mercury,水銀の在庫がありません。
 works.tin.error.no_vermilion,朱の在庫がありません。
 works.tin.error.invalid_mercury_works,この工場は水銀の製錬所ではありません。
-works.tin.concentrate,TODO 精鉱 %s kg/日
-works.tin.tailings,TODO 尾鉱 %s kg/日
+works.tin.concentrate,精鉱 %s kg/日
+works.tin.tailings,尾鉱 %s kg/日
 works.tin.tin,スズ %s kg/日
 works.tin.dross,スズのかす %s kg/日
 works.tin.slag,からみ %s kg/日
@@ -7311,13 +7311,13 @@ works.tin.tinplate,ブリキ %s kg/日
 works.tin.liquor,使った酸洗いの液 %s kg/日
 works.tin.mercury,水銀 %s kg/日
 works.tin.vermilion,朱 %s kg/日
-works.tin.mercury_vapour,TODO 水銀の蒸気 %s kg/日（大気へ）
-works.tin.mercury_land,TODO 陸へ出る水銀 %s kg/日
+works.tin.mercury_vapour,水銀の蒸気 %s kg/日（大気へ）
+works.tin.mercury_land,陸へ出る水銀 %s kg/日
 works.tin.burnt_ore,焼いた後の鉱石 %s kg/日
 works.tin.sulfur,硫黄 %s kg/日
 saved_text.metallurgy.assay_tin,スズの分析
 saved_text.metallurgy.assay_mercury,水銀の分析
 saved_text.metallurgy.prediction_tin,予測するスズの割合 {value}%
 saved_text.metallurgy.prediction_mercury,予測する水銀の割合 {value}%
-metallurgy_panel.tin.predict,TODO 予測するスズの割合 %.1f%%
-metallurgy_panel.hg.predict,TODO 予測する水銀の割合 %.1f%%
+metallurgy_panel.tin.predict,予測するスズの割合 %.1f%%
+metallurgy_panel.hg.predict,予測する水銀の割合 %.1f%%
