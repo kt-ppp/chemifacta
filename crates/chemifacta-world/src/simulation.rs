@@ -651,9 +651,10 @@ impl Region {
             let cell = terrain
                 .cell_at(deposit.position)
                 .ok_or(WorldError::Missing("deposit position"))?;
-            let host = deposit.mineral.host_geology();
             require(
-                terrain.geology_at(cell) == Some(host),
+                terrain
+                    .geology_at(cell)
+                    .is_some_and(|g| deposit.mineral.accepts_host(g)),
                 "mineral host geology",
             )?;
             require(

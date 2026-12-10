@@ -1814,6 +1814,7 @@ fn geology_name(g: Geology) -> &'static str {
         Geology::CoalBearingSediments => "CoalBearingSediments",
         Geology::Sandstone => "Sandstone",
         Geology::Volcanic => "Volcanic",
+        Geology::Granite => "Granite",
     }
 }
 /// Errors: upstream crates return English diagnostics only (no display text,

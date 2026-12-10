@@ -129,6 +129,7 @@ pub fn omniscient_demo_scenario_with_options(
             | Mineral::Bauxite
             | Mineral::Sphalerite
             | Mineral::Cassiterite
+            | Mineral::CassiteriteSand
             | Mineral::Cinnabar
             | Mineral::Acanthite => &[],
         };

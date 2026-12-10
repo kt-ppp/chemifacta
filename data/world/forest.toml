@@ -30,6 +30,8 @@ alluvium = 500000
 carbonate_hills = 300000
 coal_bearing_sediments = 400000
 sandstone = 300000
+# GEO1 [simplification]: as sandstone.
+granite = 300000
 volcanic = 200000
 
 [kinds.salt_lake_basin]

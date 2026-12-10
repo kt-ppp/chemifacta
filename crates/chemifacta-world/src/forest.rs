@@ -89,6 +89,7 @@ fn geology_code(g: Geology) -> &'static str {
         Geology::CoalBearingSediments => "coal_bearing_sediments",
         Geology::Sandstone => "sandstone",
         Geology::Volcanic => "volcanic",
+        Geology::Granite => "granite",
     }
 }
 

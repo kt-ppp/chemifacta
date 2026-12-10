@@ -253,6 +253,7 @@ pub enum GeologyCode {
     CoalBearingSediments,
     Sandstone,
     Volcanic,
+    Granite,
 }
 impl GeologyCode {
     pub fn geology(self) -> Geology {
@@ -263,6 +264,7 @@ impl GeologyCode {
             Self::CoalBearingSediments => Geology::CoalBearingSediments,
             Self::Sandstone => Geology::Sandstone,
             Self::Volcanic => Geology::Volcanic,
+            Self::Granite => Geology::Granite,
         }
     }
 }

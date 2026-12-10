@@ -25,6 +25,7 @@ static var GEOLOGY: Dictionary:
 			"CoalBearingSediments": [str(TranslationServer.translate("region_map.geology.text_4")), Color("817461")],
 			"Sandstone": [str(TranslationServer.translate("region_map.geology.text_5")), Color("BA946B")],
 			"Volcanic": [str(TranslationServer.translate("region_map.geology.text_6")), Color("817D8F")],
+			"Granite": [str(TranslationServer.translate("region_map.geology.text_7")), Color("C9A9A6")],
 		}
 const TEXT := Color("E4EAF1")
 const MUTED := Color("93A1B0")

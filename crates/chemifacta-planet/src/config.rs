@@ -128,7 +128,7 @@ impl ResourceKind {
             Mineral::Millerite => Self::NickelOre,
             Mineral::Bauxite => Self::AluminiumOre,
             Mineral::Sphalerite => Self::ZincOre,
-            Mineral::Cassiterite => Self::TinOre,
+            Mineral::Cassiterite | Mineral::CassiteriteSand => Self::TinOre,
             Mineral::Cinnabar => Self::MercuryOre,
             Mineral::Acanthite => Self::SilverOre,
         }

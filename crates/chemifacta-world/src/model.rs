@@ -28,6 +28,9 @@ pub enum Geology {
     CoalBearingSediments,
     Sandstone,
     Volcanic,
+    /// Granite (GEO1): an acidic plutonic rock. Appended last so the saved codes of the
+    /// older kinds stay the same. Only newly generated coastal regions have it.
+    Granite,
 }
 
 /// Serialized by `crate::archive` (compact columns since W4).
@@ -363,14 +366,17 @@ pub enum Mineral {
     /// (MET4; docs/process/MET4.md).
     Sphalerite,
     /// Cassiterite (SnO2) lode of the coastal port's hinterland, with arsenopyrite and
-    /// hematite. The sandstone host stands for altered strata around a granite
-    /// [simplification: there is no granite geology yet] (MET5; docs/process/MET5.md).
+    /// hematite. New worlds put it in the granite massif (GEO1b); worlds made before it have it
+    /// in sandstone, standing for altered strata around a granite (MET5; docs/process/MET5.md).
     Cassiterite,
     /// Cinnabar (HgS) shallow vein of the volcanic field, with a little pyrite (MET5).
     Cinnabar,
     /// Acanthite (Ag2S) epithermal vein of the volcanic field, with a little chlorargyrite
     /// of the oxidised zone and pyrite (MET6; docs/process/MET6.md).
     Acanthite,
+    /// Cassiterite stream tin (SnO2) of the coastal plain below the granite massif: the
+    /// placer of the lode's weathered debris, washed down the rivers (GEO1c; Louis 1911 pp.12-13).
+    CassiteriteSand,
 }
 
 impl Mineral {
@@ -394,7 +400,7 @@ impl Mineral {
             Self::Millerite => Substance::Millerite,
             Self::Bauxite => Substance::Gibbsite,
             Self::Sphalerite => Substance::Sphalerite,
-            Self::Cassiterite => Substance::Cassiterite,
+            Self::Cassiterite | Self::CassiteriteSand => Substance::Cassiterite,
             Self::Cinnabar => Substance::Cinnabar,
             Self::Acanthite => Substance::SilverSulfide,
         }
@@ -413,10 +419,27 @@ impl Mineral {
             | Self::Millerite
             | Self::Cinnabar
             | Self::Acanthite => Geology::Volcanic,
-            Self::Hematite | Self::Pyrolusite | Self::Cassiterite => Geology::Sandstone,
-            Self::Clay | Self::RiverSand | Self::Nitratine | Self::Monazite => Geology::Alluvium,
+            Self::Hematite | Self::Pyrolusite => Geology::Sandstone,
+            // GEO1b: a newly generated tin lode lies in the granite massif (vein tin; Louis 1911
+            // pp.12-13). The lode of an older save lies in sandstone: see `accepts_host`.
+            Self::Cassiterite => Geology::Granite,
+            Self::Clay
+            | Self::RiverSand
+            | Self::Nitratine
+            | Self::Monazite
+            | Self::CassiteriteSand => Geology::Alluvium,
             Self::Borax => Geology::Evaporite,
         }
+    }
+}
+
+impl Mineral {
+    /// The rocks a deposit of this mineral may lie in when a world is checked (on load and on
+    /// every step): the rock new worlds give it, and for the tin lode also the sandstone of the
+    /// worlds made before GEO1 (their lode was a simplification, docs/process/MET5.md).
+    pub fn accepts_host(self, geology: Geology) -> bool {
+        geology == self.host_geology()
+            || (self == Self::Cassiterite && geology == Geology::Sandstone)
     }
 }
 
