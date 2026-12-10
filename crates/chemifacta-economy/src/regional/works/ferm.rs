@@ -78,6 +78,7 @@ struct RawFile {
     glue_works: RawPlant,
     preserving_works: RawPlant,
     ferm2_merchant: BTreeMap<String, f64>,
+    ferm2_merchant_annual_cap_kg: BTreeMap<String, f64>,
 }
 
 /// A fermentation works' size, crew and construction, and its cooling water a
@@ -131,6 +132,8 @@ pub struct FermWorksSettings {
     pub glue_works: FermPlant,
     pub preserving_works: FermPlant,
     pub ferm2_merchant: BTreeMap<String, f64>,
+    /// ECON4c: the kg a city's merchants can bring in a year, by code.
+    pub ferm2_merchant_annual_cap_kg: BTreeMap<String, f64>,
 }
 
 impl FermWorksSettings {
@@ -160,11 +163,16 @@ impl FermWorksSettings {
                 glue_works: raw.glue_works.into(),
                 preserving_works: raw.preserving_works.into(),
                 ferm2_merchant: raw.ferm2_merchant,
+                ferm2_merchant_annual_cap_kg: raw.ferm2_merchant_annual_cap_kg,
             };
             let positive = |x: f64| x.is_finite() && x > 0.0;
             if raw.schema_version != 1
                 || raw.classification != "provisional"
                 || !s.ferm2_merchant.values().all(|p| positive(*p))
+                || !s
+                    .ferm2_merchant_annual_cap_kg
+                    .iter()
+                    .all(|(code, kg)| s.ferm2_merchant.contains_key(code) && positive(*kg))
                 || !WorksKind::FERM
                     .iter()
                     .chain(WorksKind::FERM2.iter())
@@ -724,6 +732,8 @@ pub enum FermLimit {
     ReagentRoad,
     /// The day's silver does not pay the merchants' chemicals.
     ReagentFunds,
+    /// ECON4c: the city's merchants have no more of a ware this year.
+    MerchantCap,
     /// The day's silver does not pay the freight.
     Funds,
 }
@@ -762,6 +772,7 @@ impl FermLimit {
             Self::Water => "water",
             Self::ReagentRoad => "reagent_road",
             Self::ReagentFunds => "reagent_funds",
+            Self::MerchantCap => "merchant_cap",
             Self::Funds => "funds",
         }
     }
@@ -798,6 +809,7 @@ impl FermLimit {
             Self::Water => WorksReason::NoWater,
             Self::ReagentRoad => WorksReason::NoReagentRoad,
             Self::ReagentFunds => WorksReason::NoReagentFunds,
+            Self::MerchantCap => WorksReason::MerchantCap,
             Self::Funds => WorksReason::OperatingFunds,
         }
     }

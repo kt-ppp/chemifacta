@@ -374,7 +374,7 @@ fn a_table_from_before_econ4_keeps_the_prices_of_then() {
     assert_eq!(now.content_share(0.3), 0.3);
     // A copy from before ECON4 has no version in its save and writes none.
     let mut copy = serde_json::to_value(&now).unwrap();
-    assert_eq!(copy["version"], 1);
+    assert_eq!(copy["version"], 2);
     copy.as_object_mut().unwrap().remove("version");
     let read: WorksInputPrices = serde_json::from_value(copy).unwrap();
     assert_eq!(read.version, 0);

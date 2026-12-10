@@ -235,15 +235,9 @@ fn the_acetanilide_formula_uses_the_pharmaceutical_works_day() {
             mol: feed_kg / 0.060_05,
         }],
     );
-    // FIX7 changed the works' recrystallisation; the market's P0 was taken from
-    // the works as it ran before and is not re-derived here (docs/process/FIX7.md).
-    let batch = pharma::works::run_pharma_as(
-        pharma::works::PharmaMake::Acetanilide,
-        &acetic,
-        pharma::works::Practice::Ferm2,
-        &tables,
-    )
-    .unwrap();
+    // The works as a new one runs (ECON4c; since FIX7).
+    let batch = pharma::works::run_pharma(pharma::works::PharmaMake::Acetanilide, &acetic, &tables)
+        .unwrap();
     let made = batch.product.mass_kg(&tables.elements).unwrap();
     check_works_day(&ledger, "acetanilide", WorksKind::PharmaWorks, made);
 }

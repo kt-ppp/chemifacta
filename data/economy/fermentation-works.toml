@@ -199,7 +199,8 @@ sodium_hydroxide = 106.69
 hydrochloric_acid = 33.06
 aniline = 49.23
 acetic_anhydride = 46.8
-bleaching_powder = 10.0
+# ECON4c: bleaching powder and chlorine at their cost at the base era's prices (were 10.0 and 3.0).
+bleaching_powder = 12.43
 ethanol_90 = 29.3
 lime = 0.65
 bone_char = 3.0
@@ -209,7 +210,7 @@ carbon_dioxide = 0.1
 salt = 3.76
 blank_paper = 8.0
 graphite_electrode = 6.0
-chlorine = 3.0
+chlorine = 34.0
 # ELEC4-3: the aluminium works' four feeds that no merchant of the game's chains sells
 # (ELEC4.md 6: alumina, cryolite, aluminium fluoride, carbon anodes are outside goods for now).
 # Alumina 8 cents a pound (1890) and refined cryolite 60 dollars a long ton are at the ledger's wage
@@ -223,6 +224,17 @@ carbon_anode = 3.0
 # (USGS Data Series 140), at the wage parity. The oil of vitriol and the soda ash it buys when the
 # region has none are the resin chain's prices.
 fluorspar = 0.30
+
+# ECON4c (docs/process/ECON4.md 9): the later wares a player can make. A city's
+# merchants bring only so much of each in a year [provisional]: what the smallest
+# aluminium works (20 kg of metal a day) uses in 365 days, rounded up. Research
+# and a trial plant run on the merchants'; a works of the default size (200 kg a
+# day) needs the player's own. Wares no works makes have no limit.
+[ferm2_merchant_annual_cap_kg]
+alumina = 14000.0
+cryolite = 82.0
+aluminium_fluoride = 65.0
+carbon_anode = 2600.0
 
 # The city merchants' chalk (acid saccharification's neutraliser), silver a kg
 # of CaCO3, with the freight added [provisional: the price of slaked lime of
