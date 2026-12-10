@@ -255,6 +255,17 @@ pub enum MetallurgyEvaluation {
         result: Box<chemifacta_core::metallurgy::mercury::EthiopsResult>,
         duration_s: f64,
     },
+    /// MET6: a heap of silver ore worked and washed.
+    PatioHeap {
+        result: Box<chemifacta_core::metallurgy::amalgam::PatioResult>,
+        duration_s: f64,
+    },
+    /// MET6: silver amalgam distilled in the retort.
+    AmalgamDistil {
+        result: Box<chemifacta_core::metallurgy::amalgam::DistilResult>,
+        duration_s: f64,
+        atmosphere_exchange_mol: BTreeMap<String, f64>,
+    },
     /// MET4: zinc blende roasted or calamine calcined.
     ZincRoast {
         result: Box<chemifacta_core::metallurgy::zinc::ZincRoastResult>,
@@ -365,6 +376,10 @@ impl MetallurgyEvaluation {
                 atmosphere_exchange_mol,
                 ..
             }
+            | Self::AmalgamDistil {
+                atmosphere_exchange_mol,
+                ..
+            }
             | Self::CinnabarRoast {
                 atmosphere_exchange_mol,
                 ..
@@ -453,6 +468,8 @@ impl MetallurgyEvaluation {
             | Self::BronzeCast { duration_s, .. }
             | Self::TinPlating { duration_s, .. }
             | Self::CinnabarRoast { duration_s, .. }
+            | Self::PatioHeap { duration_s, .. }
+            | Self::AmalgamDistil { duration_s, .. }
             | Self::Vermilion { duration_s, .. }
             | Self::TinAssay { duration_s, .. }
             | Self::MercuryAssay { duration_s, .. }
@@ -594,6 +611,9 @@ pub fn operation_seconds(op: &Operation) -> Option<f64> {
         | Operation::DipTinplate { .. }
         | Operation::AssayTin { .. } => {
             return crate::tin::operation_seconds(op);
+        }
+        Operation::PatioHeap { .. } | Operation::DistilAmalgam { .. } => {
+            return crate::patio::operation_seconds(op);
         }
         Operation::RoastCinnabar { .. }
         | Operation::AssayMercury { .. }
@@ -882,6 +902,8 @@ fn standard_bench(sets: usize, wash_water: bool) -> Result<Bench, LabError> {
         // MET5S: and the tin and mercury benches' ores, fuel, metals and sulfur.
         crate::tin::add_tin_stock(&mut bench)?;
         crate::mercury::add_mercury_stock(&mut bench)?;
+        // MET6S: and the patio bench's ores, salt, blue vitriol and quicksilver.
+        crate::patio::add_patio_stock(&mut bench)?;
     }
     Ok(bench)
 }

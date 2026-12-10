@@ -353,6 +353,25 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         } => f(Making)
             .samples([ethiops])
             .products([vermilion, quicksilver, residue]),
+        P::PatioHeap {
+            ore,
+            salt,
+            vitriol,
+            mercury,
+            amalgam,
+            quicksilver,
+            tailings,
+            ..
+        } => f(Making)
+            .samples([ore])
+            .reagents([salt, vitriol, mercury])
+            .products([amalgam, quicksilver, tailings]),
+        P::DistilAmalgam {
+            amalgam,
+            quicksilver,
+            silver,
+            ..
+        } => f(Making).samples([amalgam]).products([quicksilver, silver]),
         P::RoastZincOre {
             charge, product, ..
         } => f(Making).samples([charge]).products([product]),

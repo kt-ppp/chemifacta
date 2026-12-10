@@ -47,6 +47,7 @@ pub mod model;
 pub mod nitric;
 pub mod nuclear;
 pub mod organic;
+pub mod patio;
 pub mod petroleum;
 pub mod preheater;
 pub mod provisions;
@@ -1861,6 +1862,33 @@ impl Lab {
             } => {
                 self.sublime_vermilion_op(b, ethiops, vermilion, quicksilver, residue, settings, r)?
             }
+            Operation::PatioHeap {
+                ore,
+                salt,
+                vitriol,
+                mercury,
+                amalgam,
+                quicksilver,
+                tailings,
+                settings,
+            } => self.patio_heap_op(
+                b,
+                ore,
+                salt,
+                vitriol,
+                mercury,
+                amalgam,
+                quicksilver,
+                tailings,
+                settings,
+                r,
+            )?,
+            Operation::DistilAmalgam {
+                amalgam,
+                quicksilver,
+                silver,
+                settings,
+            } => self.distil_amalgam_op(b, amalgam, quicksilver, silver, settings, r)?,
             Operation::RoastZincOre {
                 charge,
                 product,

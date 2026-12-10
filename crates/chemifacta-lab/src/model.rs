@@ -577,6 +577,25 @@ pub enum Operation {
         residue: String,
         settings: chemifacta_core::metallurgy::mercury::SublimeSettings,
     },
+    /// MET6: work a heap of silver ore with salt, blue vitriol and quicksilver (drawn from the stock
+    /// containers by the shares in the settings) for days, then wash it.
+    PatioHeap {
+        ore: String,
+        salt: String,
+        vitriol: String,
+        mercury: String,
+        amalgam: String,
+        quicksilver: String,
+        tailings: String,
+        settings: chemifacta_core::metallurgy::amalgam::BenchHeapSettings,
+    },
+    /// MET6: distil the drained silver amalgam in an iron retort.
+    DistilAmalgam {
+        amalgam: String,
+        quicksilver: String,
+        silver: String,
+        settings: chemifacta_core::metallurgy::amalgam::DistilSettings,
+    },
     /// MET4: roast zinc blende in air, or calcine calamine; the roasted ore goes to `product`.
     RoastZincOre {
         charge: String,

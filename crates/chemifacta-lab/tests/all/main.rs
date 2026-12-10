@@ -36,6 +36,7 @@ mod met3a_lead;
 mod met3b_silver;
 mod met4_zinc;
 mod met5_tin_mercury;
+mod met6_patio;
 mod metallurgy;
 mod nuc1b1_nuclear;
 mod nuc1d_ore;

@@ -634,6 +634,109 @@ pub fn patio(
 }
 
 // ---------------------------------------------------------------------------
+// The bench heap: reagents drawn from stocks
+// ---------------------------------------------------------------------------
+
+/// A heap on the bench: the reagents are drawn from stock lots by the shares the player sets.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BenchHeapSettings {
+    pub days: f64,
+    pub temperature_k: f64,
+    /// Salt as a share of the ore's mass.
+    pub salt_share: f64,
+    /// Blue vitriol (the crystals) as a share of the ore's mass.
+    pub vitriol_share: f64,
+    /// Quicksilver as a multiple of the silver of the ore (mass per mass).
+    pub mercury_per_silver: f64,
+}
+
+impl BenchHeapSettings {
+    pub fn patio(&self) -> PatioSettings {
+        PatioSettings {
+            days: self.days,
+            temperature_k: self.temperature_k,
+        }
+    }
+}
+
+/// The reagents of a bench heap and what is left of the stocks.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeapReagents {
+    pub salt: Lot,
+    pub vitriol: Lot,
+    pub mercury: Lot,
+    pub salt_left: Option<Lot>,
+    pub vitriol_left: Option<Lot>,
+    pub mercury_left: Option<Lot>,
+}
+
+fn draw_from(
+    stock: &Lot,
+    need_kg: f64,
+    elements: &ElementTable,
+) -> Result<(Lot, Option<Lot>), Error> {
+    let have = stock.mass_kg(elements)?;
+    if !(need_kg.is_finite() && need_kg >= 0.0) {
+        return Err(Error::Input("reagent amounts must be nonnegative"));
+    }
+    if need_kg == 0.0 {
+        // None of it is a choice: an empty lot, the stock untouched.
+        return Ok((
+            Lot::new(stock.material.as_str(), "none", vec![]),
+            Some(stock.clone()),
+        ));
+    }
+    if need_kg > have * (1.0 + 1e-12) {
+        return Err(Error::Input("the stock holds less than the heap takes"));
+    }
+    if need_kg >= have * (1.0 - 1e-12) {
+        return Ok((stock.clone(), None));
+    }
+    let (taken, left) = stock.split(need_kg / have)?;
+    Ok((taken, Some(left)))
+}
+
+/// Draw the reagents of a bench heap from the stocks.
+pub fn draw_reagents(
+    ore: &Lot,
+    salt_stock: &Lot,
+    vitriol_stock: &Lot,
+    mercury_stock: &Lot,
+    settings: &BenchHeapSettings,
+    elements: &ElementTable,
+) -> Result<HeapReagents, Error> {
+    ore.validate(elements)?;
+    let (o, _) = PatioAmounts::of_lot(ore)?;
+    let ore_kg = ore.mass_kg(elements)?;
+    let silver_kg = o.silver_mol() * molar_mass("Ag", elements)?;
+    let shares = [
+        settings.salt_share,
+        settings.vitriol_share,
+        settings.mercury_per_silver,
+    ];
+    if !shares.iter().all(|x| x.is_finite() && *x >= 0.0) {
+        return Err(Error::Input("reagent amounts must be nonnegative"));
+    }
+    let (salt, salt_left) = draw_from(salt_stock, settings.salt_share * ore_kg, elements)?;
+    let (vitriol, vitriol_left) =
+        draw_from(vitriol_stock, settings.vitriol_share * ore_kg, elements)?;
+    let (mercury, mercury_left) = draw_from(
+        mercury_stock,
+        settings.mercury_per_silver * silver_kg,
+        elements,
+    )?;
+    Ok(HeapReagents {
+        salt,
+        vitriol,
+        mercury,
+        salt_left,
+        vitriol_left,
+        mercury_left,
+    })
+}
+
+// ---------------------------------------------------------------------------
 // Distillation of the amalgam
 // ---------------------------------------------------------------------------
 
