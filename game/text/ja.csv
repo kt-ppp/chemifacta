@@ -5359,6 +5359,9 @@ incident_log.advice.water_seal_tank,水封の貯蔵槽にすると、漏れと�
 incident_log.advice.ventilation_isolation,換気と火気を隔離すると、蒸気に火がつく事故が減ります。
 incident_log.advice.drip_tray,受け皿を置くと、こぼれた液が床に広がりにくくなります。
 incident_log.advice.dust_enclosure,粉じんの囲いを付けると、粉じんが外へ舞いにくくなります。
+incident_log.advice.seal_joints,（仮）継ぎ目を密閉して乾いたガスで満たすと、漏れが起きにくくなります。
+planet.notice.incident_chlorosilane_leak,（仮）第 %d 日：%s の塩化ケイ素の工場で、液が漏れて塩酸のガスが立ちのぼりました（%s）。
+planet.notice.incident_fluoride_leak,（仮）第 %d 日：%s のフッ化物工場で、フッ化水素のガスが漏れました（%s）。
 location_study.build_controls.cellulose_viscose_sulfite,レーヨン（ビスコース・亜硫酸法）
 location_study.build_controls.cellulose_viscose_soda,レーヨン（ビスコース・ソーダ法）
 location_study.build_controls.cellulose_cuprammonium_plain,レーヨン（銅アンモニア）
@@ -6779,6 +6782,8 @@ works.al.market_note,アルミナ・氷晶石・フッ化アルミニウム・�
 regional_inventory.market.price_era,値段は、1782〜94 年ごろの英国の相場をもとに、銀の量で換算した目安です（1 ポンド＝800 銀）。史料のない品は、原料と手間から見積もった値です。
 incident_log.type.radioactive_spill,放射性の液のこぼれ
 incident_log.type.radioactive_dust,放射性の粉じん
+incident_log.type.chlorosilane_leak,（仮）塩化ケイ素の漏れ
+incident_log.type.fluoride_leak,（仮）フッ化水素の漏れ
 location_study.build_ui.notice_nuc,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 原料 1 t あたり
 location_study.build_ui.notice_aluminium,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アルミニウム 1 t あたり
 location_study.nuc.cost.reagents,薬品

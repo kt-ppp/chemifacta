@@ -59,6 +59,9 @@ pub struct MercuryRoastValues {
     pub air_ratio_max: f64,
     pub residue: f64,
     pub walls: f64,
+    /// ENV2: the share of the walls-and-joints loss that leaves as vapour into
+    /// the air (the rest soaks into the brickwork and the ground) [provisional].
+    pub walls_to_air: f64,
     pub soot: f64,
     pub soot_recovered: f64,
 }
@@ -109,6 +112,7 @@ impl MercuryValues {
             && r.air_ratio_max >= 1.0
             && frac(r.residue)
             && frac(r.walls)
+            && frac(r.walls_to_air)
             && frac(r.soot)
             && frac(r.soot_recovered)
             && self.vermilion.mercury_parts > 0.0

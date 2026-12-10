@@ -685,17 +685,17 @@ pub struct Factory {
     /// MET1b-2: a pyrite-fired lead chamber keeps its pyrites cinder in the
     /// regional depot for ironmaking instead of disposing of it with the
     /// nitre cake (MET1a decision 1). Omitted when false.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub keep_cinder: bool,
     /// HP1e-2: a lead chamber takes its nitrogen oxides from ammonia burnt
     /// on a gauze (「アンモニアの酸化ガス」) instead of its nitre pot.
     /// Omitted when false.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub ammonia_nox: bool,
     /// MET2b-3: a sulfur-fed lead chamber takes its sulfur from the SO2 gas of a
     /// copper smelter on its cell (the sulfur the gas holds goes to its feed);
     /// it buys none. Omitted when false.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub gas_fed: bool,
     pub produced_days: u64,
     pub enabled: bool,
@@ -1356,6 +1356,15 @@ pub struct RegionalIndustry {
     works_account: works::WorksAccount,
     #[serde(default, skip_serializing_if = "is_empty_stock")]
     works_emitted: Stock,
+    /// ENV2: the radon of the nuclear works' stacks and of the lots lying on the
+    /// land goes to the region's air. Set when the first nuclear works of a game
+    /// is built while nothing nuclear exists (an older save with nuclear lots
+    /// keeps its radon in them). Omitted when false.
+    #[serde(default, skip_serializing_if = "is_false")]
+    radon_to_air: bool,
+    /// ENV2: today's radon sources, handed to the environment with the day.
+    #[serde(skip)]
+    radon_today: Vec<chemifacta_environment::RadonEmission>,
     /// MET1d-3 (decision 1, Q1 B): where the works' items lie, kg by place;
     /// an item without an entry lies at the warehouse's point (the city:
     /// saves from before MET1d-3). Omitted when empty.
@@ -1401,6 +1410,9 @@ pub struct RegionalIndustry {
     /// ignored by equality (derived from the region, knowledge, catalogue).
     #[serde(skip)]
     public_cache: transport::PublicCache,
+}
+fn is_false(flag: &bool) -> bool {
+    !*flag
 }
 fn is_empty_stock(stock: &Stock) -> bool {
     stock.items_slice().is_empty()
@@ -1771,6 +1783,8 @@ pub struct PendingStage {
     merchant_purchases: BTreeMap<MerchantChemical, u64>,
     /// ACID2e: today's accidents.
     incidents: Vec<works::IncidentRecord>,
+    /// ENV2: today's radon sources.
+    radon: Vec<chemifacta_environment::RadonEmission>,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -1909,6 +1923,8 @@ impl RegionalIndustry {
             works_pending: Vec::new(),
             works_account: works::WorksAccount::default(),
             works_emitted: Stock::default(),
+            radon_to_air: false,
+            radon_today: Vec::new(),
             petroleum: PetroleumWorks::default(),
             works_places: BTreeMap::new(),
             received_lots: BTreeMap::new(),
@@ -1928,6 +1944,10 @@ impl RegionalIndustry {
     }
     pub fn day(&self) -> u64 {
         self.day
+    }
+    /// ACID2e, ENV2: the recorded safety incidents.
+    pub fn incident_log(&self) -> &[works::IncidentRecord] {
+        &self.incidents
     }
     pub fn environment(&self) -> &Environment {
         &self.environment
@@ -4359,7 +4379,10 @@ impl RegionalIndustry {
             .forcing
             .take()
             .ok_or_else(|| error("environment already staged"))?;
+        let day = forcing.day;
         pending.environment = Some(self.environment.advance_day_in_place(forcing)?);
+        self.environment
+            .receive_radon(day, std::mem::take(&mut pending.radon))?;
         Ok(())
     }
     /// W4: the last part of the staged day (see `begin_stage`): projection,
@@ -5239,7 +5262,7 @@ impl RegionalIndustry {
             &mut crews,
         )?;
         // ACID2e: daily deterministic accident rolls after production.
-        let incidents = self.run_accidents(
+        let mut incidents = self.run_accidents(
             region,
             next_day,
             &mine_days,
@@ -5247,6 +5270,14 @@ impl RegionalIndustry {
             &mut charges,
             &mut emissions,
         )?;
+        // ENV2: the leaks of the chlorosilane and fluoride works.
+        incidents.extend(self.run_leak_accidents(
+            region,
+            next_day,
+            &mut funds,
+            &mut charges,
+            &mut emissions,
+        )?);
         // T1 display: the freight entering each link today, before today's
         // arrivals leave the books.
         let link_flows = self.logistics.link_flows(self.logistics.day())?;
@@ -5335,6 +5366,7 @@ impl RegionalIndustry {
             link_flows,
             merchant_purchases,
             incidents,
+            radon: std::mem::take(&mut self.radon_today),
         })
     }
     fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {

@@ -47,6 +47,8 @@ struct PackedState {
     initial: u32,
     ledger: [u32; 5],
     last_plumes: Vec<PlumeRow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    radon: Option<PackedRadon>,
     world_grid: Option<PackedGrid>,
 }
 
@@ -265,6 +267,7 @@ impl PackedState {
             initial,
             ledger,
             last_plumes,
+            radon: PackedRadon::pack(&env.radon, &env.last_radon),
             world_grid,
         })
     }
@@ -365,7 +368,8 @@ impl PackedState {
             });
         }
         let world_grid = self.world_grid.map(PackedGrid::unpack).transpose()?;
-        Environment::from_parts(
+        let radon = self.radon.map(|r| r.unpack(self.day)).transpose()?;
+        let mut env = Environment::from_parts(
             self.day,
             nodes,
             land,
@@ -384,7 +388,11 @@ impl PackedState {
             ledger,
             last_plumes,
             world_grid,
-        )
+        )?;
+        if let Some((ledger, last)) = radon {
+            env.set_radon(ledger, last)?;
+        }
+        Ok(env)
     }
 }
 
@@ -639,6 +647,8 @@ struct ColumnState {
     initial: u32,
     ledger: [u32; 5],
     last_plumes: Vec<PlumeRow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    radon: Option<PackedRadon>,
     world_grid: Option<PackedGrid>,
 }
 
@@ -711,6 +721,7 @@ impl ColumnState {
             initial: rows.initial,
             ledger: rows.ledger,
             last_plumes: rows.last_plumes,
+            radon: rows.radon,
             world_grid: rows.world_grid,
         })
     }
@@ -790,6 +801,7 @@ impl ColumnState {
             initial: self.initial,
             ledger: self.ledger,
             last_plumes: self.last_plumes,
+            radon: self.radon,
             world_grid: self.world_grid,
         })
     }

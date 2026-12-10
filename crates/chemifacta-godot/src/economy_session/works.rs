@@ -1154,7 +1154,10 @@ impl EconomySession {
                     .set_mercury_works(
                         n,
                         id,
-                        chemifacta_economy::regional::works::MercuryWorksState { vermilion_share },
+                        chemifacta_economy::regional::works::MercuryWorksState {
+                            vermilion_share,
+                            practice: 0,
+                        },
                     )
                     .map_err(works_refusal)?;
                 Ok(json!({"works_id": id, "region": n}))

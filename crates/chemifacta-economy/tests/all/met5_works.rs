@@ -246,6 +246,7 @@ fn mercury(share: f64) -> Setup {
             s.id,
             MercuryWorksState {
                 vermilion_share: share,
+                practice: 0,
             },
         )
         .unwrap();
@@ -264,8 +265,52 @@ fn a_mercury_works_accounts_for_all_its_mercury() {
         assert_eq!(r.sulfur_bought_kg > 0.0, share > 0.0);
         assert!((held(&s, QUICKSILVER) - r.quicksilver_kg).abs() < 1e-6);
         assert!((held(&s, VERMILION) - r.vermilion_kg).abs() < 1e-6);
-        assert!(released(&s, "mercury-works-vapour", ReleaseTo::Air));
+        // ENV2: a works built now sends its vapour to the region's air, not into a lot.
+        assert!(!released(&s, "mercury-works-vapour", ReleaseTo::Air));
     }
+}
+
+/// ENV2: the walls-and-joints loss (5 % of the vapour) leaves 0.4 as vapour into the air.
+#[test]
+fn part_of_the_walls_loss_leaves_as_vapour_into_the_air() {
+    let mut s = mercury(0.0);
+    let r = worked(&mut s).mercury.unwrap();
+    let share = r.mercury_to_air_kg / r.mercury_in_kg;
+    assert!(share > 0.019 && share < 0.021, "{share} {r:?}");
+    let hg = Chemical::new("Hg", Phase::Gas).unwrap();
+    let ug = s.runtime.environment().ledger().air_exports.mass(&hg).0;
+    assert!(
+        (ug as f64 / 1e9 - r.mercury_to_air_kg).abs() < 1e-6 * r.mercury_to_air_kg,
+        "{ug} {r:?}"
+    );
+    // The rest of the walls' loss and the soot soaks into the land, as before.
+    assert!(r.mercury_to_land_kg > r.mercury_to_air_kg);
+}
+
+/// A works built before ENV2 (its save has no `practice`) runs as it did: the condenser's
+/// vapour in a lot, the whole walls' loss in the land.
+#[test]
+fn a_works_of_an_older_save_keeps_its_practice() {
+    let mut s = mercury(0.0);
+    let mut json = serde_json::to_value(&s.runtime).unwrap();
+    let state = json["works"][s.id.to_string()]["mercury"]
+        .as_object_mut()
+        .unwrap();
+    assert_eq!(state.remove("practice"), Some(serde_json::json!(1)));
+    s.runtime = serde_json::from_value::<RegionalIndustry>(json).unwrap();
+    s.runtime
+        .set_mercury_works(
+            s.id,
+            MercuryWorksState {
+                vermilion_share: 0.0,
+                practice: 1,
+            },
+        )
+        .unwrap();
+    let r = worked(&mut s).mercury.unwrap();
+    // The practice stays 0 whatever the setter was given; the air gets only the condenser's.
+    assert!(r.mercury_to_air_kg < 1e-3 * r.mercury_in_kg, "{r:?}");
+    assert!(released(&s, "mercury-works-vapour", ReleaseTo::Air));
 }
 
 #[test]
@@ -277,7 +322,8 @@ fn a_share_outside_the_range_is_refused_and_no_ore_stops_the_day() {
                 .set_mercury_works(
                     s.id,
                     MercuryWorksState {
-                        vermilion_share: share
+                        vermilion_share: share,
+                        practice: 0,
                     }
                 )
                 .is_err()

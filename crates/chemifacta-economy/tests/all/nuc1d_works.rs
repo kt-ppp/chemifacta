@@ -23,7 +23,7 @@ pub(crate) struct Site {
     pub(crate) region: Region,
     pub(crate) industry: RegionalIndustry,
     pub(crate) economy: Economy,
-    at: chemifacta_world::Position,
+    pub(crate) at: chemifacta_world::Position,
 }
 
 pub(crate) fn site(seed: u64) -> Site {
