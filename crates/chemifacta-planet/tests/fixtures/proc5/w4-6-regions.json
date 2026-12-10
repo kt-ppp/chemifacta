@@ -3,12 +3,12 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24635994,
-      "34dd84665caf0dda7ec827fcd1e2a91d6d7370b5bbe07b0e8142bd3a9b058c17"
+      25452414,
+      "2fddd0afffd6b95d3919c4f599978734bfb6911dc8dd3a23670b5fb723687817"
     ],
     "planet.config": [
-      6329,
-      "e5ebb050ff0d8054215fc4934b3ffb7cefa1ec6fc9209ac42fee1c0564b71e66"
+      6422,
+      "c32af5d61781eec8f33cd30e339078b31b4a6f8708dbd97d57a3c7fb3ce1d33a"
     ],
     "planet.config.bases": [
       200,
@@ -45,6 +45,22 @@
     "planet.config.exports.sea_km_beyond_port": [
       4,
       "40510175845988f13f6162ed8526f0b09f73384467fa855e1e79b44a56562a58"
+    ],
+    "planet.config.hard_water": [
+      79,
+      "02b84755d03168c411d9e5473085ebe3ec563014878ad516400856a59477b945"
+    ],
+    "planet.config.hard_water.base_mg_per_liter": [
+      2,
+      "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4"
+    ],
+    "planet.config.hard_water.carbonate_mg_per_liter": [
+      3,
+      "1e472b39b105d349bcd069c4a711b44a2fffb8e274714bb07ecfff69a9a7f67b"
+    ],
+    "planet.config.hard_water.magnesium_per_mille": [
+      3,
+      "9ae2bdd7beedc2e766c6b76585530e16925115707dc7a06ab5ee4aa2776b2c7b"
     ],
     "planet.config.provenance": [
       82,
@@ -1639,24 +1655,24 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      22888233,
-      "3b8abf1ba3c3250994b516b75ab2c132196fef5a798adbb5415ee6dd65982201"
+      23704560,
+      "fa0b9a35d99e877f47b17b0abf73c44105b29be27ef28c80710142abecfe9719"
     ],
     "planet.regions.1": [
-      3994303,
-      "e527561f91048935debca41beaac40d9cf6648cedd81cfd5873ea362884bffcf"
+      4147581,
+      "4a5848b11f02ca2c4828baf5a889e4af2b0d761ff859b902f3924b74b5bdda58"
     ],
     "planet.regions.1.number": [
       1,
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ],
     "planet.regions.1.runtime": [
-      2924165,
-      "1491adbca793b882061a0765c1bc7b0e5d9e22a735cda36b37efb888e8631218"
+      3077443,
+      "73e439ac30facd030c055798706faf527a41c51bbd4d2c1cd5894b39dec8dcfc"
     ],
     "planet.regions.1.runtime.runtime": [
-      2924141,
-      "871dbb80d7d810902e47c6b998e6e7420c306086cf88a807089699d6f9d723bd"
+      3077419,
+      "7ca0ccf14f66fe8d3769c54d7ea27a0cfe562eb98318394e0663a7f977fd7c82"
     ],
     "planet.regions.1.runtime.runtime.basic_index": [
       37,
@@ -1679,20 +1695,20 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.1.runtime.runtime.environment": [
-      2722932,
-      "eb4bf28d384f45dfcf802ff5f31b4b3dadaad265800c04445db42bba40e4d0de"
+      2876063,
+      "5a3406cfe147cb5135f71a4e64341389b89e90d9d03bf8ea1fa2b0b01cdd7dd2"
     ],
     "planet.regions.1.runtime.runtime.environment.state": [
-      2722910,
-      "4825f493a623ea1b67d11051bd427bbddad919d2db10b5d59b41769398279f6b"
+      2876041,
+      "685990cb6adc3628d828784b7cfa060afc6785e5be7c8ab65ba6202979d92875"
     ],
     "planet.regions.1.runtime.runtime.environment.state.air_bits": [
       210,
       "1a0e66ba912f5f1468526247e66034e05375140cae8d68e755b8e3e73012424a"
     ],
     "planet.regions.1.runtime.runtime.environment.state.chemicals": [
-      1164,
-      "96a9b5d8f8a66c45484ee0d50fe49dda228e6a96ee19fe0fd2d0d0d321f8ebf8"
+      1246,
+      "2abd265bde14706632637fd1130ee018a5d8c0b7a73156bc93ed1fa97208f050"
     ],
     "planet.regions.1.runtime.runtime.environment.state.day": [
       3,
@@ -1700,7 +1716,7 @@
     ],
     "planet.regions.1.runtime.runtime.environment.state.initial": [
       4,
-      "815d19a0553b4947a13a8de7668035014e5bea17751c35b281907e772fd211ed"
+      "121076a4131f0eb802fd9f9c68c6aa8aafbe66ce76d85c9635a3403cf1016dca"
     ],
     "planet.regions.1.runtime.runtime.environment.state.intakes": [
       11,
@@ -1712,23 +1728,23 @@
     ],
     "planet.regions.1.runtime.runtime.environment.state.land": [
       620629,
-      "13a220a99739cc815834f620dbd01105900d1db11957453833939f6ec450b259"
+      "a3d77d4f45876f816b324d697ab4ce8d373b80334d1ef77e676598549da3ffa2"
     ],
     "planet.regions.1.runtime.runtime.environment.state.last_plumes": [
       601,
-      "c85b294f9cde97c8e08cea22f911875e1a0efb21a48b11acf025409cc751bdd5"
+      "9dfc7a1097da357706b2db8ef959fa51f52e424c7551ff5f75bee33dd1dfe0ad"
     ],
     "planet.regions.1.runtime.runtime.environment.state.ledger": [
       26,
-      "07a3be0cbabdc787194beda8ee392e3d53054e70282ec5f98763c7a6b18132ff"
+      "0464126984f81c49ceaf363210f4e76f37c8021ef0df7aa9e848fdf776372881"
     ],
     "planet.regions.1.runtime.runtime.environment.state.nodes": [
-      897400,
-      "d38792623023d6650e52719ec6dee062112173f53b6977e46399f47c439f1a3d"
+      898017,
+      "c44022939971e353070faab4e1a7ffa3c78ea34de7492729d9bf0c40e2cc34f6"
     ],
     "planet.regions.1.runtime.runtime.environment.state.stocks": [
-      348805,
-      "74e78e73aaf83caa72b6f50a370afc4403d34963b935435652f1b03586090b9c"
+      501237,
+      "a11731e72edc3e73725b068083456c3248441dbaac76d221663e1554b435ed54"
     ],
     "planet.regions.1.runtime.runtime.environment.state.surfaces": [
       853260,
@@ -2400,11 +2416,11 @@
     ],
     "planet.regions.1.runtime.runtime.initial_mass": [
       22,
-      "b45e21ccf947d8df325083554ceac37b296092694fbbdde1fcd2c2412ed22f36"
+      "f2f479e2dd9c5be8aafeb905f26f1b14dd1f43367900a3ff999958a22cd3bdb4"
     ],
     "planet.regions.1.runtime.runtime.internal_water": [
-      1332,
-      "20ff889ae1206d2d86a07cd3150fe1b6e5b85e79684816416083e28017c14576"
+      1479,
+      "29dae168af4b7db3f1e15c51fbf512edd6ba8b55dda0b80afd7dc09f58ce89ff"
     ],
     "planet.regions.1.runtime.runtime.logistics": [
       158104,
@@ -2707,20 +2723,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2": [
-      3327045,
-      "305020a0859ed7cf672bfcdd6d21e9ca12f7c5d04cc38253a8a710216661973e"
+      3446144,
+      "a3af53a72b16cdc6066f8552de026f55dc98da4cb3c586baf67f06ee154187ca"
     ],
     "planet.regions.2.number": [
       1,
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2.runtime": [
-      2190918,
-      "4cca13889442da50308fd3aa23b8ba16116a33d790a1dc12ac68c108286a6623"
+      2310017,
+      "d453b8953d64c7b82f647824b2d4eae771eb275ed7a06a5db7572d10568536ae"
     ],
     "planet.regions.2.runtime.runtime": [
-      2190894,
-      "2d39a6832ef01043672fce89d1b1e73bce3fc269eb303eea182b5137637bf2ee"
+      2309993,
+      "577e4b2c2dd4aaa67fe8e0fec56ff5a5765706e7f7c63b418306be28200d2003"
     ],
     "planet.regions.2.runtime.runtime.basic_index": [
       37,
@@ -2743,20 +2759,20 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.2.runtime.runtime.environment": [
-      2001410,
-      "731efd061ee2e634c80b39d7c68e574c5886b947d8b04603689f4d586e4661db"
+      2120364,
+      "25c1be94054f51b48f3cfb09f0efc6b5db2e278387b48c4827c915de5688c1d3"
     ],
     "planet.regions.2.runtime.runtime.environment.state": [
-      2001388,
-      "9cc0857b034ff3290c11918f589b393b8aab727503e584d748d57269fe09166c"
+      2120342,
+      "971b6cb1ed42be85350a1e88e84c145c30dd5b9b23eaebe956b63b740484d073"
     ],
     "planet.regions.2.runtime.runtime.environment.state.air_bits": [
       210,
       "1a0e66ba912f5f1468526247e66034e05375140cae8d68e755b8e3e73012424a"
     ],
     "planet.regions.2.runtime.runtime.environment.state.chemicals": [
-      1270,
-      "e0e5c0ce105a65c284e18a82504365ca91f15f686cce51aaec9d9b06da0b91d0"
+      1352,
+      "0089b4a33682f61691fa82f715a84499facc2271448e305d43d20532c4b929dc"
     ],
     "planet.regions.2.runtime.runtime.environment.state.day": [
       3,
@@ -2764,7 +2780,7 @@
     ],
     "planet.regions.2.runtime.runtime.environment.state.initial": [
       4,
-      "a080dde530fce451fb902125b5555414597ba3dc9ce7c32ea3be14fd88f65792"
+      "f72b71f2cf7221d17e8e7dcb23ba1aebadee8813fb843860fa6894b9c658269c"
     ],
     "planet.regions.2.runtime.runtime.environment.state.intakes": [
       11,
@@ -2776,23 +2792,23 @@
     ],
     "planet.regions.2.runtime.runtime.environment.state.land": [
       387696,
-      "9b59c39d4ad9cd71c1b6738f60df938387058fb3975472ff94704a1e92f28e22"
+      "f061f5e901c43c30ffeb1071eebf184da98a7dfbb538fb2685632e1c3eb6bc59"
     ],
     "planet.regions.2.runtime.runtime.environment.state.last_plumes": [
       601,
-      "88537ba3bf3103863032aad091e211fbe285e189df07e61e816412901747e991"
+      "7129b85d22b181ba3d1130b13625460092c5de292952725aebb79a02737ead05"
     ],
     "planet.regions.2.runtime.runtime.environment.state.ledger": [
       26,
-      "8fe995eb83cd5596d9b741ce561346bb1607e648c344e22de85690cd11b0fbab"
+      "143e09bcf09a73ece8a7beea03894a9d9938d52d44b4bf77797a94dd6ff06756"
     ],
     "planet.regions.2.runtime.runtime.environment.state.nodes": [
-      547285,
-      "a7f237e77b8bca4ba1119329154a2352d775cf3f8dd90875ace060e6cd53d744"
+      547872,
+      "d61f4eef55ad4e66aac2129aea4246576b16a7014bb9a2207f64c188af7f800b"
     ],
     "planet.regions.2.runtime.runtime.environment.state.stocks": [
-      217438,
-      "a4151a26c281f9d1c9a02df7f2567aa7a59be9aeff1cea7b96a3746f5f712400"
+      335723,
+      "be3785b2cc1fe3543968bf91a57f01212bc66d34cc4dd9e06942a2cd280872c7"
     ],
     "planet.regions.2.runtime.runtime.environment.state.surfaces": [
       844330,
@@ -3464,11 +3480,11 @@
     ],
     "planet.regions.2.runtime.runtime.initial_mass": [
       25,
-      "91c4a7678c67dc007f5dbc6972164279c0036eb7c2e24589bc9cbb3ee1a41073"
+      "bc4f831146f691a723585bc567ae2cb5911c279c72c521247b2acf2a0c026b33"
     ],
     "planet.regions.2.runtime.runtime.internal_water": [
-      952,
-      "17c8d0adaaeea1a326673fb701a657ce1483f279944a24c9b7716d06d136f743"
+      1097,
+      "a09d7a2d66406fafb17ef50f4ef4c3174d46d5cf00a5b90b10a8d68158e5ae2d"
     ],
     "planet.regions.2.runtime.runtime.logistics": [
       133892,
@@ -4051,20 +4067,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.3": [
-      4073124,
-      "636ceb215447740042cfa74598dda91f709279df6b8d62152a93890de65f1851"
+      4224342,
+      "a023fb955323143b8429348d14c454311a0959499e27a5b8306b0d5b35649846"
     ],
     "planet.regions.3.number": [
       1,
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.3.runtime": [
-      2908608,
-      "904f26fc3fbf074ede1dc76389be2cb14a04975aecd579f756ae6047937ba710"
+      3059826,
+      "bcecb74221a92153f8a80c2e14fa8a42d4568864ae80408ffa3764322f25d78d"
     ],
     "planet.regions.3.runtime.runtime": [
-      2908584,
-      "0e0620701a4e88bd4ec74e72635685bb8b533a9079122cde0219a365840a83c2"
+      3059802,
+      "2845089b4dfc37bd29a17fbe630d23c9dbc9512157dcf66eac29abe60c3f0480"
     ],
     "planet.regions.3.runtime.runtime.basic_index": [
       37,
@@ -4087,20 +4103,20 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.3.runtime.runtime.environment": [
-      2687014,
-      "21e71c955ffcab3937caae8af34c04605f1d15f164d750c7be3bdc0298df3c4e"
+      2838083,
+      "95d9ecbfc1af52cbbbb0396606f75b3eda9d7b3cd7e3148864d5a9c885683008"
     ],
     "planet.regions.3.runtime.runtime.environment.state": [
-      2686992,
-      "601ec39d82c841dc30121fd275c2ae1e4175d9ac624436d508211370a2596f82"
+      2838061,
+      "e1274da3acf85ba5bd431f0ff304a42789ab17be64195dabff0c7d2c608b32ec"
     ],
     "planet.regions.3.runtime.runtime.environment.state.air_bits": [
       210,
       "1a0e66ba912f5f1468526247e66034e05375140cae8d68e755b8e3e73012424a"
     ],
     "planet.regions.3.runtime.runtime.environment.state.chemicals": [
-      1164,
-      "22d647dd7fa6ffcd4c96acd770926b363bd5bba1994931a4d91acdb103372f50"
+      1246,
+      "d80732676b8fbd410f98f80c67bd55c60805aacadc6847b92808e1f4bb86fcac"
     ],
     "planet.regions.3.runtime.runtime.environment.state.day": [
       3,
@@ -4108,7 +4124,7 @@
     ],
     "planet.regions.3.runtime.runtime.environment.state.initial": [
       4,
-      "94f237831755112ed6597937ea6457d45f8ddffd0f538fd761dff18d0343f3fa"
+      "0d5a75339f4ba16a2e6225650fbb2afe6ccd9b7060f817e68d71cd59fd751575"
     ],
     "planet.regions.3.runtime.runtime.environment.state.intakes": [
       11,
@@ -4120,23 +4136,23 @@
     ],
     "planet.regions.3.runtime.runtime.environment.state.land": [
       616554,
-      "1e448fc37d91c87808338bed5bd5686cde49392377d10d26efe1d92169682fc9"
+      "c639e98449fa06cc1ba0490412b267a46af7578c655d192e3c6a5035debaad10"
     ],
     "planet.regions.3.runtime.runtime.environment.state.last_plumes": [
       601,
-      "2336b1fdb91d73d6ade068fc553e4692e494e2f560c2e97e532bd26228ee5aa4"
+      "9f11612fbcf0474e8633b6cc8ca98a1333426ebebbf53169ee8a5050aca90549"
     ],
     "planet.regions.3.runtime.runtime.environment.state.ledger": [
       26,
-      "b1e9890d9307725fd6ec11aa7cda5b4f1fc1d67a32610eb2d1fceea3cf1e749d"
+      "96d11f128ef644ff82299437302fc2e9275873c84f2e5834fcb191dee57ef279"
     ],
     "planet.regions.3.runtime.runtime.environment.state.nodes": [
-      893892,
-      "062110a9d27d32dbbccf4fcaef9b02078ca623e0a152358462727fff91bf0bd1"
+      894673,
+      "dc5635115ae0a868ad1202a45f21f38dc9e668d902239b22a9675836159fb750"
     ],
     "planet.regions.3.runtime.runtime.environment.state.stocks": [
-      319462,
-      "edefac1bc86bd25ab08d495fd0b36adf9bbd1b92769b064b0cb6b6ab1ea73025"
+      469668,
+      "6e36404f4d89382830515cbc42de9d9d385be095193c80111fc34667e0064187"
     ],
     "planet.regions.3.runtime.runtime.environment.state.surfaces": [
       853281,
@@ -4808,11 +4824,11 @@
     ],
     "planet.regions.3.runtime.runtime.initial_mass": [
       22,
-      "9d4e6e677e71da2344be8df3e3109dee05203d336e9d0ebac66d3a8b8f3a6983"
+      "9a3751cc9eb11c3312202c321e46f9102e66ce57c765c1dadf87f965402ef070"
     ],
     "planet.regions.3.runtime.runtime.internal_water": [
-      1321,
-      "41ed6b25901aa0ce4d309daf17e5d9bf5a784200df8ad6b8b22db41bfcf77e58"
+      1470,
+      "b47255fe47d7b988f7ec65018269d11b4dc104228de213255dc9d65dcb5a7d58"
     ],
     "planet.regions.3.runtime.runtime.logistics": [
       174990,
@@ -5199,20 +5215,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.4": [
-      3849470,
-      "433b9678fcfff458dfc96cbfef20f7fb5887eeb726ddce360c546a537efc0b8a"
+      4008109,
+      "849f801473f9d98dc085d1ff21d546f6782a412a1845f98926e9b95ac2d54d80"
     ],
     "planet.regions.4.number": [
       1,
       "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     "planet.regions.4.runtime": [
-      2795045,
-      "462b21b5c039cd3a366df432cdc26dd7cbed055af6058ac471b349954ffe3754"
+      2953684,
+      "ccb954634c8bde38b7bc6e886af44a436cf377b130c68d9080ba39d960f301eb"
     ],
     "planet.regions.4.runtime.runtime": [
-      2795021,
-      "28291c5fb1de20a6e34d670dab5cf6211e009888074208ace11a68c62ca54536"
+      2953660,
+      "ff7384fb81910e542370387f8cdcfef4612627adfe773f9c255c10dfc50003d2"
     ],
     "planet.regions.4.runtime.runtime.basic_index": [
       37,
@@ -5235,20 +5251,20 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.4.runtime.runtime.environment": [
-      2669681,
-      "e63f213e2ae1850ce0953c2aef5bbe570c28992248551cc7005dbe606cdf7b98"
+      2828320,
+      "2636db6e63170abd8c980b910894626cc3d3632ce60cf1881ed6384802483412"
     ],
     "planet.regions.4.runtime.runtime.environment.state": [
-      2669659,
-      "2ab1206f7627b8f6f9463ec732b1580e71b3c372bd68496379b9a229e827be96"
+      2828298,
+      "418a3b37074dc7e7d714fdf2daf7f6d958875d38fe5d99c2ccd5d852090bd34d"
     ],
     "planet.regions.4.runtime.runtime.environment.state.air_bits": [
       210,
       "1a0e66ba912f5f1468526247e66034e05375140cae8d68e755b8e3e73012424a"
     ],
     "planet.regions.4.runtime.runtime.environment.state.chemicals": [
-      224,
-      "5de5fd9565de57fc0fcf0d16fdbe7bf787852916b90b329e6bb93f3098b3a558"
+      306,
+      "fbaa794d4d1548d85010e09df6c797fd53f13417f6183b99b7c4a215ab1f437a"
     ],
     "planet.regions.4.runtime.runtime.environment.state.day": [
       3,
@@ -5256,7 +5272,7 @@
     ],
     "planet.regions.4.runtime.runtime.environment.state.initial": [
       4,
-      "9d73bfb92adaebaa346e5c12db11ce0bf0dc5ae059677dcec5198d7302d32493"
+      "63138be046191a295af377d36045edaf7f201ca757b93f55864400225f147c19"
     ],
     "planet.regions.4.runtime.runtime.environment.state.intakes": [
       11,
@@ -5268,7 +5284,7 @@
     ],
     "planet.regions.4.runtime.runtime.environment.state.land": [
       608004,
-      "5bda4dd83481a0bd8f19b6a4b211d33dec80f83e41037867064e7f84272a4d2c"
+      "5c4c6e72aef1bf2c88e993568c3549ad86457857583c14537e4d44f0898d2a44"
     ],
     "planet.regions.4.runtime.runtime.environment.state.last_plumes": [
       2,
@@ -5276,15 +5292,15 @@
     ],
     "planet.regions.4.runtime.runtime.environment.state.ledger": [
       26,
-      "76bcb36fa8ee927737444df415fda34d275006077640993b77c44fa15d5b5c5e"
+      "8aa5e34714c66f67282e651c91ac6cef00b6235143bfec7496d70a0999121b49"
     ],
     "planet.regions.4.runtime.runtime.environment.state.nodes": [
-      878879,
-      "8369bb39bab2cea877900a743b1edc76f029fb24000bdde948c4e4b9b53a9be9"
+      880209,
+      "314dd29e104c6df301f29abff8548f8f7597f6b071eefcb920339674ce2c3873"
     ],
     "planet.regions.4.runtime.runtime.environment.state.stocks": [
-      327079,
-      "81b38b0c0897d00e0a48964c043719a319fb797c354f4f6eebf7bf6886feea5a"
+      484306,
+      "34f5c1e5f029d8bf3a94273160dcca708248c6fc487f7ff9d5bbdda581b8dd6f"
     ],
     "planet.regions.4.runtime.runtime.environment.state.surfaces": [
       853186,
@@ -5328,7 +5344,7 @@
     ],
     "planet.regions.4.runtime.runtime.initial_mass": [
       22,
-      "f08122acef04b64108a0ff9fe51d77de80e1ded08930a83d9344ee7866439546"
+      "3e49d422f9e220a8097825c25079b4e47bbc3af12744e1a33a405b01eecf5aa1"
     ],
     "planet.regions.4.runtime.runtime.internal_water": [
       2,
@@ -5603,20 +5619,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.5": [
-      3803488,
-      "1ed55b9d8a520c7ee164b7d491291839c6d2f162ecaa3a19e2c4eeb2c487f11e"
+      3906349,
+      "c82091659c37c75f6383d6c50b4d09a4485cb5bbf58cac6ac5dbab5a0b231e8e"
     ],
     "planet.regions.5.number": [
       1,
       "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
     ],
     "planet.regions.5.runtime": [
-      2766495,
-      "ef5b82241b839b14c312f7616c9f4f65f1a12aafa3816fbe38947028c77104cb"
+      2869356,
+      "0bf957328490058e598c248f6ca9595c0b96a995f94effe9964a4bdf774dd7dc"
     ],
     "planet.regions.5.runtime.runtime": [
-      2766471,
-      "4ff98fc544c75b9ece430fde0c81a89fa38ec1e726db7c515f2b87e420747d88"
+      2869332,
+      "686839a3dc1e81a32bf2fe3b55a119ec7e42a2557c191fc1dd927feefc5b3027"
     ],
     "planet.regions.5.runtime.runtime.basic_index": [
       37,
@@ -5639,20 +5655,20 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.5.runtime.runtime.environment": [
-      2576997,
-      "ce872f5f9858c135d12ed9fce52f2194a69b4a831d51b8fbeac622d0fcf2bf9a"
+      2679858,
+      "76547115c76e9527f8733d61abf114ae96a01ef93c8491b93b85ca5379641973"
     ],
     "planet.regions.5.runtime.runtime.environment.state": [
-      2576975,
-      "dc6b9e2f19dc590de25dcb954ae0790dd2e13a37cf7dd0279fa2364c95c8a71b"
+      2679836,
+      "58948b0ee6081c5f1b0518766b12bca84602159d7b930ec8097118368f593c11"
     ],
     "planet.regions.5.runtime.runtime.environment.state.air_bits": [
       210,
       "1a0e66ba912f5f1468526247e66034e05375140cae8d68e755b8e3e73012424a"
     ],
     "planet.regions.5.runtime.runtime.environment.state.chemicals": [
-      188,
-      "8ad3e5b291b5f23b8f9aaa4706dba14ed1af3b8ef659eba81bc5cb7796b0e9a1"
+      270,
+      "11cd94f499c4680f6ccff4a545c85db714ca2c2fcaa2ed7fb8cd2d675ebfbfee"
     ],
     "planet.regions.5.runtime.runtime.environment.state.day": [
       3,
@@ -5660,7 +5676,7 @@
     ],
     "planet.regions.5.runtime.runtime.environment.state.initial": [
       4,
-      "3b5aa0daf8ef42ee7df60f25e0eaf68de5d7c8338c26d5c4319695a676f8bf52"
+      "7f048c26d647f131dcfadc28d7c35f82f0881a5e087c7dc4ea0e6c762d3fdf9f"
     ],
     "planet.regions.5.runtime.runtime.environment.state.intakes": [
       11,
@@ -5672,7 +5688,7 @@
     ],
     "planet.regions.5.runtime.runtime.environment.state.land": [
       620629,
-      "056431194bc987ce1d35362025aa63d303154d8e1c026a5e714c539be1286ac2"
+      "1f04141becd8eb2493ca3ca95580f8452271f6d63a71ed5c4d64a484124351ae"
     ],
     "planet.regions.5.runtime.runtime.environment.state.last_plumes": [
       2,
@@ -5680,15 +5696,15 @@
     ],
     "planet.regions.5.runtime.runtime.environment.state.ledger": [
       26,
-      "f503073b2162cf9909f7f9c278ad7f4ed377aa5f14aff1acb1cb49bfa226a0f1"
+      "42532bff7d79b4f24b832753eb820c2ae28e8880e5c84b2cbf96423dbd76f312"
     ],
     "planet.regions.5.runtime.runtime.environment.state.nodes": [
-      871183,
-      "f9131951e0af6d34c8001cc2b3842f7a14fea716770dc4fea7a97aa57c87c8d1"
+      871708,
+      "65a753ed5233ea5cb6288a1f36334eac543dc2f502479df1c6a6cb57793f82cb"
     ],
     "planet.regions.5.runtime.runtime.environment.state.stocks": [
-      231409,
-      "6eb8af10025d56f0b8981d0b3cee9badff8a0847a3f9dd5262fe843ed5c960c7"
+      333663,
+      "d2433728f945db0990d6d09051a2fdb277d826f718718f38ffbda5f04d749e9a"
     ],
     "planet.regions.5.runtime.runtime.environment.state.surfaces": [
       852466,
@@ -5732,7 +5748,7 @@
     ],
     "planet.regions.5.runtime.runtime.initial_mass": [
       23,
-      "2e6137699229a9c60a239babfe67c31e06138d160770358e4acb84692ac8fab5"
+      "15fdf90b8b0f85d30b094b78c33a2ad7b04b9e04fa0d75a9f396c317906f0cf3"
     ],
     "planet.regions.5.runtime.runtime.internal_water": [
       2,
@@ -6003,20 +6019,20 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.6": [
-      3840796,
-      "eb2240b307709c8e1c4423ff8bb923ec1893555ecfaef2b879c562ae1081ead5"
+      3972028,
+      "d0fde9bbac6ec9552f09cbd34832201169eab99aa2fc5fbc41581d56266ce036"
     ],
     "planet.regions.6.number": [
       1,
       "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
     ],
     "planet.regions.6.runtime": [
-      2765836,
-      "9f61befd35a03a9ccec64217083ca452ddc997f2ea9f3a183c49582c6102fad6"
+      2897068,
+      "4fc18856e230394708c24501fcf2c9ae1841ee7efe0c25ef99574234f8173961"
     ],
     "planet.regions.6.runtime.runtime": [
-      2765812,
-      "b03eb0866aedc4180d8374dd70f28ae05ebeee0c140d8454ce77e89388e8a968"
+      2897044,
+      "5a3c90f3406d736cf0bbbc284f53fa17e142955c6a5128f63a237f14656554bf"
     ],
     "planet.regions.6.runtime.runtime.basic_index": [
       37,
@@ -6039,20 +6055,20 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.6.runtime.runtime.environment": [
-      2623010,
-      "cb3851a73fe8fafb39a17597b0401f5c4b5ef1268c590541dcd522fefcf59da6"
+      2754242,
+      "1f8aad0f348a677fbd7613434e3940c3abf28a7837e2285a6172101ec034be05"
     ],
     "planet.regions.6.runtime.runtime.environment.state": [
-      2622988,
-      "e1682bfde6406c416c649d5fa7d63adbcca4f33a421669539c60566111c6f65b"
+      2754220,
+      "33aef9d60f6fd3b7aa6f3ae4318d6a56b48ee59d20238a17cf33d188435e6a0d"
     ],
     "planet.regions.6.runtime.runtime.environment.state.air_bits": [
       210,
       "1a0e66ba912f5f1468526247e66034e05375140cae8d68e755b8e3e73012424a"
     ],
     "planet.regions.6.runtime.runtime.environment.state.chemicals": [
-      188,
-      "8ad3e5b291b5f23b8f9aaa4706dba14ed1af3b8ef659eba81bc5cb7796b0e9a1"
+      270,
+      "11cd94f499c4680f6ccff4a545c85db714ca2c2fcaa2ed7fb8cd2d675ebfbfee"
     ],
     "planet.regions.6.runtime.runtime.environment.state.day": [
       3,
@@ -6060,7 +6076,7 @@
     ],
     "planet.regions.6.runtime.runtime.environment.state.initial": [
       4,
-      "f16e7eb58b271225de2305e36a2cd2efca49d79d5f71b77868abebb89aa9647b"
+      "dcd0ea5b0fea71aa19678a266ac3620df54c68aef9e329a31f969a3862ba9168"
     ],
     "planet.regions.6.runtime.runtime.environment.state.intakes": [
       11,
@@ -6072,7 +6088,7 @@
     ],
     "planet.regions.6.runtime.runtime.environment.state.land": [
       621729,
-      "b57951ef422265dccfa5717f5ac4c791fe90827c3c76366a8a713a2c51685792"
+      "ec9eb9713e6c8a4a9c6e6a730bbd657ad5d88b45b0c8791c8827ced5b1bcfcb9"
     ],
     "planet.regions.6.runtime.runtime.environment.state.last_plumes": [
       2,
@@ -6080,15 +6096,15 @@
     ],
     "planet.regions.6.runtime.runtime.environment.state.ledger": [
       26,
-      "4a5ea37eb65eefbd54e97083471c9e07a50c37b0ae2326fd38051971ff0eeb1f"
+      "634e25dccb6548f44420cf5d8853409105cc61eea7b3b3e183a4b619952a4109"
     ],
     "planet.regions.6.runtime.runtime.environment.state.nodes": [
-      896533,
-      "78a63fb0f45ba1e4d120d3dcc1185a416a82cae448c779bf31fabdefc8b73015"
+      896907,
+      "d64ee8c004daa7de005c84e2b269d7eda6bfb357d86c5c019d2b695e590963e7"
     ],
     "planet.regions.6.runtime.runtime.environment.state.stocks": [
-      250166,
-      "4c8309564129d813df9d3038a2cff4d76a141c22b8c13e86e2a365b06c484434"
+      380942,
+      "4d0fa2f56fa07f18863faca5eea0520085e072d78a9109023129c611a13c579e"
     ],
     "planet.regions.6.runtime.runtime.environment.state.surfaces": [
       853574,
@@ -6132,7 +6148,7 @@
     ],
     "planet.regions.6.runtime.runtime.initial_mass": [
       22,
-      "464ccc77eb1a5beb1f63fa0305f6a55d5bfcd5bc9e81d080268502c93bcf88f7"
+      "89646544342b702bcb26ba997ed62e51d78c3f9847a13f8bc7920ae3a00ad462"
     ],
     "planet.regions.6.runtime.runtime.internal_water": [
       2,
@@ -6411,6 +6427,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "ECON4d re-pin (base main 34c6872d); MET6 re-pin: region 4 gained the silver vein (id 4, appended on the own random stream after the cinnabar)",
+  "revision": "ECON4d re-pin (base main 34c6872d)",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

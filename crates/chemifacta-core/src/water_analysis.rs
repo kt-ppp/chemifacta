@@ -17,11 +17,20 @@
 //! - The gravimetric sulfate (BaSO4) and the pycnometer are textbook methods
 //!   (Fresenius's *Quantitative chemical analysis*): the page was not checked.
 //!
+//! RES3b adds the bicarbonates of calcium and magnesium (the temporary
+//! hardness of a water), the loss of calcium bicarbonate from a sample as it
+//! stands (Ca(HCO3)2 -> CaCO3 + CO2 + H2O, [`Composition::aged`]) and the
+//! hardness after boiling (Frankland 1880: boil, make up the water, cool, the
+//! soap test again: the permanent hardness; the difference is the temporary).
+//!
 //! Classes of the values: [出典] the standard solutions, the 70 cc, 16 cc and
-//! the soap blank; [推算] the solubility of BaSO4 from its solubility product
-//! and the density from the usual brine tables; [暫定] every resolution,
-//! random half-width, endpoint blank and duration below; [簡略化] the salts
-//! are anhydrous neutral salts, no organic matter, no carbonate.
+//! the soap blank; [推算] the solubility of BaSO4 and of CaCO3 from their
+//! solubility products and the density from the usual brine tables; [暫定]
+//! every resolution, random half-width, endpoint blank, duration and the
+//! rate at which a sample loses its calcium bicarbonate; [簡略化] the salts
+//! are anhydrous neutral salts and the two bicarbonates, no organic matter,
+//! no free carbon dioxide, and magnesium bicarbonate does not precipitate on
+//! boiling (magnesium carbonate is far more soluble than calcium carbonate).
 //!
 //! The model never returns the true composition. [`perform`] draws the
 //! readings (the only place the composition is read) from a seeded stream;
@@ -40,6 +49,10 @@ pub enum Salt {
     MgCl2,
     CaCl2,
     Na2SO4,
+    /// Calcium bicarbonate Ca(HCO3)2, only in solution (RES3b).
+    CaHco3,
+    /// Magnesium bicarbonate Mg(HCO3)2, only in solution (RES3b).
+    MgHco3,
 }
 
 // Standard atomic weights (IUPAC), g/mol.
@@ -50,8 +63,14 @@ const CA: f64 = 40.078;
 const CL: f64 = 35.45;
 const S: f64 = 32.06;
 const O: f64 = 15.999;
+const H: f64 = 1.008;
+const C: f64 = 12.011;
+const HCO3: f64 = H + C + 3.0 * O;
+const CO2: f64 = C + 2.0 * O;
+const H2O: f64 = 2.0 * H + O;
 const SO4: f64 = S + 4.0 * O;
-const CACO3: f64 = CA + 12.011 + 3.0 * O;
+const CACO3: f64 = CA + C + 3.0 * O;
+const MGCO3: f64 = MG + C + 3.0 * O;
 const BASO4: f64 = 137.327 + SO4;
 
 impl Salt {
@@ -62,6 +81,17 @@ impl Salt {
             Salt::MgCl2 => MG + 2.0 * CL,
             Salt::CaCl2 => CA + 2.0 * CL,
             Salt::Na2SO4 => 2.0 * NA + SO4,
+            Salt::CaHco3 => CA + 2.0 * HCO3,
+            Salt::MgHco3 => MG + 2.0 * HCO3,
+        }
+    }
+    /// Mass left per mass of salt after drying at 100 C (the bicarbonates
+    /// give off carbon dioxide and water and leave the carbonate).
+    fn residue_fraction(self) -> f64 {
+        match self {
+            Salt::CaHco3 => CACO3 / self.molar_mass(),
+            Salt::MgHco3 => MGCO3 / self.molar_mass(),
+            _ => 1.0,
         }
     }
     /// Mass of chloride per mass of salt.
@@ -69,7 +99,7 @@ impl Salt {
         let n = match self {
             Salt::NaCl | Salt::KCl => 1.0,
             Salt::MgCl2 | Salt::CaCl2 => 2.0,
-            Salt::Na2SO4 => 0.0,
+            Salt::Na2SO4 | Salt::CaHco3 | Salt::MgHco3 => 0.0,
         };
         n * CL / self.molar_mass()
     }
@@ -82,7 +112,10 @@ impl Salt {
     }
     /// Moles of hardness ions (Ca2+ and Mg2+) per mole of salt.
     fn hardness_ions(self) -> f64 {
-        matches!(self, Salt::MgCl2 | Salt::CaCl2) as u8 as f64
+        matches!(
+            self,
+            Salt::MgCl2 | Salt::CaCl2 | Salt::CaHco3 | Salt::MgHco3
+        ) as u8 as f64
     }
 }
 
@@ -95,7 +128,7 @@ pub struct Composition {
 }
 
 impl Composition {
-    fn total_mg_per_l(&self) -> f64 {
+    pub fn total_mg_per_l(&self) -> f64 {
         self.salts_mg_per_l.values().sum::<f64>() + self.other_mg_per_l
     }
     fn chloride_mg_per_l(&self) -> f64 {
@@ -118,14 +151,63 @@ impl Composition {
         for (s, m) in &self.salts_mg_per_l {
             let n = m / s.molar_mass() * s.hardness_ions();
             total += n;
-            if *s == Salt::MgCl2 {
+            if matches!(s, Salt::MgCl2 | Salt::MgHco3) {
                 mg_part += n;
             }
         }
         (total, mg_part)
     }
+    #[cfg(test)]
     fn hardness_mg_per_l(&self) -> f64 {
         self.hardness_mmol_per_l().0 * CACO3
+    }
+    /// Residue left by drying at 100 C, mg per litre.
+    fn residue_mg_per_l(&self) -> f64 {
+        self.salts_mg_per_l
+            .iter()
+            .map(|(s, m)| m * s.residue_fraction())
+            .sum::<f64>()
+            + self.other_mg_per_l
+    }
+    /// The hardness left after boiling, mmol of Ca2+ + Mg2+ per litre and the
+    /// magnesium part: calcium bicarbonate falls out as the carbonate down to
+    /// what the carbonate keeps dissolved ([`BOILED_CACO3_MG_PER_L`]);
+    /// magnesium bicarbonate stays [簡略化].
+    fn permanent_hardness_mmol_per_l(&self) -> (f64, f64) {
+        let (total, mg_part) = self.hardness_mmol_per_l();
+        let bicarbonate = self
+            .salts_mg_per_l
+            .get(&Salt::CaHco3)
+            .map_or(0.0, |m| m / Salt::CaHco3.molar_mass());
+        let kept = bicarbonate.min(BOILED_CACO3_MG_PER_L / CACO3);
+        (total - bicarbonate + kept, mg_part)
+    }
+    /// The sample after it has stood `days` days since it was taken: calcium
+    /// bicarbonate decays to the carbonate (which settles; the clear water is
+    /// what is measured), carbon dioxide (which leaves) and water. The decay
+    /// is first order at [`BICARBONATE_LOSS_PER_DAY`] [暫定]. Calcium, carbon,
+    /// hydrogen and oxygen are all accounted for ([`Aged`]).
+    pub fn aged(&self, days: u64) -> Aged {
+        let mut composition = self.clone();
+        let mut sediment = 0.0;
+        let mut gas = 0.0;
+        let mut water = 0.0;
+        if let Some(m) = composition.salts_mg_per_l.get_mut(&Salt::CaHco3)
+            && *m > 0.0
+        {
+            let lost = *m * (1.0 - (-BICARBONATE_LOSS_PER_DAY * days as f64).exp());
+            let per = Salt::CaHco3.molar_mass();
+            *m -= lost;
+            sediment = lost * CACO3 / per;
+            gas = lost * CO2 / per;
+            water = lost * H2O / per;
+        }
+        Aged {
+            composition,
+            sediment_caco3_mg_per_l: sediment,
+            co2_lost_mg_per_l: gas,
+            water_formed_mg_per_l: water,
+        }
     }
     /// Density of the solution at 25 C, g/mL [推算]: water 0.997047 plus
     /// 0.72 g/mL per 1000 g/L of solute (the sodium chloride and seawater
@@ -133,6 +215,19 @@ impl Composition {
     fn density_g_per_ml(&self) -> f64 {
         0.997047 + 0.72e-3 * self.total_mg_per_l() / 1000.0
     }
+}
+
+/// A composition after standing, with what became of the lost bicarbonate
+/// (mg per litre of the water the sample was taken as). Backend only.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Aged {
+    pub composition: Composition,
+    /// Calcium carbonate that settled out of the water.
+    pub sediment_caco3_mg_per_l: f64,
+    /// Carbon dioxide that left the sample.
+    pub co2_lost_mg_per_l: f64,
+    /// Water that the reaction made (stays in the water).
+    pub water_formed_mg_per_l: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -147,14 +242,18 @@ pub enum Method {
     Sulfate,
     /// Density by a 50 mL pycnometer at 25 C.
     Density,
+    /// RES3b: the soap test after boiling the water (Frankland 1880): the
+    /// permanent hardness.
+    HardnessPermanent,
 }
 
-pub const METHODS: [Method; 5] = [
+pub const METHODS: [Method; 6] = [
     Method::Residue,
     Method::Chloride,
     Method::Hardness,
     Method::Sulfate,
     Method::Density,
+    Method::HardnessPermanent,
 ];
 
 impl Method {
@@ -165,6 +264,7 @@ impl Method {
             Method::Hardness => "hardness",
             Method::Sulfate => "sulfate",
             Method::Density => "density",
+            Method::HardnessPermanent => "hardness_permanent",
         }
     }
     pub fn from_code(code: &str) -> Option<Method> {
@@ -174,7 +274,7 @@ impl Method {
     pub fn aliquot_range_ml(self) -> (f64, f64) {
         match self {
             Method::Residue => (10.0, 250.0),
-            Method::Chloride | Method::Hardness => (1.0, 70.0),
+            Method::Chloride | Method::Hardness | Method::HardnessPermanent => (1.0, 70.0),
             Method::Sulfate => (50.0, 500.0),
             Method::Density => (50.0, 50.0),
         }
@@ -183,7 +283,7 @@ impl Method {
     pub fn unit(self) -> &'static str {
         match self {
             Method::Residue | Method::Chloride | Method::Sulfate => "mg/L",
-            Method::Hardness => "mg/L CaCO3",
+            Method::Hardness | Method::HardnessPermanent => "mg/L CaCO3",
             Method::Density => "g/mL",
         }
     }
@@ -268,6 +368,11 @@ const CHLORIDE_BLANK_CORRECTED_ML: f64 = 0.10;
 const SOAP_BURETTE_RESOLUTION_ML: f64 = 0.1;
 const SOAP_ENDPOINT_HALF_WIDTH_ML: f64 = 0.2;
 const SOAP_MAX_ML: f64 = 16.0;
+/// [推算] Calcium carbonate that stays dissolved in boiled water, mg/L: the
+/// solubility product 3.4e-9 (25 C) gives 5.8e-5 mol/L = 5.8 mg/L.
+const BOILED_CACO3_MG_PER_L: f64 = 6.0;
+/// [暫定] Fraction of the calcium bicarbonate a sample loses per day.
+const BICARBONATE_LOSS_PER_DAY: f64 = 0.02;
 /// [出典] Wanklyn: 70 cc of distilled water consume soap of 1 mg CaCO3.
 const SOAP_BLANK_ML: f64 = 1.0;
 const SOAP_MAGNESIUM_LIMIT_ML: f64 = 7.0;
@@ -334,7 +439,7 @@ pub fn read(
     let v = delivered_ml(aliquot_ml, &mut rng);
     let reading = match method {
         Method::Residue => {
-            let mg = composition.total_mg_per_l() * v / 1000.0;
+            let mg = composition.residue_mg_per_l() * v / 1000.0;
             let mg = mg * (1.0 + DRYING_RESIDUAL_FRACTION) + noise(&mut rng, BALANCE_HALF_WIDTH_MG);
             round_to(mg, BALANCE_RESOLUTION_MG)
         }
@@ -348,12 +453,16 @@ pub fn read(
                 BURETTE_RESOLUTION_ML,
             )
         }
-        Method::Hardness => {
-            let titre = composition.hardness_mg_per_l() * v / 1000.0 + SOAP_BLANK_ML;
+        Method::Hardness | Method::HardnessPermanent => {
+            let (total, magnesium) = if method == Method::Hardness {
+                composition.hardness_mmol_per_l()
+            } else {
+                composition.permanent_hardness_mmol_per_l()
+            };
+            let titre = total * CACO3 * v / 1000.0 + SOAP_BLANK_ML;
             if titre > SOAP_MAX_ML {
                 return Err(Error::TooConcentrated);
             }
-            let (total, magnesium) = composition.hardness_mmol_per_l();
             let curd = total > 0.0 && magnesium / total > 0.5 && titre > SOAP_MAGNESIUM_LIMIT_ML;
             let half = SOAP_ENDPOINT_HALF_WIDTH_ML * if curd { 2.0 } else { 1.0 };
             round_to(titre + noise(&mut rng, half), SOAP_BURETTE_RESOLUTION_ML)
@@ -407,7 +516,7 @@ pub fn evaluate(r: &Readings) -> Assay {
             let unc = (sd_ml * 1000.0 / v).hypot(value * rel_volume);
             (value, unc, 3.0 * sd_ml * 1000.0 / v)
         }
-        Method::Hardness => {
+        Method::Hardness | Method::HardnessPermanent => {
             let curd = r.reading > SOAP_MAGNESIUM_LIMIT_ML;
             let half = SOAP_ENDPOINT_HALF_WIDTH_ML;
             let sd_ml = uniform_sd(half).hypot(resolution_sd(SOAP_BURETTE_RESOLUTION_ML));
@@ -476,6 +585,49 @@ pub fn perform(
 /// Seconds of a laboratory working day [暫定]: 8 hours.
 pub const LAB_DAY_SECONDS: u64 = 8 * 3600;
 
+/// Molar mass of the sodium soap the soap solution holds (sodium oleate,
+/// C18H33NaO2), g/mol: Castile soap is mostly oleate.
+const SOAP_MOLAR_MASS: f64 = 304.44;
+/// Mass of soap per litre of the standard soap solution, g/L [出典]
+/// (Wanklyn 1874: about 10 g of Castile soap to a litre of weak spirit).
+const SOAP_G_PER_L: f64 = 10.0;
+/// Silver nitrate per litre of the standard solution, g/L [出典] (Wanklyn).
+const AGNO3_G_PER_L: f64 = 4.79;
+const AGNO3_MOLAR_MASS: f64 = 169.87;
+
+/// What the method uses up, from what the player knows when it is asked for
+/// (the method and the aliquot; never the composition, so the quoted cost
+/// tells nothing of the water): (formula, mol).
+///
+/// [暫定] The silver nitrate: the burette is filled and rinsed with 15 mL of
+/// the standard solution whatever the titre; the soap solution 20 mL (16 mL
+/// at most is used, the rest rinses the burette); the barium chloride is
+/// 0.06 mmol per mL of the aliquot, enough for the strongest brine of the
+/// planet (4 g/L sulfate is 0.042 mmol/mL).
+pub fn reagent_use(method: Method, aliquot_ml: f64) -> Vec<(&'static str, f64)> {
+    match method {
+        Method::Chloride => vec![("AgNO3", 15.0 * AGNO3_G_PER_L / 1000.0 / AGNO3_MOLAR_MASS)],
+        Method::Hardness | Method::HardnessPermanent => {
+            vec![("C18H33NaO2", 20.0 * SOAP_G_PER_L / 1000.0 / SOAP_MOLAR_MASS)]
+        }
+        Method::Sulfate => vec![("BaCl2", 0.06e-3 * aliquot_ml)],
+        Method::Residue | Method::Density => Vec::new(),
+    }
+}
+
+/// Heat the method takes from the burner or bath, J [暫定]: the residue
+/// heats the aliquot to 100 C and evaporates it (2257 J/g); the boiling for
+/// the permanent hardness heats it to 100 C and boils a tenth away (made up
+/// again with boiled distilled water).
+pub fn heat_j(method: Method, aliquot_ml: f64) -> f64 {
+    let warm = 4.186 * 75.0 * aliquot_ml;
+    match method {
+        Method::Residue => warm + 2257.0 * aliquot_ml,
+        Method::HardnessPermanent => warm + 0.1 * 2257.0 * aliquot_ml,
+        _ => 0.0,
+    }
+}
+
 /// Whole working days the analysis takes after the day it is started (work
 /// that fits in the rest of the day is done on the same day).
 pub fn duration_days(method: Method, aliquot_ml: f64) -> u64 {
@@ -490,6 +642,8 @@ pub fn duration_seconds(method: Method, aliquot_ml: f64) -> u64 {
         Method::Residue => aliquot_ml * 2257.0 / 100.0 + 600.0 + 3600.0 + 1800.0,
         Method::Chloride => 900.0,
         Method::Hardness => 1200.0,
+        // Boiling half an hour, cooling, then the soap test.
+        Method::HardnessPermanent => 1800.0 + 3600.0 + 1200.0,
         Method::Sulfate => 1800.0 + 12.0 * 3600.0 + 1200.0 + 1800.0 + 1200.0,
         Method::Density => 900.0,
     };
@@ -538,9 +692,10 @@ mod tests {
     fn each_method_finds_the_truth_within_a_few_uncertainties() {
         let c = river();
         let truth = |m: Method| match m {
-            Method::Residue => c.total_mg_per_l(),
+            Method::Residue => c.residue_mg_per_l(),
             Method::Chloride => c.chloride_mg_per_l(),
             Method::Hardness => c.hardness_mg_per_l(),
+            Method::HardnessPermanent => c.permanent_hardness_mmol_per_l().0 * CACO3,
             Method::Sulfate => c.sulfate_mg_per_l(),
             Method::Density => c.density_g_per_ml(),
         };
@@ -661,5 +816,83 @@ mod tests {
         assert!(duration_seconds(Method::Chloride, 70.0) < 3600);
         assert_eq!(duration_days(Method::Chloride, 70.0), 0);
         assert_eq!(duration_days(Method::Sulfate, 100.0), 1);
+    }
+
+    fn limestone_water() -> Composition {
+        // A water off limestone: 200 mg/L calcium bicarbonate, 40 mg/L
+        // calcium sulfate-free chloride, and a little magnesium bicarbonate.
+        Composition {
+            salts_mg_per_l: BTreeMap::from([
+                (Salt::NaCl, 30.0),
+                (Salt::CaHco3, 200.0),
+                (Salt::MgHco3, 40.0),
+            ]),
+            other_mg_per_l: 0.0,
+        }
+    }
+
+    /// RES3b: what the bicarbonate becomes keeps the mass, the calcium, the
+    /// carbon (as carbonate and gas) and the water.
+    #[test]
+    fn aging_keeps_the_mass_and_the_elements() {
+        let c = limestone_water();
+        let a = c.aged(30);
+        let lost = 200.0 - a.composition.salts_mg_per_l[&Salt::CaHco3];
+        assert!(lost > 0.0 && lost < 200.0);
+        let out = a.sediment_caco3_mg_per_l + a.co2_lost_mg_per_l + a.water_formed_mg_per_l;
+        assert!((lost - out).abs() < 1e-9 * lost, "mass {lost} {out}");
+        // Calcium (mol) and carbon (mol, 2 per bicarbonate) are all found.
+        let ca_in = lost / Salt::CaHco3.molar_mass();
+        assert!((ca_in - a.sediment_caco3_mg_per_l / CACO3).abs() < 1e-12);
+        let c_in = 2.0 * ca_in;
+        let c_out = a.sediment_caco3_mg_per_l / CACO3 + a.co2_lost_mg_per_l / CO2;
+        assert!((c_in - c_out).abs() < 1e-12);
+        // Nothing happens to a water without the bicarbonate, or at day 0.
+        assert_eq!(river().aged(90).composition, river());
+        assert_eq!(c.aged(0).composition, c);
+        assert_eq!(a.composition.salts_mg_per_l[&Salt::MgHco3], 40.0);
+    }
+
+    /// Boiling takes the temporary hardness away: the soap test after boiling
+    /// reads the chloride, the magnesium bicarbonate and the dissolved
+    /// carbonate; the total reads all the calcium and magnesium.
+    #[test]
+    fn boiling_separates_the_temporary_from_the_permanent_hardness() {
+        let c = limestone_water();
+        let total_true = c.hardness_mg_per_l();
+        let mmol_ca = 200.0 / Salt::CaHco3.molar_mass();
+        let mmol_mg = 40.0 / Salt::MgHco3.molar_mass();
+        assert!((total_true - (mmol_ca + mmol_mg) * CACO3).abs() < 1e-9);
+        let permanent_true = c.permanent_hardness_mmol_per_l().0 * CACO3;
+        assert!((permanent_true - (mmol_mg * CACO3 + BOILED_CACO3_MG_PER_L)).abs() < 1e-9);
+        let total = perform(&c, Method::Hardness, 40.0, 11).unwrap();
+        let permanent = perform(&c, Method::HardnessPermanent, 40.0, 11).unwrap();
+        let (t, p) = (total.value.unwrap(), permanent.value.unwrap());
+        assert!((t - total_true).abs() < 4.0 * total.uncertainty, "{t}");
+        assert!(
+            (p - permanent_true).abs() < 4.0 * permanent.uncertainty,
+            "{p}"
+        );
+        assert!(t - p > 100.0, "temporary hardness {t} {p}");
+        // A water without the bicarbonate hardens the same either way.
+        let a = perform(&river(), Method::Hardness, 40.0, 5).unwrap();
+        let b = perform(&river(), Method::HardnessPermanent, 40.0, 5).unwrap();
+        assert!(
+            (a.value.unwrap() - b.value.unwrap()).abs() < 4.0 * a.uncertainty.hypot(b.uncertainty)
+        );
+    }
+
+    /// The residue of a water with the bicarbonates is the carbonates they
+    /// leave when dried, not the salts that were dissolved.
+    #[test]
+    fn the_residue_holds_the_carbonate_not_the_bicarbonate() {
+        let c = limestone_water();
+        let want = 30.0
+            + 200.0 * CACO3 / Salt::CaHco3.molar_mass()
+            + 40.0 * MGCO3 / Salt::MgHco3.molar_mass();
+        assert!((c.residue_mg_per_l() - want).abs() < 1e-9);
+        assert!(c.residue_mg_per_l() < c.total_mg_per_l());
+        // Chloride does not see the bicarbonates.
+        assert!((c.chloride_mg_per_l() - 30.0 * Salt::NaCl.chloride_fraction()).abs() < 1e-9);
     }
 }

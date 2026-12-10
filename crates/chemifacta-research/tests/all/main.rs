@@ -29,6 +29,7 @@ mod poly1d_cellulose;
 mod preheater;
 mod r3c;
 mod recovery_prediction;
+mod res3b_water;
 mod research;
 mod salt_lake;
 mod sulfuric_acid;

@@ -388,7 +388,7 @@ impl World {
         config.validate()?;
         ensure(economy.day() == 1, "a new planet starts on economy day 1")?;
         let mut region = config.generate_region(seed, HOME_REGION)?;
-        let industry = RegionalIndustry::new(&mut region)?;
+        let industry = RegionalIndustry::new_with(&mut region, config.hard_water.as_ref())?;
         let knowledge = PlanetKnowledge::new(&config);
         let mut world = Self {
             config,
@@ -476,6 +476,10 @@ impl World {
         runtime_json: &[u8],
         economy_json: &[u8],
     ) -> Result<Self> {
+        // RES3b: a game that began before the bicarbonate rivers keeps rivers
+        // without them, in the regions it establishes later too.
+        let mut config = config;
+        config.hard_water = None;
         let region = Region::load_json(region_json)?;
         let industry = RegionalIndustry::load_json(runtime_json, &region)?;
         let economy: Economy = serde_json::from_slice(economy_json)
@@ -3765,7 +3769,8 @@ impl World {
                 for _ in 0..self.day() {
                     region.advance_day()?;
                 }
-                let industry = RegionalIndustry::new(&mut region)?;
+                let industry =
+                    RegionalIndustry::new_with(&mut region, self.config.hard_water.as_ref())?;
                 RegionState { region, industry }
             }
         };

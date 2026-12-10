@@ -148,7 +148,12 @@ fn a_new_planet_matches_the_legacy_single_region_start() {
     )
     .unwrap();
     let mut region = Region::generate(0x4348_454d).unwrap();
-    let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+    // RES3b: a new planet's rivers carry the bicarbonates of its configuration.
+    let mut runtime = RegionalIndustry::new_with(
+        &mut region,
+        PlanetConfig::bundled().unwrap().hard_water.as_ref(),
+    )
+    .unwrap();
     let mut account = economy;
     // ECON2b: a new planet starts the merchant chemical markets.
     assert!(account.adopt_chemical_markets(&home_freight()).unwrap());
@@ -181,4 +186,21 @@ fn migration_rejects_mismatched_archives() {
         &fixture("economy", 1),
     );
     assert!(bad.is_err());
+}
+
+#[test]
+fn a_migrated_pre_w1_archive_keeps_rivers_without_bicarbonates() {
+    // FIX10 (RES3b): the bundled configuration has `[hard_water]`; an archive
+    // saved before it must not gain bicarbonates in regions established later.
+    assert!(PlanetConfig::bundled().unwrap().hard_water.is_some());
+    let world = World::migrate_single_region_json(
+        PlanetConfig::bundled().unwrap(),
+        &fixture("world", 1),
+        &fixture("runtime", 1),
+        &fixture("economy", 1),
+    )
+    .unwrap();
+    assert!(world.config().hard_water.is_none());
+    let reloaded = World::load_json(&world.save_json().unwrap()).unwrap();
+    assert!(reloaded.config().hard_water.is_none());
 }

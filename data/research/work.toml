@@ -42,7 +42,7 @@ maximum_operations = 5000
 # vessel. The economy's "fuel" price is a coal-equivalent proxy.
 fuel_effective_j_per_kg = 20000000.0
 fuel_source = "[暫定] coal equivalent 29.3 MJ/kg x 0.7 delivered; uncalibrated bench burner efficiency"
-reagent_price_source = "[暫定] reagents without an economy price; derivations in docs/research/RT1b-1.md section 3.3"
+reagent_price_source = "[暫定] reagents without an economy price; derivations in docs/research/RT1b-1.md section 3.3 and, for the soap solution of the water analyses, docs/process/RES3.md 14. Soap (C18H33NaO2) 54.8 silver/mol = 36 silver/kg (SOAPMKT1a) x 0.30444 kg/mol x 5; the 5 is the BAL2 reagent rule and here stands for the alcohol solvent (weak spirit) and the effort of preparing the solution; [推算][暫定], not a priced recipe"
 
 [materials.reagent_prices]
 # Slaked lime: (1.785 kg limestone x 0.08 + 0.2 kg fuel x 0.22) silver per kg
@@ -50,6 +50,13 @@ reagent_price_source = "[暫定] reagents without an economy price; derivations 
 "Ca(OH)2" = 0.053
 # Barium hydroxide: BaCl2's reagent price per mol of barium.
 "Ba(OH)2" = 50.0
+# RES3b: the soap of the soap-test solution (Castile soap, sodium oleate
+# C18H33NaO2): the soap's reference price 36 silver/kg (data/economy/
+# soap-market.toml, SOAPMKT1a) x 0.30444 kg/mol x 5 (BAL2's reagent rule,
+# which stands for the solvent and the preparing: here the weak spirit the
+# soap is dissolved in, and making up and clarifying the solution) = 54.8.
+# [estimate/provisional]: the 5 is a game rule, not a priced recipe.
+"C18H33NaO2" = 54.8
 
 [time]
 classification = "provisional"

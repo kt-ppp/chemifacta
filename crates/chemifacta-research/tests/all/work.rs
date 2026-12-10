@@ -1014,6 +1014,7 @@ fn panel_work_is_hidden_until_it_has_physically_finished() {
             },
         ],
         action: "distill".into(),
+        analysis: None,
     };
     let estimate = s.estimate_panel(1, &work).unwrap();
     assert!(estimate.minimum); // the evaporation's time is not known before
@@ -1084,6 +1085,7 @@ fn several_day_pilot(days: usize) -> (chemifacta_research::work::PanelWork, usiz
             })
             .collect(),
         action: "pilot".into(),
+        analysis: None,
     };
     (work, operations(days))
 }
@@ -1389,6 +1391,7 @@ fn metallurgy_panel_work_names_its_record_by_the_run() {
         before: before.clone(),
         checkpoints: chemifacta_research::work::checkpoints(&before, vec![fired.clone()]).unwrap(),
         action: "fire_crucible".into(),
+        analysis: None,
     };
     let estimate = s.estimate_panel(1, &work).unwrap();
     // Heat-up, hold and cooling are set by the player: nothing hidden.
@@ -1457,6 +1460,7 @@ fn metallurgy_panel_work_names_its_record_by_the_run() {
         before: before.clone(),
         checkpoints: chemifacta_research::work::checkpoints(&before, vec![assayed]).unwrap(),
         action: "iron_assay".into(),
+        analysis: None,
     };
     let job = s.enqueue_panel(1, work, String::new()).unwrap();
     s.start_ready(&mut purse).unwrap();
@@ -1543,6 +1547,7 @@ fn ceramics_panel_work_names_its_records_by_the_run() {
         before: before.clone(),
         checkpoints: chemifacta_research::work::checkpoints(&before, vec![done.clone()]).unwrap(),
         action: "melt".into(),
+        analysis: None,
     };
     let estimate = s.estimate_panel(1, &work).unwrap();
     assert!(!estimate.minimum);
@@ -1611,6 +1616,7 @@ fn ceramics_panel_work_names_its_records_by_the_run() {
         before: before.clone(),
         checkpoints: chemifacta_research::work::checkpoints(&before, vec![cured]).unwrap(),
         action: "cure".into(),
+        analysis: None,
     };
     let estimate = s.estimate_panel(1, &work).unwrap();
     assert!(estimate.timing.physical_seconds >= 7.0 * 86_400.0);
@@ -1663,6 +1669,7 @@ fn a_predicted_strength_reading_validates_the_claim() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -1845,6 +1852,7 @@ fn fertilizer_panel_work_names_its_records_and_validates_p2o5_prediction() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -2187,6 +2195,7 @@ fn soap_panel_work_and_saponification_validation() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -2492,6 +2501,7 @@ fn elec_panel_work_names_its_records_and_validates_emf_prediction() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -2784,6 +2794,7 @@ fn organic_panel_work_names_records_charges_fuel_and_verifies_stages() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -3096,6 +3107,7 @@ fn salt_panel_work_names_records_and_verifies_the_current_efficiency() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -3369,6 +3381,7 @@ fn dyeing_panel_work_names_records_from_the_dyed_cloth() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -3512,6 +3525,7 @@ fn high_pressure_panel_work_names_records() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -3681,6 +3695,7 @@ fn coal_gas_panel_work_names_records() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -3876,6 +3891,7 @@ fn air_and_coke_panel_work_names_records() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -4048,6 +4064,7 @@ fn rubber_panel_work_names_records() {
                     checkpoints: chemifacta_research::work::checkpoints(&before, vec![after])
                         .unwrap(),
                     action: action.into(),
+                    analysis: None,
                 },
                 String::new(),
             )
@@ -4240,6 +4257,7 @@ fn a_lot_is_carried_to_another_bench_or_not_at_all() {
             after: after.clone(),
         }],
         action: "bench_transfer".into(),
+        analysis: None,
     };
     let peer = Peer {
         panel: "photo".into(),
