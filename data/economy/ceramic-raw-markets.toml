@@ -1,6 +1,6 @@
 # GEO1d-4: reference prices of the feldspar of the granite massif's pegmatite (docs/process/GEO1d.md).
-# No market reads this file yet (the porcelain kiln, GEO1d-5, is a later stage); it holds the price
-# the ECON ledger (price-eras.toml) names, so the kiln's market takes it from here. All values are
+# The porcelain kiln (GEO1d-5) reads the kaolin price below (the merchants' kaolin); the feldspar prices
+# are the reference the ledger (price-eras.toml) names (a player's pegmatite ore is not bought). All values are
 # silver per kg at the gold parity of dollars (164.39 coins a dollar, the ledger's anchor) [provisional].
 #
 # Source: E. S. Bastin, Economic Geology of the Feldspar Deposits of the United States, USGS
@@ -17,3 +17,12 @@ reference_price_per_kg = 0.607
 
 [ground_feldspar]
 reference_price_per_kg = 1.087
+
+[kaolin]
+# GEO1d-5: the merchants' kaolin (washed china clay) [provisional: no price of the base era or of
+# 1909-10 was read]. Set at the order of the ground feldspar above (1.087); compared (not fitted)
+# with a later quotation read only through a search summary, not from its page: a 1935 Bureau of
+# Mines quotation of 6-7 dollars a short ton for South Carolina and Georgia china clay, which is
+# 1.1-1.3 silver/kg at the ledger's gold parity (164.39 coins a dollar). The sources must be read
+# from their pages before the value is trusted.
+reference_price_per_kg = 1.2

@@ -254,6 +254,9 @@ pub(crate) struct MarketState {
     pub(crate) mercury: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) vermilion: Option<crate::ceramics_market::WareMarkets>,
+    /// GEO1d-5: porcelain (absent until a save's first porcelain kiln).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) porcelain: Option<crate::ceramics_market::WareMarkets>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fertilizer: Option<crate::fertilizer_market::FertilizerMarkets>,
     /// ECON2b-1: the merchant's sulfuric acid and ammonia in model A, both
@@ -354,6 +357,7 @@ impl MarketState {
             tinplate: None,
             mercury: None,
             vermilion: None,
+            porcelain: None,
             milk_supply: None,
             fertilizer: settings.fertilizer.as_ref().map(|f| {
                 crate::fertilizer_market::new_home(settings.default_population, f)

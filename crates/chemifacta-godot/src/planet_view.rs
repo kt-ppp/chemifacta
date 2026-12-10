@@ -201,6 +201,9 @@ fn fixed_cargo_label(cargo: &str) -> &'static str {
         // MET1d-3 (Q5 b): the warehouse's own item names.
         "hematite_ore" => crate::translation::source("RUST_PLANET_CARGO_HEMATITE_ORE"),
         "river_sand" => crate::translation::source("RUST_PLANET_CARGO_RIVER_SAND"),
+        // GEO1d-5: the pegmatite ore for a porcelain kiln of another region, and the ware.
+        "pegmatite_ore" => crate::translation::source("RUST_PLANET_CARGO_PEGMATITE_ORE"),
+        "porcelain" => crate::translation::source("RUST_PLANET_CARGO_PORCELAIN"),
         // FIX9: the names of the ores (the same words as `planet.resource.*`).
         "manganese_ore" => crate::translation::source("RUST_PLANET_CARGO_MANGANESE_ORE"),
         "nickel_sulfide_ore" => crate::translation::source("RUST_PLANET_CARGO_NICKEL_ORE"),

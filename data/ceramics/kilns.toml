@@ -69,3 +69,29 @@ lime_lb_per_lb_coal = 2.92
 short_tons_per_day = 11.7
 short_ton_kg = 907.18474
 reference_coal = "usbm-b510-390"
+
+[porcelain]
+# GEO1d-5: the porcelain kiln (a periodic kiln fired for a body of kaolin, quartz and
+# feldspar; docs/process/GEO1d5.md). The firing is the porcelain core's (data/porcelain/
+# porcelain.toml): the player sets the kiln's temperature and hold within this range
+# [provisional: the highest is the core's 1800 K limit rounded down to a kiln; the
+# lowest is the start of the core's flux melt].
+min_c = 1000.0
+max_c = 1500.0
+default_c = 1300.0
+min_hold_hours = 1.0
+# One firing a day: the hold is at most a day [simplification: the heating and cooling of the
+# cycle are not fitted to the day].
+max_hold_hours = 24.0
+default_hold_hours = 8.0
+# The flue gas leaves the setting at this temperature [provisional; no source: a periodic
+# kiln's gas leaves hot, below the lowest firing temperature].
+exit_gas_c = 400.0
+wall_exponent = 0.6666666666666666
+# The wall loss is the lime kiln's calibration (NBS T16, above) scaled by the body's daily
+# throughput to the 2/3 power and by the inside-to-outside temperature difference
+# [provisional: no porcelain kiln's fuel record was read; the kiln furniture (saggers, shelves)
+# that a periodic kiln heats each firing is not counted: the fuel is a lower bound
+# [simplification]]. The process heat is the firing's reaction heats at 298.15 K (kaolinite to
+# oxides and mullite, calcite to lime, water to steam) plus its off-gas to the exit; the melt's
+# heat is not evaluated (the porcelain core's own limit).

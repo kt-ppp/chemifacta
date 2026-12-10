@@ -100,6 +100,8 @@ pub const BRONZE_WARE: &str = "bronze";
 pub const TINPLATE_WARE: &str = "tinplate";
 pub const MERCURY_WARE: &str = "mercury";
 pub const VERMILION_WARE: &str = "vermilion";
+/// GEO1d-5 「磁器」: porcelain ware by weight, by its absorption grade.
+pub const PORCELAIN_WARE: &str = "porcelain";
 /// FAT1e: glycerin from outside the city, offered at the price ceiling:
 /// this many times the city's demand, over this width about the ceiling.
 const OUTSIDE_CAPACITY_RATIO: f64 = 1000.0;
@@ -182,10 +184,13 @@ pub enum Ware {
     Tinplate,
     Mercury,
     Vermilion,
+    /// GEO1d-5: porcelain and other fired ware from the porcelain kiln, by weight
+    /// and the grade of its water absorption.
+    Porcelain,
 }
 
 impl Ware {
-    pub const ALL: [Self; 48] = [
+    pub const ALL: [Self; 49] = [
         Self::Glass,
         Self::Lime,
         Self::BleachingPowder,
@@ -234,6 +239,7 @@ impl Ware {
         Self::Tinplate,
         Self::Mercury,
         Self::Vermilion,
+        Self::Porcelain,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -285,6 +291,7 @@ impl Ware {
             Self::Tinplate => TINPLATE_WARE,
             Self::Mercury => MERCURY_WARE,
             Self::Vermilion => VERMILION_WARE,
+            Self::Porcelain => PORCELAIN_WARE,
         }
     }
 }
@@ -392,6 +399,57 @@ impl GlassGradeSettings {
     }
 }
 
+/// GEO1d-5: the grade coefficient of fired ware from its water absorption class
+/// [provisional; no source]: P0 is the price of impervious (vitreous china /
+/// porcelain) ware, the classes of the porcelain core's trade limits below it.
+/// An over-fired (bloated) piece sells as a second.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PorcelainGradeSettings {
+    pub impervious: f64,
+    pub vitreous: f64,
+    pub semivitreous: f64,
+    pub nonvitreous: f64,
+    pub bloated: f64,
+}
+
+impl PorcelainGradeSettings {
+    fn all(&self) -> [f64; 5] {
+        [
+            self.impervious,
+            self.vitreous,
+            self.semivitreous,
+            self.nonvitreous,
+            self.bloated,
+        ]
+    }
+
+    pub fn coefficient(&self, code: &str) -> Result<f64, EconomyError> {
+        match code {
+            "impervious" => Ok(self.impervious),
+            "vitreous" => Ok(self.vitreous),
+            "semivitreous" => Ok(self.semivitreous),
+            "nonvitreous" => Ok(self.nonvitreous),
+            "bloated" => Ok(self.bloated),
+            _ => Err(EconomyError::Invalid(format!("porcelain grade {code}"))),
+        }
+    }
+
+    /// The mass-weighted coefficient of a pool of grades (code → kg).
+    pub fn pool_coefficient(&self, grades: &BTreeMap<String, f64>) -> Result<f64, EconomyError> {
+        let total: f64 = grades.values().sum();
+        require(
+            total.is_finite() && total > 0.0 && grades.values().all(|kg| *kg >= 0.0),
+            "invalid porcelain grades",
+        )?;
+        let mut sum = 0.0;
+        for (code, kg) in grades {
+            sum += kg * self.coefficient(code)?;
+        }
+        Ok(sum / total)
+    }
+}
+
 /// What can be seen of a glass (the grade of the glass core's observation):
 /// codes `colorless`/`pale_green`/`green`/`dark_green` and
 /// `none`/`few`/`many`.
@@ -455,6 +513,9 @@ pub struct WareSettings {
     /// price follows the basic chemicals of the day; absent: it does not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price_link: Option<String>,
+    /// Porcelain: the coefficient of each absorption grade of the ware.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub porcelain_grade: Option<PorcelainGradeSettings>,
 }
 
 #[derive(Deserialize)]
@@ -617,6 +678,15 @@ struct Met5File {
     tinplate: WareSettings,
     mercury: WareSettings,
     vermilion: WareSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PorcelainFile {
+    schema_version: u32,
+    #[allow(dead_code)]
+    classification: String,
+    porcelain: WareSettings,
 }
 
 #[derive(Deserialize)]
@@ -852,6 +922,13 @@ impl WareSettings {
                     _ => file.vermilion,
                 }
             }
+            Ware::Porcelain => {
+                let file: PorcelainFile =
+                    toml::from_str(include_str!("../../../data/economy/porcelain-market.toml"))
+                        .map_err(invalid)?;
+                require(file.schema_version == 1, "porcelain market schema")?;
+                file.porcelain
+            }
         };
         settings.validate(ware)?;
         Ok(settings)
@@ -897,6 +974,7 @@ impl WareSettings {
                 | Ware::Tinplate
                 | Ware::Mercury
                 | Ware::Vermilion
+                | Ware::Porcelain
                 | Ware::Accumulator
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
@@ -914,6 +992,14 @@ impl WareSettings {
                 None,
             ) => true,
             _ => false,
+        };
+        let porcelain_ok = match (ware, &self.porcelain_grade) {
+            (Ware::Porcelain, Some(g)) => g
+                .all()
+                .iter()
+                .all(|x| x.is_finite() && *x > 0.0 && *x <= 1.0),
+            (Ware::Porcelain, None) => false,
+            (_, g) => g.is_none(),
         };
         let soda_ok = match (ware, self.soda_ash_kg_per_person_year) {
             (Ware::Glass, Some(s)) => s.is_finite() && s > 0.0 && s < self.kg_per_person_year,
@@ -952,6 +1038,7 @@ impl WareSettings {
                 | Ware::Tinplate
                 | Ware::Mercury
                 | Ware::Vermilion
+                | Ware::Porcelain
                 | Ware::Accumulator
                 | Ware::PhotoPaper
                 | Ware::SiliconMetal
@@ -1018,6 +1105,7 @@ impl WareSettings {
                         && b.cost_high_ratio <= 100.0
                 })
                 && grade_ok
+                && porcelain_ok
                 && soda_ok
                 && chlorine_ok
                 && causticizing_ok
@@ -1204,6 +1292,7 @@ fn slot(data: &SaveData, ware: Ware) -> Option<&WareMarkets> {
         Ware::Tinplate => m.tinplate.as_ref(),
         Ware::Mercury => m.mercury.as_ref(),
         Ware::Vermilion => m.vermilion.as_ref(),
+        Ware::Porcelain => m.porcelain.as_ref(),
     }
 }
 
@@ -1258,6 +1347,7 @@ fn slot_mut(data: &mut SaveData, ware: Ware) -> Option<&mut WareMarkets> {
         Ware::Tinplate => m.tinplate.as_mut(),
         Ware::Mercury => m.mercury.as_mut(),
         Ware::Vermilion => m.vermilion.as_mut(),
+        Ware::Porcelain => m.porcelain.as_mut(),
     }
 }
 
@@ -1384,6 +1474,7 @@ pub(crate) fn adopt(
         Ware::Tinplate => state.tinplate = markets,
         Ware::Mercury => state.mercury = markets,
         Ware::Vermilion => state.vermilion = markets,
+        Ware::Porcelain => state.porcelain = markets,
     }
     Ok(())
 }
@@ -1538,6 +1629,21 @@ pub(crate) fn glass_grade_coefficient(
         .grade
         .as_ref()
         .ok_or_else(|| EconomyError::Invalid("glass grade settings".into()))?
+        .pool_coefficient(grades)
+}
+
+/// The grade coefficient of a pool of porcelain (code → kg) under the captured
+/// settings.
+pub(crate) fn porcelain_grade_coefficient(
+    data: &SaveData,
+    grades: &BTreeMap<String, f64>,
+) -> Result<f64, EconomyError> {
+    let m = slot(data, Ware::Porcelain)
+        .ok_or_else(|| EconomyError::Invalid("the porcelain market has not started".into()))?;
+    m.settings
+        .porcelain_grade
+        .as_ref()
+        .ok_or_else(|| EconomyError::Invalid("porcelain grade settings".into()))?
         .pool_coefficient(grades)
 }
 

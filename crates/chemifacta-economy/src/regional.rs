@@ -1392,6 +1392,11 @@ pub struct RegionalIndustry {
     /// Omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     glass_grades: BTreeMap<String, f64>,
+    /// GEO1d-5: the grades of the warehouse's porcelain (code of the water
+    /// absorption class or `bloated` → kg; their sum is the item's mass).
+    /// Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    porcelain_grades: BTreeMap<String, f64>,
     /// ACID2d-2: volatile free NH3 (mol) captured into `works_store[LIQUOR]`
     /// by coke-oven gas scrubbers (remaining NH3 is fixed NH4+ needing lime).
     #[serde(default, skip_serializing_if = "is_zero_f64")]
@@ -1551,6 +1556,8 @@ pub fn lot_cargo(material: &str) -> Option<&'static str> {
         "material.coal" => Some("coal"),
         // CER1d: river sand for the glassworks of other regions.
         "material.river_sand" => Some("river_sand"),
+        // GEO1d-5: pegmatite ore (the feldspar of the porcelain kiln) between regions.
+        "material.pegmatite_ore" => Some("pegmatite_ore"),
         // FIX9: the ores of the dry-cell and nickel benches (ADV1f): freight to
         // the central laboratory's warehouse (region 1), where the benches take
         // ore from.
@@ -1954,6 +1961,7 @@ impl RegionalIndustry {
             received_lots: BTreeMap::new(),
             carbonized: Default::default(),
             glass_grades: BTreeMap::new(),
+            porcelain_grades: BTreeMap::new(),
             liquor_free_nh3_mol: 0.0,
             nitre_order: None,
             explosive_orders: BTreeMap::new(),

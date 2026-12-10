@@ -31,7 +31,11 @@ use chemifacta_core::{
         model::{GlassColor, Level, MeltState},
     },
     kiln::{self, GlassFurnace, KilnHeat},
-    metallurgy::lot::{Component, species_molar_mass_formula},
+    metallurgy::{
+        lot::{Component, species_molar_mass_formula},
+        thermo::Species,
+    },
+    porcelain::{self as porcelain_core, AbsorptionClass, Condition},
 };
 
 /// The depot cargo of soda ash received from other regions.
@@ -882,6 +886,8 @@ impl RegionalIndustry {
                     heat_short: fuel_share < 1.0,
                     furnace: Some(state.furnace),
                     grade: Some(grade),
+                    absorption_percent: None,
+                    merchant_silver: 0,
                     process_j: heat.process_j,
                     wall_j: heat.wall_j,
                     exit_k: heat.exit_k,
@@ -1000,6 +1006,8 @@ impl RegionalIndustry {
                     heat_short: fuel_share < 1.0,
                     furnace: None,
                     grade: None,
+                    absorption_percent: None,
+                    merchant_silver: 0,
                     process_j: heat.process_j,
                     wall_j: heat.wall_j,
                     exit_k: heat.exit_k,
@@ -1144,4 +1152,306 @@ impl RegionalIndustry {
             "glass grades",
         )
     }
+
+    /// GEO1d-5: the grades of the warehouse's porcelain.
+    pub fn porcelain_grades(&self) -> &BTreeMap<String, f64> {
+        &self.porcelain_grades
+    }
+    /// Keep the porcelain grade pool at the item's mass (empty without ware).
+    fn sync_porcelain_grades(&mut self) -> Result<()> {
+        let total = self.works_item_kg(PORCELAIN)?;
+        let sum: f64 = self.porcelain_grades.values().sum();
+        if total <= 0.0 || sum <= 0.0 {
+            self.porcelain_grades.clear();
+            return Ok(());
+        }
+        let k = total / sum;
+        for kg in self.porcelain_grades.values_mut() {
+            *kg *= k;
+        }
+        self.porcelain_grades.retain(|_, kg| *kg > 0.0);
+        Ok(())
+    }
+    /// GEO1d-5 「市場で売る」: the warehouse's whole porcelain leaves as sold,
+    /// with its grades.
+    pub fn take_porcelain_for_sale(&mut self) -> Result<(Lot, BTreeMap<String, f64>)> {
+        let lot = self
+            .works_store
+            .remove(PORCELAIN)
+            .ok_or_else(|| refusal(WorksRefusal::NoPorcelain))?;
+        self.works_places.remove(PORCELAIN);
+        self.works_account.sold.add_lot(&lot)?;
+        Ok((lot, std::mem::take(&mut self.porcelain_grades)))
+    }
+    /// GEO1d-5: the grade pool matches the warehouse's porcelain.
+    pub(super) fn validate_porcelain_grades(&self) -> Result<()> {
+        let total = self.works_item_kg(PORCELAIN)?;
+        let sum: f64 = self.porcelain_grades.values().sum();
+        ensure(
+            self.porcelain_grades.iter().all(|(c, kg)| {
+                matches!(
+                    c.as_str(),
+                    "impervious" | "vitreous" | "semivitreous" | "nonvitreous" | "bloated"
+                ) && kg.is_finite()
+                    && *kg > 0.0
+            }) && if total > 0.0 {
+                (sum - total).abs() <= 1e-9 * total
+            } else {
+                self.porcelain_grades.is_empty()
+            },
+            "porcelain grades",
+        )
+    }
+    /// GEO1d-5: a porcelain kiln's body, firing and fuel (from the next day).
+    pub fn set_porcelain_kiln(&mut self, id: u64, input: PorcelainInput) -> Result<()> {
+        let settings = WorksSettings::bundled()?;
+        let input = checked_porcelain(settings, input)?;
+        let works = self.works_mut(id)?;
+        let slot = works
+            .porcelain
+            .as_mut()
+            .ok_or_else(|| refusal(WorksRefusal::InvalidKiln))?;
+        *slot = input;
+        Ok(())
+    }
+
+    pub(super) fn porcelain_kiln_ready(
+        &self,
+        works: &Works,
+    ) -> Result<std::result::Result<(), WorksReason>> {
+        let i = works
+            .porcelain
+            .ok_or_else(|| error("porcelain kiln without its settings"))?;
+        if i.sand_kg_per_t > 0 && self.furnace_lots(SAND_MATERIAL).is_empty() {
+            return Ok(Err(WorksReason::NoSand));
+        }
+        if i.feldspar_ore_kg_per_t > 0 && self.furnace_lots(PEGMATITE_MATERIAL).is_empty() {
+            return Ok(Err(WorksReason::NoFeldsparOre));
+        }
+        if !self.kiln_fuel_held(i.fuel)? {
+            return Ok(Err(WorksReason::NoFuel));
+        }
+        Ok(Ok(()))
+    }
+
+    /// One day of a porcelain kiln (see the module notes): the set body is
+    /// mixed of the merchants' kaolin, the warehouse's washed river sand and
+    /// pegmatite ore, fired by the porcelain core at the set temperature and
+    /// hold, and the ware goes to the warehouse with its absorption grade.
+    pub(super) fn fire_porcelain(
+        &mut self,
+        works: &Works,
+        day: u64,
+        emissions: &mut Vec<chemifacta_environment::Emission>,
+        at: Today<'_>,
+    ) -> Result<std::result::Result<(WorksRecord, u64), WorksReason>> {
+        let e = elements()?;
+        let input = works
+            .porcelain
+            .ok_or_else(|| error("porcelain kiln without its settings"))?;
+        let pos = works.position;
+        let rated_kg = works.grams_per_day as f64 / 1000.0;
+        let rated_t = rated_kg / 1000.0;
+        let sum = f64::from(input.parts_kg_per_t());
+        let need = |part: u32| rated_kg * f64::from(part) / sum;
+        let (n_kaolin, n_sand, n_ore) = (
+            need(input.kaolin_kg_per_t),
+            need(input.sand_kg_per_t),
+            need(input.feldspar_ore_kg_per_t),
+        );
+        // The merchants bring the kaolin over the road from the city.
+        let merchant_rate = at.road.per_kg(at.region, at.road.city, pos)?;
+        if n_kaolin > 0.0 && merchant_rate.is_none() {
+            return Ok(Err(WorksReason::NoKaolin));
+        }
+        let sand = self.draw(SAND_MATERIAL, n_sand, at.road, at.region, pos)?;
+        let ore = self.draw(PEGMATITE_MATERIAL, n_ore, at.road, at.region, pos)?;
+        if n_sand > 0.0 && sand.kg <= 0.0 {
+            return Ok(Err(WorksReason::NoSand));
+        }
+        if n_ore > 0.0 && ore.kg <= 0.0 {
+            return Ok(Err(WorksReason::NoFeldsparOre));
+        }
+        let mut raw_share: f64 = 1.0;
+        for (have, needed) in [(sand.kg, n_sand), (ore.kg, n_ore)] {
+            if needed > 0.0 {
+                raw_share = raw_share.min(have / needed);
+            }
+        }
+        if raw_share < MIN_SHARE {
+            return Ok(Err(WorksReason::NoSand));
+        }
+        let Some((fuel_lot, fuel_reach)) = self.fuel_reach(input.fuel, at.road, at.region, pos)?
+        else {
+            return Ok(Err(WorksReason::NoFuel));
+        };
+        let fuel = kiln::fuel(&fuel_lot, e).map_err(kiln_error)?;
+        // The body at a share of the set day: the kaolin is the merchants' pure
+        // kaolinite [simplification: no accessory minerals].
+        let kaolin_at = |share: f64| -> Result<Option<Lot>> {
+            let kg = share * n_kaolin;
+            if kg <= 0.0 {
+                return Ok(None);
+            }
+            Ok(Some(Lot::new(
+                "material.kaolin",
+                "merchant",
+                vec![Component::Phase {
+                    species: Species::Kaolinite,
+                    mol: kg
+                        / chemifacta_core::metallurgy::lot::species_molar_mass(
+                            Species::Kaolinite,
+                            e,
+                        )
+                        .map_err(error)?,
+                }],
+            )))
+        };
+        let body_at = |share: f64| -> Result<Lot> {
+            let mut components = Vec::new();
+            if let Some(k) = kaolin_at(share)? {
+                components.extend(k.components);
+            }
+            for (d, needed) in [(&sand, n_sand), (&ore, n_ore)] {
+                if needed > 0.0
+                    && let Some(l) = &d.lot
+                {
+                    components.extend(l.scaled(share * needed / d.kg).components);
+                }
+            }
+            Ok(Lot::new(
+                porcelain_core::MATERIAL_BODY,
+                "porcelain-kiln",
+                components,
+            ))
+        };
+        let day_heat = |body: &Lot| -> Result<Option<(porcelain_core::FireResult, KilnHeat)>> {
+            match kiln::porcelain_day(
+                body,
+                f64::from(input.kiln_c),
+                f64::from(input.hold_hours),
+                rated_t,
+                &fuel,
+                e,
+            ) {
+                Ok(x) => Ok(Some(x)),
+                Err(chemifacta_core::metallurgy::Error::Range(_))
+                | Err(chemifacta_core::metallurgy::Error::Input(_)) => Ok(None),
+                Err(other) => Err(error(other)),
+            }
+        };
+        let Some((fired, heat)) = day_heat(&body_at(raw_share)?)? else {
+            return Ok(Err(WorksReason::NotFiring));
+        };
+        // A body that stays raw or runs down is not ware: the day stops before
+        // anything is taken.
+        if matches!(fired.state.condition, Condition::Raw | Condition::Slumped) {
+            return Ok(Err(WorksReason::NotFiring));
+        }
+        let fuel_share = heat.charge_share(fuel_reach);
+        if fuel_share < MIN_SHARE {
+            return Ok(Err(WorksReason::NoFuel));
+        }
+        let share = raw_share * fuel_share;
+        let heat = if fuel_share < 1.0 {
+            match day_heat(&body_at(share)?)? {
+                Some((_, h)) => h,
+                None => return Ok(Err(WorksReason::NotFiring)),
+            }
+        } else {
+            heat
+        };
+        let fuel_kg = heat.fuel_kg.min(fuel_reach);
+        let fraction = |needed: f64, have: f64| {
+            if needed > 0.0 && have > 0.0 {
+                (share * needed / have).min(1.0)
+            } else {
+                0.0
+            }
+        };
+        let (f_sand, f_ore) = (fraction(n_sand, sand.kg), fraction(n_ore, ore.kg));
+        let fuel_plan = self.fuel_take(input.fuel, fuel_kg, at.road, at.region, pos)?;
+        let kaolin_kg = share * n_kaolin;
+        let merchant_silver = charge_value(kaolin_kg * kaolin_silver_per_kg()?)?;
+        let haul = merchant_rate.unwrap_or(0.0) * kaolin_kg;
+        let freight =
+            charge_value(sand.freight(f_sand) + ore.freight(f_ore) + fuel_plan.freight() + haul)?;
+        if freight.saturating_add(merchant_silver) > at.available {
+            return Ok(Err(WorksReason::OperatingFunds));
+        }
+        // Take the body's parts and the fuel.
+        let mut components = Vec::new();
+        for lot in [self.take_draw(&sand, f_sand)?, self.take_draw(&ore, f_ore)?]
+            .into_iter()
+            .flatten()
+        {
+            // These left the regional account (issued lots).
+            self.works_account.inputs.add_lot(&lot)?;
+            components.extend(lot.components);
+        }
+        // The merchants' kaolin enters the works' account as an input.
+        if let Some(k) = kaolin_at(share)? {
+            self.works_account.inputs.add_lot(&k)?;
+            components.extend(k.components);
+        }
+        let body = Lot::new(porcelain_core::MATERIAL_BODY, "porcelain-kiln", components);
+        let fuel_taken = self
+            .take_fuel(&fuel_plan)?
+            .ok_or_else(|| error("porcelain kiln fuel"))?;
+        let (fired, heat) = kiln::porcelain_day(
+            &body,
+            f64::from(input.kiln_c),
+            f64::from(input.hold_hours),
+            rated_t,
+            &fuel,
+            e,
+        )
+        .map_err(kiln_error)?;
+        self.emit_flue(
+            works,
+            "porcelain-body-gas",
+            gas_list(&fired.released_mol)?,
+            day,
+            emissions,
+        )?;
+        self.burn_fuel(works, input.fuel, &fuel_taken, day, emissions)?;
+        let absorption = fired.state.absorption_percent().map_err(kiln_error)?;
+        let grade = porcelain_grade_code(&fired.state)?;
+        let ware_kg = lot_kg(&fired.lot)?;
+        self.store_add_at(PORCELAIN, fired.lot, Some(pos))?;
+        *self.porcelain_grades.entry(grade.to_owned()).or_default() += ware_kg;
+        self.sync_porcelain_grades()?;
+        let mut record = WorksRecord::empty(day);
+        record.input_kg = lot_kg(&body)?;
+        record.outputs_kg.insert(PORCELAIN.to_owned(), ware_kg);
+        record.kiln = Some(KilnRecord {
+            fuel: input.fuel,
+            fuel_kg: lot_kg(&fuel_taken)?,
+            product_kg: ware_kg,
+            charge_share: share.min(1.0),
+            heat_short: fuel_share < 1.0,
+            furnace: None,
+            grade: Some(grade.to_owned()),
+            absorption_percent: Some(absorption),
+            merchant_silver,
+            process_j: heat.process_j,
+            wall_j: heat.wall_j,
+            exit_k: heat.exit_k,
+        });
+        Ok(Ok((record, freight)))
+    }
+}
+
+/// GEO1d-5: the grade code of a fired state: `bloated` for an over-fired
+/// piece, else the trade class of its water absorption.
+pub fn porcelain_grade_code(state: &porcelain_core::FiredState) -> Result<&'static str> {
+    if state.condition == Condition::Bloated {
+        return Ok("bloated");
+    }
+    Ok(match state.absorption_class().map_err(kiln_error)? {
+        AbsorptionClass::Impervious => "impervious",
+        AbsorptionClass::Vitreous => "vitreous",
+        AbsorptionClass::Semivitreous => "semivitreous",
+        AbsorptionClass::Nonvitreous => "nonvitreous",
+    })
 }

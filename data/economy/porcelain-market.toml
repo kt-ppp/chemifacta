@@ -1,0 +1,33 @@
+# GEO1d-5 (docs/process/GEO1d5.md): porcelain and other fired ware as a product of ECON1b's model A in
+# every city market, by weight and by the grade of its water absorption. Captured into a save by one
+# replayed command when its first porcelain kiln is built (Economy::ensure_ware_market); later changes
+# here do not alter a save that already has it. All values are [provisional] game settings (no price or
+# per-person demand of porcelain ware was read), never set from a profit target.
+schema_version = 1
+classification = "provisional"
+
+[porcelain]
+# P0 is the price of impervious ware (porcelain and vitreous china, absorption below 0.5 %): 8 silver/kg,
+# a round multiple (about 6) of the cost of its raw materials (kaolin 1.2, ground feldspar 1.087
+# silver/kg, a body of about 1.2 kg per kg of ware). It is [provisional]: a price of white ware around
+# 1900 (US Census 1900, vol. X, pottery) must be read and replace it.
+reference_price_per_kg = 8.0
+# D0: 0.5 kg of ware sold to buyers of fired tableware, sanitary and technical ware per person a year
+# (glass is 1.6) [provisional; no source].
+kg_per_person_year = 0.5
+elasticity = 0.5
+# The incumbents are the city's potters: capacity 2 D0, costs 0.65-1.35 P0 (as the glass of GLMKT1a).
+[[porcelain.bands]]
+name = "local_potteries"
+capacity_ratio = 2.0
+cost_low_ratio = 0.65
+cost_high_ratio = 1.35
+# The grade coefficient of the ware by its water absorption (the porcelain core's trade classes:
+# nonvitreous 7 % or more, semivitreous 3-7 %, vitreous 0.5-3 %, impervious below) [provisional; no
+# source]. An over-fired (bloated) piece sells as a second.
+[porcelain.porcelain_grade]
+impervious = 1.0
+vitreous = 0.75
+semivitreous = 0.45
+nonvitreous = 0.25
+bloated = 0.15

@@ -246,6 +246,8 @@ pub const SLAG: &str = "slag";
 /// CER1d: the glassworks' and lime kilns' products.
 pub const GLASS: &str = "glass";
 pub const QUICKLIME: &str = "quicklime";
+/// GEO1d-5: the porcelain kiln's ware.
+pub const PORCELAIN: &str = "porcelain";
 /// FAT1d: the soap works' feeds, product, and solid mud/scum residue.
 pub const SOAP: &str = "soap";
 pub const TALLOW: &str = "tallow";
@@ -392,7 +394,7 @@ pub const PRESERVED_FOOD: &str = "preserved_food";
 /// Applied Chemistry II, 1912, p. 542: prepared incidentally to the making of
 /// gelatin from bones; Molinari 1913: 6-7 % hydrochloric acid, then lime].
 pub const PRECIPITATED_PHOSPHATE: &str = "precipitated_phosphate";
-pub const ITEMS: [&str; 125] = [
+pub const ITEMS: [&str; 126] = [
     WOOD,
     WOOD_BROADLEAF,
     WOOD_CONIFER,
@@ -519,6 +521,7 @@ pub const ITEMS: [&str; 125] = [
     TINPLATE,
     QUICKSILVER,
     VERMILION,
+    PORCELAIN,
 ];
 /// The wood item a lot of wood is kept as: by the forest sample it was cut
 /// from (the unsorted one when it does not say).
@@ -534,6 +537,8 @@ pub fn wood_item_of(lot: &Lot) -> &'static str {
 pub fn is_item(item: &str) -> bool {
     ITEMS.contains(&item) || crude_item_parts(item).is_some()
 }
+/// GEO1d-5: the pegmatite ore lots (the feldspar of the porcelain body).
+pub const PEGMATITE_MATERIAL: &str = "material.pegmatite_ore";
 /// CER1d: the sand lots the glassworks take from the warehouse.
 pub const SAND_MATERIAL: &str = "material.river_sand";
 /// Ore and limestone lots the blast furnace takes from the warehouse.
@@ -663,6 +668,9 @@ pub struct WorksSettings {
     pub glassworks: KindSettings,
     pub lime_kiln: KindSettings,
     pub glass: GlassworksSettings,
+    /// GEO1d-5.
+    pub porcelain_kiln: KindSettings,
+    pub porcelain: PorcelainKilnSettings,
     /// ACID2d-1.
     pub superphosphate_works: KindSettings,
     pub superphosphate: SuperphosphateSettings,
@@ -720,6 +728,31 @@ pub struct WorksSettings {
 pub struct GlycerinRecoveryConfig {
     /// Construction per t of fat the works takes a day.
     pub plant_silver_per_t_per_day: u64,
+}
+/// GEO1d-5: the porcelain kiln's form limit and the kaolin the merchants bring.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PorcelainKilnSettings {
+    /// The most of one body part per tonne of body the form accepts, kg.
+    pub max_part_kg_per_t: u32,
+}
+/// GEO1d-5: the merchants' kaolin, silver per kg (the ledger's price in
+/// data/economy/ceramic-raw-markets.toml [provisional]).
+pub fn kaolin_silver_per_kg() -> Result<f64> {
+    static P: std::sync::OnceLock<std::result::Result<f64, String>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let v: toml::Value = toml::from_str(include_str!(
+            "../../../../data/economy/ceramic-raw-markets.toml"
+        ))
+        .map_err(|e| e.to_string())?;
+        v.get("kaolin")
+            .and_then(|k| k.get("reference_price_per_kg"))
+            .and_then(toml::Value::as_float)
+            .filter(|p| p.is_finite() && *p > 0.0)
+            .ok_or_else(|| "kaolin price".to_owned())
+    })
+    .clone()
+    .map_err(error)
 }
 /// CER1d: the glassworks' form limits and the regenerative retrofit.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -829,6 +862,7 @@ impl WorksSettings {
                     &self.coke_ovens,
                     &self.glassworks,
                     &self.lime_kiln,
+                    &self.porcelain_kiln,
                     &self.soap_works,
                     &self.superphosphate_works,
                     &self.ammonium_sulfate_works,
@@ -843,6 +877,8 @@ impl WorksSettings {
                 && self.ammonium_sulfate.validate().is_ok()
                 && self.hcl_absorber.validate().is_ok()
                 && self.glass.max_part_kg_per_t > 0
+                && self.porcelain.max_part_kg_per_t > 0
+                && kaolin_silver_per_kg().is_ok()
                 && (0.0..1.0).contains(&self.kiln.fuel_wood_fraction)
                 && positive(self.kiln.heating_rate_k_per_min)
                 && positive(self.kiln.reference_charge_kg)
@@ -872,6 +908,7 @@ impl WorksSettings {
             WorksKind::BlastFurnace => &self.blast_furnace,
             WorksKind::Glassworks => &self.glassworks,
             WorksKind::LimeKiln => &self.lime_kiln,
+            WorksKind::PorcelainKiln => &self.porcelain_kiln,
             WorksKind::SuperphosphateWorks => &self.superphosphate_works,
             WorksKind::AmmoniumSulfateWorks => &self.ammonium_sulfate_works,
             WorksKind::SoapWorks => &self.soap_works,
@@ -1057,6 +1094,8 @@ pub enum WorksKind {
     Glassworks,
     /// CER1d 「石灰窯」
     LimeKiln,
+    /// GEO1d-5 「磁器窯」
+    PorcelainKiln,
     /// FAT1d 「石けん工場」
     SoapWorks,
     /// ACID2d-1 「過リン酸石灰工場」
@@ -1154,13 +1193,14 @@ pub enum WorksKind {
     SilverPatioWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 62] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
         Self::BlastFurnace,
         Self::Glassworks,
         Self::LimeKiln,
+        Self::PorcelainKiln,
         Self::SoapWorks,
         Self::SuperphosphateWorks,
         Self::AmmoniumSulfateWorks,
@@ -1225,6 +1265,7 @@ impl WorksKind {
             Self::BlastFurnace => "blast_furnace",
             Self::Glassworks => "glassworks",
             Self::LimeKiln => "lime_kiln",
+            Self::PorcelainKiln => "porcelain_kiln",
             Self::SoapWorks => "soap_works",
             Self::SuperphosphateWorks => "superphosphate_works",
             Self::AmmoniumSulfateWorks => "ammonium_sulfate_works",
@@ -1342,6 +1383,15 @@ pub enum WorksReason {
     /// ください。」 (the batch does not melt at the furnace's temperature, or
     /// lies outside the liquidus data).
     NotMelting,
+    /// GEO1d-5 (TODO: the sentence is the coordinator's): no pegmatite ore (the
+    /// feldspar of the body) in the warehouse.
+    NoFeldsparOre,
+    /// GEO1d-5 (TODO: the sentence is the coordinator's): the merchants cannot bring
+    /// kaolin (no road to the city).
+    NoKaolin,
+    /// GEO1d-5 (TODO: the sentence is the coordinator's): the body does not come
+    /// out as ware at the set temperature and hold (not fired, or run down).
+    NotFiring,
     /// ACID2d-1 「倉庫にリン鉱石がないため、止まっています。」
     NoPhosphateRock,
     /// ACID2d-1 「倉庫に骨灰がないため、止まっています。」
@@ -1493,6 +1543,9 @@ impl WorksReason {
             Self::NoPitch => "no_pitch",
             Self::NoSodaAsh => "no_soda_ash",
             Self::NotMelting => "not_melting",
+            Self::NoFeldsparOre => "no_feldspar_ore",
+            Self::NoKaolin => "no_kaolin",
+            Self::NotFiring => "not_firing",
             Self::NoPhosphateRock => "no_phosphate_rock",
             Self::NoBoneAsh => "no_bone_ash",
             Self::NoSulfuricAcid => "no_sulfuric_acid",
@@ -1647,11 +1700,31 @@ pub struct GlassworksState {
     pub furnace: chemifacta_core::kiln::GlassFurnace,
     pub input: GlassInput,
 }
-/// CER1d: a glassworks' or lime kiln's form.
+/// GEO1d-5: a porcelain kiln's body (parts of the day's body per tonne: the
+/// merchants' kaolin, the warehouse's washed river sand and pegmatite ore), its
+/// firing (kiln temperature C, hold hours) and fuel. The parts are proportions
+/// of the day's body (normalized by their sum).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PorcelainInput {
+    pub kaolin_kg_per_t: u32,
+    pub sand_kg_per_t: u32,
+    pub feldspar_ore_kg_per_t: u32,
+    pub kiln_c: u32,
+    pub hold_hours: u32,
+    pub fuel: KilnFuel,
+}
+impl PorcelainInput {
+    pub fn parts_kg_per_t(&self) -> u32 {
+        self.kaolin_kg_per_t + self.sand_kg_per_t + self.feldspar_ore_kg_per_t
+    }
+}
+/// CER1d: a glassworks' or lime kiln's form (GEO1d-5: or a porcelain kiln's).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KilnForm {
     Glass(GlassInput),
     Lime(KilnFuel),
+    Porcelain(PorcelainInput),
 }
 /// CER1d: what a glassworks or lime kiln did on its last working day.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1672,6 +1745,12 @@ pub struct KilnRecord {
     pub furnace: Option<chemifacta_core::kiln::GlassFurnace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grade: Option<String>,
+    /// GEO1d-5: the ware's water absorption (mass %) and the silver paid to the
+    /// merchants for the day's kaolin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub absorption_percent: Option<f64>,
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub merchant_silver: u64,
     /// The day's heat (J): process, wall loss; and the flue gas exit, K.
     pub process_j: f64,
     pub wall_j: f64,
@@ -2021,6 +2100,9 @@ pub struct WorksRecord {
 fn is_zero(n: &u64) -> bool {
     *n == 0
 }
+fn is_zero_u64(x: &u64) -> bool {
+    *x == 0
+}
 fn is_zero_f64(x: &f64) -> bool {
     *x == 0.0
 }
@@ -2072,8 +2154,13 @@ impl WorksRecord {
 
     /// MET5: the day's purchases from the merchants of the tin, bronze, tinplate and mercury
     /// works, with their ledger names.
-    fn met5_purchases(&self) -> [(u64, &'static str); 5] {
+    fn met5_purchases(&self) -> [(u64, &'static str); 6] {
         [
+            // GEO1d-5: the kaolin of a porcelain kiln.
+            (
+                self.kiln.as_ref().map_or(0, |k| k.merchant_silver),
+                crate::saved::LEDGER_MERCHANT_CHEMICALS,
+            ),
             (
                 self.tin_smelter.as_ref().map_or(0, |r| r.merchant_silver),
                 crate::saved::LEDGER_SCRAP_AND_LIME,
@@ -2135,6 +2222,9 @@ pub struct Works {
     /// CER1d: a lime kiln's fuel.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lime_fuel: Option<KilnFuel>,
+    /// GEO1d-5: a porcelain kiln's body, firing and fuel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub porcelain: Option<PorcelainInput>,
     /// ACID2d-1: a superphosphate works' feed, curing time and curing den.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superphosphate: Option<SuperphosphateState>,
@@ -2420,6 +2510,8 @@ pub enum WorksRefusal {
     /// CER1d: no glass or quicklime in the warehouse to sell.
     NoGlass,
     NoQuicklime,
+    /// GEO1d-5: no porcelain in the warehouse to sell.
+    NoPorcelain,
     /// ACID2d-1: invalid feed / curing days or wrong works kind.
     InvalidSuperphosphate,
     /// ACID2d-1: no superphosphate in the warehouse to sell.
@@ -2615,6 +2707,7 @@ impl WorksRefusal {
             Self::InvalidKiln => "invalid_kiln",
             Self::NoGlass => "no_glass",
             Self::NoQuicklime => "no_quicklime",
+            Self::NoPorcelain => "no_porcelain",
             Self::InvalidSuperphosphate => "invalid_superphosphate",
             Self::NoSuperphosphate => "no_superphosphate",
             Self::NoTar => "no_tar",
@@ -3468,7 +3561,10 @@ impl RegionalIndustry {
                 Some(KilnForm::Glass(checked_batch(settings, g)?))
             }
             (WorksKind::LimeKiln, Some(KilnForm::Lime(f))) => Some(KilnForm::Lime(f)),
-            (WorksKind::Glassworks | WorksKind::LimeKiln, _) => {
+            (WorksKind::PorcelainKiln, Some(KilnForm::Porcelain(p))) => {
+                Some(KilnForm::Porcelain(checked_porcelain(settings, p)?))
+            }
+            (WorksKind::Glassworks | WorksKind::LimeKiln | WorksKind::PorcelainKiln, _) => {
                 return Err(refusal(WorksRefusal::InvalidKiln));
             }
             (_, None) => None,
@@ -3878,6 +3974,9 @@ impl RegionalIndustry {
             WorksKind::LimeKiln => {
                 account.ensure_ware_market(crate::Ware::Lime)?;
             }
+            WorksKind::PorcelainKiln => {
+                account.ensure_ware_market(crate::Ware::Porcelain)?;
+            }
             // ELEC2d: bleaching powder and caustic soda from the first
             // electrolysis works on.
             WorksKind::ChlorAlkaliWorks => {
@@ -4149,6 +4248,10 @@ impl RegionalIndustry {
                 },
                 lime_fuel: match quote.kiln {
                     Some(KilnForm::Lime(f)) => Some(f),
+                    _ => None,
+                },
+                porcelain: match quote.kiln {
+                    Some(KilnForm::Porcelain(p)) => Some(p),
                     _ => None,
                 },
                 wet_copper: (kind == WorksKind::WetCopperWorks).then(WetCopperState::default),
@@ -5329,6 +5432,7 @@ impl RegionalIndustry {
                     WorksKind::BlastFurnace => self.furnace_ready(&works)?,
                     WorksKind::Glassworks => self.glassworks_ready(&works)?,
                     WorksKind::LimeKiln => self.lime_kiln_ready(&works)?,
+                    WorksKind::PorcelainKiln => self.porcelain_kiln_ready(&works)?,
                     WorksKind::SuperphosphateWorks => {
                         self.superphosphate_ready(settings, &works)?
                     }
@@ -5444,6 +5548,9 @@ impl RegionalIndustry {
                                     }
                                     WorksKind::LimeKiln => {
                                         self.burn_lime(&works, next_day, emissions, at)?
+                                    }
+                                    WorksKind::PorcelainKiln => {
+                                        self.fire_porcelain(&works, next_day, emissions, at)?
                                     }
                                     WorksKind::SuperphosphateWorks => self
                                         .mix_superphosphate_works(
@@ -6614,6 +6721,9 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::BlastFurnace) == w.furnace.is_some()
                     && (w.kind == WorksKind::Glassworks) == w.glassworks.is_some()
                     && (w.kind == WorksKind::LimeKiln) == w.lime_fuel.is_some()
+                    && (w.kind == WorksKind::PorcelainKiln) == w.porcelain.is_some()
+                    && w.porcelain
+                        .is_none_or(|p| checked_porcelain(settings, p).is_ok())
                     && (w.kind == WorksKind::SuperphosphateWorks) == w.superphosphate.is_some()
                     && (w.kind == WorksKind::AmmoniumSulfateWorks) == w.ammonium_sulfate.is_some()
                     && (!w.has_scrubber || w.kind == WorksKind::CokeOvens)
@@ -6777,8 +6887,36 @@ impl RegionalIndustry {
             r.lot.validate(e).map_err(error)?;
         }
         self.validate_glass_grades()?;
+        self.validate_porcelain_grades()?;
         ensure(self.works_audit()?.balanced, "works element account")
     }
+}
+
+/// GEO1d-5: a porcelain body within the form: some part, none above the limit,
+/// the kiln's temperature and hold inside the range of the porcelain kiln.
+pub(super) fn checked_porcelain(
+    settings: &WorksSettings,
+    input: PorcelainInput,
+) -> Result<PorcelainInput> {
+    let max = settings.porcelain.max_part_kg_per_t;
+    let in_range = chemifacta_core::kiln::porcelain_in_range(
+        f64::from(input.kiln_c),
+        f64::from(input.hold_hours),
+    )
+    .map_err(error)?;
+    if input.parts_kg_per_t() == 0
+        || [
+            input.kaolin_kg_per_t,
+            input.sand_kg_per_t,
+            input.feldspar_ore_kg_per_t,
+        ]
+        .iter()
+        .any(|p| *p > max)
+        || !in_range
+    {
+        return Err(refusal(WorksRefusal::InvalidBatch));
+    }
+    Ok(input)
 }
 
 /// CER1d: a batch within the form: some part, none above the limit.
