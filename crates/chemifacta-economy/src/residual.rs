@@ -145,6 +145,8 @@ pub(crate) struct Curve {
     /// same, bit for bit, as every operation below reduces to the old one).
     elastic: f64,
     fixed: f64,
+    /// ECON4d: the new method's band (None: the curve is exactly the one before).
+    extra: Option<crate::new_method::NewBand>,
 }
 
 impl Curve {
@@ -161,7 +163,13 @@ impl Curve {
             width: high - low,
             elastic: 1.0,
             fixed: 0.0,
+            extra: None,
         }
+    }
+
+    /// ECON4d: the curve with the new method's band added to the supply.
+    pub(crate) fn with_new_method(self, extra: Option<crate::new_method::NewBand>) -> Self {
+        Self { extra, ..self }
     }
 
     /// CER1d: the soda-ash curve with the glass market's link.
@@ -193,11 +201,23 @@ impl Curve {
     }
 
     fn residual(&self, x: f64) -> f64 {
-        self.demand(x) - self.incumbent_supply(x)
+        match self.extra {
+            None => self.demand(x) - self.incumbent_supply(x),
+            Some(band) => self.demand(x) - self.incumbent_supply(x) - band.supply(x),
+        }
     }
 
-    fn floor(&self) -> f64 {
+    /// The lowest cost of the incumbents.
+    fn incumbent_floor(&self) -> f64 {
         self.center - 0.5 * self.width
+    }
+
+    /// The lowest cost of anything that supplies.
+    fn floor(&self) -> f64 {
+        match self.extra {
+            None => self.incumbent_floor(),
+            Some(band) => self.incumbent_floor().min(band.floor()),
+        }
     }
 
     /// x(u): the marginal price (per P0) after the player's supply u (per D0)
@@ -208,9 +228,15 @@ impl Curve {
             // Below every incumbent's cost: buyers alone.
             return root_neg((u - self.fixed) / self.elastic, self.elasticity);
         }
-        let top = floor + self.width;
+        let (top, capacity) = match self.extra {
+            None => (floor + self.width, self.capacity),
+            Some(band) => (
+                (self.incumbent_floor() + self.width).max(band.top()),
+                self.capacity + band.capacity,
+            ),
+        };
         let mut lo = floor;
-        let mut hi = 2.0 * top.max(root_neg(self.capacity, self.elasticity));
+        let mut hi = 2.0 * top.max(root_neg(capacity, self.elasticity));
         // CER1d: the firm purchases may hold the residual above u at the
         // bracket (never without them: the bracket is the one before).
         if self.fixed > 0.0 {
@@ -241,8 +267,12 @@ impl Curve {
         } else {
             self.width * (g - 0.5)
         };
-        self.elastic * demand_primitive(x, self.elasticity) + self.fixed * x
-            - self.capacity * incumbents
+        let base = self.elastic * demand_primitive(x, self.elasticity) + self.fixed * x
+            - self.capacity * incumbents;
+        match self.extra {
+            None => base,
+            Some(band) => base - band.primitive(x),
+        }
     }
 
     /// F(u) = ∫ x(s) ds over [0, u].

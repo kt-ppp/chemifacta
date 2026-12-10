@@ -14,6 +14,8 @@ reference_price_per_kg = 12.43
 kg_per_person_year = 0.40
 elasticity = 0.5
 reference_available_chlorine = 0.36
+# ECON4d: the price follows the sulfuric acid of the day (price-links.toml), in a new game.
+price_link = "bleaching_powder"
 [[bleaching_powder.bands]]
 name = "local_bleach_makers"
 capacity_ratio = 2.0

@@ -1,0 +1,72 @@
+# ECON4d (docs/process/ECON4.md 10): how the later wares' merchant prices and the reference prices of their
+# markets follow the basic chemicals of the day. A ware's price is its value in the base era (the ledger,
+# price-eras.toml [[costs]]) plus, for each basic chemical, the kg of it the ware's cost formula holds (all
+# the way down the chain) times the change of that chemical's price against the base era:
+#   price = base + h2so4 x 30.75 x (index_h2so4 - 1) + na2co3 x 70.74 x (index_na2co3 - 1) + naoh x 106.69 x (index_naoh - 1)
+# The index is 1 until the new method (new-methods.toml) has capacity in the city, so a city without it keeps
+# the base-era price. A test recomputes every coefficient from the ledger's formulas
+# (crates/chemifacta-economy/tests/all/econ4d.rs). The coefficients are [estimate], as the formulas: what the
+# formulas hold of the other inputs (coal, spar, wages) is not linked, and the auxiliaries inside the rayon's
+# 'other' (zinc sulfate, glucose, bleaching powder) are not [simplification].
+schema_version = 1
+classification = "estimate"
+
+# The base-era prices of the three chemicals (the ledger rows h2so4_market, na2co3 and caustic).
+[reference]
+h2so4 = 30.75
+na2co3 = 70.74
+naoh = 106.69
+
+# The codes are the ones the works read by (the FERM2 and ADV1e merchants, the cellulose works' reagents) and
+# the markets' `price_link`. The three basic chemicals themselves follow their own index.
+[[links]]
+code = "sulfuric_acid"
+h2so4 = 1.0
+
+[[links]]
+code = "soda_ash"
+na2co3 = 1.0
+
+[[links]]
+code = "sodium_hydroxide"
+naoh = 1.0
+
+[[links]]
+code = "caustic_soda"
+naoh = 1.0
+
+[[links]]
+code = "hydrochloric_acid"
+h2so4 = 0.93838
+
+[[links]]
+code = "chlorine"
+h2so4 = 0.96506
+
+[[links]]
+code = "bleaching_powder"
+h2so4 = 0.34742
+
+[[links]]
+code = "znso4"
+h2so4 = 0.6075
+
+[[links]]
+code = "alumina"
+naoh = 0.07567
+
+[[links]]
+code = "cryolite"
+h2so4 = 1.69154
+na2co3 = 0.74894
+naoh = 0.01913
+
+[[links]]
+code = "aluminium_fluoride"
+h2so4 = 2.12171
+naoh = 0.04799
+
+[[links]]
+code = "rayon"
+h2so4 = 2.77047
+naoh = 0.53213

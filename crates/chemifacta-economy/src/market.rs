@@ -275,6 +275,9 @@ pub(crate) struct MarketState {
     /// MET3b-2: the silver each region's mint took today.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) mint: Option<crate::silver_trade::MintSales>,
+    /// ECON4d: the new method of the three basic chemicals (a new game's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) new_methods: Option<crate::new_method::NewMethods>,
 }
 
 impl MarketState {
@@ -362,6 +365,7 @@ impl MarketState {
             anode_slime: None,
             blister_copper: None,
             mint: None,
+            new_methods: None,
         }
     }
 }
@@ -406,17 +410,29 @@ fn incumbent_utilization(data: &SaveData, region: u32, component: &str) -> Optio
 
 /// CER1d: model A's curve of a city market (region 1: the founding city)
 /// with the glass market's link into its soda-ash demand (GLMKT1a 2; none
-/// before the glass market starts, so the curve is the ECON1b one).
+/// before the glass market starts, so the curve is the ECON1b one), and
+/// ECON4d's new method (none without capacity, so the curve is the same).
 fn city_curve(
     data: &SaveData,
     r: &ResidualMarkets,
     region: u32,
     demand: f64,
 ) -> Result<crate::residual::Curve, EconomyError> {
+    city_curve_with(data, r, region, demand, true)
+}
+
+/// `city_curve`, with or without ECON4d's new method.
+fn city_curve_with(
+    data: &SaveData,
+    r: &ResidualMarkets,
+    region: u32,
+    demand: f64,
+    with_new_method: bool,
+) -> Result<crate::residual::Curve, EconomyError> {
     let curve = r.settings.curve();
     let glass = crate::ceramics_market::glass_soda_terms(data, region, demand)?;
     let soap = crate::soap_market::soap_soda_terms(data, region, demand);
-    Ok(match (glass, soap) {
+    let curve = match (glass, soap) {
         (None, None) => curve,
         _ => {
             let (gs, gf) = glass.unwrap_or((0.0, 0.0));
@@ -424,7 +440,49 @@ fn city_curve(
             let elastic = (1.0 - (gs + ss).min(0.99)).max(0.0);
             curve.linked(elastic, gf + sf)
         }
-    })
+    };
+    if !with_new_method {
+        return Ok(curve);
+    }
+    let base = base_price(data, region, &r.settings.component)?;
+    Ok(curve.with_new_method(crate::new_method::band(
+        data,
+        region,
+        &r.settings.component,
+        base,
+        demand,
+    )))
+}
+
+/// A city's reference price of a market product (region 1: the founding
+/// market's).
+fn base_price(data: &SaveData, region: u32, component: &str) -> Result<f64, EconomyError> {
+    if region == 1 {
+        data.config
+            .market_prices
+            .iter()
+            .find(|p| p.component == component)
+            .map(|p| p.silver_per_kg)
+            .ok_or_else(|| EconomyError::UnknownPrice(component.into()))
+    } else {
+        city(data, region)?.settings.base_price(data, component)
+    }
+}
+
+/// ECON4d: a city's soda ash price with no sale of the day, silver per kg,
+/// with or without the new method (None: no model-A soda ash market there).
+pub(crate) fn soda_zero_price(data: &SaveData, region: u32, with_new_method: bool) -> Option<f64> {
+    let r = residual_of(data, "Na2CO3")?;
+    r.markets.get(&region)?;
+    let settings = data.config.market.as_ref()?;
+    let demand = if region == 1 {
+        daily_demand(settings, data.state.market.as_ref()?, "Na2CO3")
+    } else {
+        city_demand(settings, city(data, region).ok()?, "Na2CO3")
+    };
+    let base = base_price(data, region, "Na2CO3").ok()?;
+    let curve = city_curve_with(data, r, region, demand, with_new_method).ok()?;
+    Some(base * curve.price(0.0))
 }
 
 /// The marginal price after `supply` of the day at reference price `base`:
@@ -818,10 +876,14 @@ pub(crate) fn advance_cities(data: &mut SaveData) -> Result<(), EconomyError> {
     let regions: Vec<u32> = data.state.cities.keys().copied().collect();
     for region in regions {
         let today = city_today(data, region)?;
+        // ECON4d: the day's sales, read before the markets close (M follows them
+        // after: today's curves are those of M of yesterday).
+        let sales = crate::new_method::sales_today(data, region);
         close_residual_day(data, region, &today);
         crate::chemical_market::close_day(data, region);
         crate::iron_market::close_day(data, region)?;
         crate::ceramics_market::close_day(data, region)?;
+        crate::new_method::close_day(data, region, sales);
         let city = data.state.cities.get_mut(&region).expect("listed city");
         for supply in city.supply.values_mut() {
             supply.previous_day_kg = supply.today_kg;
@@ -1021,10 +1083,12 @@ pub(crate) fn advance(data: &mut SaveData) -> Result<(), EconomyError> {
         .iter()
         .map(|(c, s)| (c.clone(), (s.today_kg, daily_demand(settings, state, c))))
         .collect();
+    let sales = crate::new_method::sales_today(data, 1);
     close_residual_day(data, 1, &today);
     crate::chemical_market::close_day(data, 1);
     crate::iron_market::close_day(data, 1)?;
     crate::ceramics_market::close_day(data, 1)?;
+    crate::new_method::close_day(data, 1, sales);
     let Some(state) = &mut data.state.market else {
         return Ok(());
     };
