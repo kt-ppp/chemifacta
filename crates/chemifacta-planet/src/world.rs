@@ -476,6 +476,10 @@ impl World {
         runtime_json: &[u8],
         economy_json: &[u8],
     ) -> Result<Self> {
+        // RES3b: a game that began before the bicarbonate rivers keeps rivers
+        // without them, in the regions it establishes later too.
+        let mut config = config;
+        config.hard_water = None;
         let region = Region::load_json(region_json)?;
         let industry = RegionalIndustry::load_json(runtime_json, &region)?;
         let economy: Economy = serde_json::from_slice(economy_json)
