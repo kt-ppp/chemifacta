@@ -85,6 +85,11 @@ fn a_planet_whose_slots_predate_the_new_ores_still_validates() {
     let mut config = PlanetConfig::bundled().unwrap();
     let has = |c: &PlanetConfig, r: ResourceKind| c.slots.iter().any(|s| s.resources.contains(&r));
     assert!(has(&config, ResourceKind::ManganeseOre) && has(&config, ResourceKind::NickelOre));
+    // A save of the release before the silver ore (MET6).
+    for slot in &mut config.slots {
+        slot.resources.retain(|r| *r != ResourceKind::SilverOre);
+    }
+    config.validate().unwrap();
     // A save of the release before the tin ore and cinnabar (MET5).
     for slot in &mut config.slots {
         slot.resources

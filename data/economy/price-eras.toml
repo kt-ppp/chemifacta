@@ -2455,3 +2455,21 @@ estimate = 47.43
 inputs = [{ row = 'ferm_chlorine', kg = 1.24302 }, { row = 'silicon', kg = 0.22381 }]
 works = { silver_per_day = 329.59, product_kg_per_day = 1340.41 }
 note = 'FIX9: the chlorosilane still on the chlorine route at its default size (300 kg of silicon a day, chlorine 2.2 mol a mol of silicon as FIX8 charges it); the product is what the still makes of a day (rectified SiHCl3 and SiCl4). The silicon is taken pure: the furnace metal has a few per cent of impurities, so the real chlorine bill is about 5 % lower [簡略化]. The still on hydrogen chloride is not counted.'
+
+[[prices]]
+id = 'patio_vitriol'
+ware = 'copper sulfate pentahydrate (silver patio works merchant) - ESTIMATE, PROVISIONAL'
+file = 'works.toml'
+key = 'silver_patio.vitriol_silver_per_kg'
+value = 21.4
+unit = 'silver/kg'
+year = 1788
+country = 'GB'
+currency = 'silver'
+class = 'derived'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'a base-era price of blue vitriol (the patio works of Mexico bought it as magistral from the copper works)'
+reason = 'MET6 [estimate, provisional]: no dated price of blue vitriol is held. The price is the copper of the base era (64.6 silver/kg, the bronze foundry reads it) times the copper of the salt (Cu 25.45 % of CuSO4.5H2O) = 16.4, plus 30 % for the making and the merchant [estimate]. The price of the cellulose works (34.4) is another ware of another decision and is not changed.'
+note = 'MET6: ESTIMATE and PROVISIONAL, not read from a source. To be replaced when a dated price is read (the ledger source of the silver patio works, docs/process/MET6.md).'

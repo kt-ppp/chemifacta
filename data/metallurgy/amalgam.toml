@@ -1,0 +1,93 @@
+# MET6 (docs/process/MET6.md): the values of the patio (amalgamation) core: the heap (torta) of silver
+# ore with salt, blue vitriol and quicksilver, the washing, and the distillation of the amalgam.
+# [source] a printed figure, [estimate] computed from printed data, [provisional] a game setting
+# with no printed figure, [simplification] a model choice.
+# S1 = C. Schnabel, Handbook of Metallurgy I (1898), archive.org handbookofmetall01schnuoft
+# (printed pp.630-646 and 703-705; pp.633, 635 and 646 checked on the page images).
+schema_version = 1
+
+[patio]
+# Length of a heap's treatment: "3 to 6 weeks ... in unfavourable circumstances some months"
+# (S1 p.635). The accepted range is [provisional].
+days_min = 1.0
+days_max = 90.0
+# Mean temperature of the heap: "a high temperature hastens, a low one retards, the process ceasing
+# entirely at the freezing point" (S1 p.636). The range is [provisional]; at or below 273.15 K
+# nothing happens. The rate doubles for every 10 K [provisional: S1 gives the direction only].
+temperature_min_k = 263.15
+temperature_max_k = 318.15
+frozen_k = 273.15
+reference_k = 293.15
+q10 = 2.0
+# Salt: 2 to 5 % of the ore (S1 p.633, page image); more is better, as the silver and cuprous
+# chlorides dissolve in brine. Up to 10 % is accepted. Below `salt_full` the silver chlorides are
+# not taken up and what can be had falls in proportion [provisional].
+salt_max = 0.10
+salt_full = 0.02
+# Blue vitriol, 0.2 to 0.25 % of the ore for ores of 0.09 to 0.19 % silver (S1 p.633, page image).
+# The accepted range is [provisional].
+vitriol_max = 0.01
+# What of the silver of the ore the heap can give at the end: 75 to 80 % in favourable
+# circumstances, about 70 % with zinc blende, about 60 % with arsenical and antimonial sulphides
+# (S1 p.646, page image). The value for the ores of the game (no blende, arsenic or antimony) is
+# [provisional], inside the printed 75 to 80 %.
+ultimate = 0.78
+# The share of the silver sulphide that quicksilver alone decomposes, without copper ("a
+# considerable portion of the silver sulphide in the ores is decomposed by the mercury", S1 p.639).
+# The split between the routes is not known ("a field open for research", S1 p.637): [provisional].
+mercury_alone_share = 0.30
+# Mercury needed to hold the silver as amalgam: 6 to 8 times the silver (Zacatecas 3 times)
+# (S1 p.634, OCR). Below `amalgam_min_ratio` the amalgam does not form and what can be had falls in
+# proportion [provisional]. Mass of mercury per mass of silver.
+amalgam_min_ratio = 3.0
+# Mercury floured by the treading and the washing and carried away with the tailings, of the mercury
+# put in [provisional]: S1 p.646 names mechanical losses without a figure.
+floured = 0.03
+# Progress of the treatment as a share of what is finally had: 12 days 92.79 %, 25 days 97.55 %,
+# 28 days 99.1 %, 33 days 100 % (a heap at Guanajuato, Laur; S1 p.635, page image). Between the points
+# the progress is linear, from nothing at day 0 [simplification].
+progress = [
+  [0.0, 0.0],
+  [12.0, 0.9279],
+  [25.0, 0.9755],
+  [28.0, 0.991],
+  [33.0, 1.0],
+]
+
+[wash]
+# The pasty amalgam from the draining bag holds 7 parts of mercury to 1 of silver (S1 p.667, OCR);
+# pressed it holds 3.5 : 1. The draining is the printed practice.
+amalgam_mercury_ratio = 7.0
+
+[retort]
+# The distillation of the amalgam in iron retorts with a water trough (S1 pp.703-705, OCR). The
+# range of the retort is [provisional]. The loss in retorting is "comparatively small" (S1 p.646):
+# the shares of the mercury of the amalgam that leave as vapour and that stay in the silver are
+# [provisional].
+min_k = 673.15
+max_k = 1073.15
+vapour_loss = 0.01
+retained = 0.003
+
+# The ore samples of the patio bench, mass fractions; the rest is quartz. Silver 0.09 to 0.23 % is
+# the range of the ores worked in Mexico (S1 p.633). The splits are [provisional].
+[[ore]]
+id = "silver-sulfide"
+ag2s = 0.0023
+agcl = 0.0
+ag = 0.0
+fes2 = 0.02
+
+[[ore]]
+id = "silver-horn"
+ag2s = 0.0
+agcl = 0.0028
+ag = 0.0
+fes2 = 0.02
+
+[[ore]]
+id = "silver-mixed"
+ag2s = 0.0015
+agcl = 0.0004
+ag = 0.0005
+fes2 = 0.02

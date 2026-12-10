@@ -580,6 +580,10 @@ fn record_view(w: &Works) -> Value {
     if let Some(m) = &r.mercury {
         v["mercury"] = json!(m);
     }
+    // MET6S: the silver patio works' day.
+    if let Some(p) = &r.silver_patio {
+        v["silver_patio"] = json!(p);
+    }
     if let Some(l) = &r.lead_reverberatory {
         v["lead_reverberatory"] = json!({
             "ore_t": l.ore_kg / 1000.0,
@@ -742,6 +746,16 @@ pub(super) fn works_view(
     // MET5S: a mercury works' share of its mercury made into vermilion.
     if let Some(m) = &w.mercury {
         v["mercury"] = json!({"vermilion_share": m.vermilion_share});
+    }
+    // MET6S: a silver patio works' days, shares and the heaps in work.
+    if let Some(p) = &w.silver_patio {
+        v["silver_patio"] = json!({
+            "days": p.input.days,
+            "salt_percent": p.input.salt_share * 100.0,
+            "vitriol_percent": p.input.vitriol_share * 100.0,
+            "mercury_per_silver": p.input.mercury_per_silver,
+            "tortas": p.tortas.len(),
+        });
     }
     if w.lead_reverberatory.is_some() {
         v["lead_reverberatory"] = json!({"settings": {
@@ -1157,6 +1171,44 @@ impl EconomySession {
                         chemifacta_economy::regional::works::MercuryWorksState {
                             vermilion_share,
                             practice: 0,
+                        },
+                    )
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// MET6: a silver patio works' settings from the next heap: days a heap is worked, salt and
+    /// blue vitriol as percent of the ore, quicksilver as a multiple of the silver.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn set_silver_patio_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        days: i64,
+        salt_percent: f64,
+        vitriol_percent: f64,
+        mercury_per_silver: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_silver_patio(
+                        n,
+                        id,
+                        chemifacta_economy::regional::works::SilverPatioInput {
+                            days: u64::try_from(days).unwrap_or(0),
+                            salt_share: salt_percent / 100.0,
+                            vitriol_share: vitriol_percent / 100.0,
+                            mercury_per_silver,
                         },
                     )
                     .map_err(works_refusal)?;
@@ -3420,6 +3472,7 @@ mod tests {
             bronze_foundry: None,
             tinplate: None,
             mercury: None,
+            silver_patio: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -3662,6 +3715,7 @@ mod tests {
                 bronze_foundry: None,
                 tinplate: None,
                 mercury: None,
+                silver_patio: None,
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
@@ -3718,6 +3772,7 @@ mod tests {
             lead_reverberatory: None,
             zinc_smelter: None,
             mercury: None,
+            silver_patio: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,

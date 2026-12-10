@@ -61,6 +61,7 @@ mod met4_parkes;
 mod met4_zinc;
 mod met5_mercury;
 mod met5_tin;
+mod met6_amalgam;
 mod metallurgy;
 mod nuc1a_nuclear;
 mod nuc1b_measure;

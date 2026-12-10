@@ -567,3 +567,28 @@ sublime_hold_s = 7200.0
 # [provisional].
 coal_kg_per_kg_vermilion = 1.0
 sulfur_silver_per_kg = 2.17
+
+# MET6: the silver patio works (銀のアマルガム工場). People and construction [provisional].
+[silver_patio_works]
+t_per_person_day = 1.0
+plant_silver_per_t_per_day = 90000
+
+# The heaps of the patio process (docs/process/MET6.md). A heap is worked 28 days (Guanajuato,
+# 99.1 % of the silver by the 28th day, Laur; printed torta 3-6 weeks, Schnabel 1898 p.646), at the
+# temperature of a mild climate [simplification: no weather yet]. Salt 4 % of the ore (printed
+# 2-5 %, 4-4.5 % typical), blue vitriol 0.2 % (printed 0.2-0.25 % for ores of 0.09-0.19 % silver),
+# quicksilver 7 times the silver (printed 6-8). The retort at 873 K (600 C). The coal of the retort
+# [provisional]. Merchant prices (silver/kg): salt, and quicksilver the royal price of
+# met5-markets.toml; the blue vitriol is an ESTIMATE and PROVISIONAL (price-eras.toml row
+# patio_vitriol).
+[silver_patio]
+days = 28
+temperature_k = 293.15
+salt_share = 0.04
+vitriol_share = 0.002
+mercury_per_silver = 7.0
+retort_k = 873.15
+coal_kg_per_kg_amalgam = 1.0
+salt_silver_per_kg = 0.5
+vitriol_silver_per_kg = 21.4
+quicksilver_silver_per_kg = 157.0

@@ -6,6 +6,7 @@
 //! Named lot components are distinct from phases and from measured analyses:
 //! coal fixed carbon is a test result, not elemental C.
 
+pub mod amalgam;
 pub mod ash;
 pub mod assay;
 pub mod balance;

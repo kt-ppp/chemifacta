@@ -1186,6 +1186,8 @@ static func operation_text(operation: Variant) -> String:
 		"CalculateMercuryFraction": return str(TranslationServer.translate("metallurgy_panel.hg.assay.calculate"))
 		"GrindEthiops": return str(TranslationServer.translate("metallurgy_panel.hg.grind.button"))
 		"SublimeVermilion": return str(TranslationServer.translate("metallurgy_panel.hg.sublime.button"))
+		"PatioHeap": return str(TranslationServer.translate("metallurgy_panel.patio.heap.button"))
+		"DistilAmalgam": return str(TranslationServer.translate("metallurgy_panel.patio.distil.button"))
 		# CER1c 「窯業の実験」: the panel's buttons.
 		"AddToBatch": return str(TranslationServer.translate("ceramics_panel.glass.weigh_batch"))
 		"MeltBatch": return str(TranslationServer.translate("ceramics_panel.glass.melt"))

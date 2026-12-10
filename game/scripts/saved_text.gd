@@ -131,6 +131,8 @@ const WORK_ACTIONS := {
 	"assay_mercury": "metallurgy_panel.hg.assay.button",
 	"grind_ethiops": "metallurgy_panel.hg.grind.button",
 	"sublime_vermilion": "metallurgy_panel.hg.sublime.button",
+	"patio_heap": "metallurgy_panel.patio.heap.button",
+	"distil_amalgam": "metallurgy_panel.patio.distil.button",
 	# CER1c 「窯業の実験」 ("sample" and "weigh" are the metallurgy panel's words).
 	"batch": "ceramics_panel.glass.weigh_batch",
 	"melt": "ceramics_panel.glass.melt",

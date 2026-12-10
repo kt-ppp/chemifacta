@@ -303,6 +303,8 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Sphalerite
             | Mineral::Cassiterite
             | Mineral::Cinnabar
+            // MET6: silver ore for the patio works.
+            | Mineral::Acanthite
     )
 }
 /// The dug ore as a composition-preserving lot. Coal takes the deposit's
@@ -365,6 +367,9 @@ pub fn ore_lot(
         // smelter's step) [simplification].
         Mineral::Cassiterite => chemifacta_core::metallurgy::tin::LODE_RECORD,
         Mineral::Cinnabar => chemifacta_core::metallurgy::mercury::ORE_RECORD,
+        // MET6: the silver ore as dug (the patio takes it ground; the stamps and arrastras are the
+        // works' step) [simplification].
+        Mineral::Acanthite => chemifacta_core::metallurgy::amalgam::ORE_RECORD,
         _ => return Err(error("no composition-preserving lot for this mineral")),
     };
     let mut components = Vec::new();
@@ -391,7 +396,7 @@ pub fn ore_lot(
 /// MET3a-2.1: the substances an ore sample's analysis can report (those the
 /// ore lots carry), in a fixed order. MET2b-2 added the chalcopyrite, after
 /// the eight older ones (the order of an analysis of an older ore is kept).
-const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 23] = [
+const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 24] = [
     chemifacta_world::Substance::Fe2O3,
     chemifacta_world::Substance::SiO2,
     chemifacta_world::Substance::Kaolinite,
@@ -420,6 +425,8 @@ const ANALYSED_SUBSTANCES: [chemifacta_world::Substance; 23] = [
     chemifacta_world::Substance::Cassiterite,
     chemifacta_world::Substance::Arsenopyrite,
     chemifacta_world::Substance::Cinnabar,
+    // MET6, after the twenty-three older ones.
+    chemifacta_world::Substance::Chlorargyrite,
 ];
 /// MET3a-2.1: the composition of a deposit's ore *as analysed*: one kg of the
 /// ore as the surveys' sample analyses report it (each substance's grade, ppm
@@ -534,10 +541,12 @@ fn ore_component(
         // MET5: cassiterite, arsenopyrite and cinnabar.
         chemifacta_world::Substance::Cassiterite
         | chemifacta_world::Substance::Arsenopyrite
-        | chemifacta_world::Substance::Cinnabar => {
+        | chemifacta_world::Substance::Cinnabar
+        | chemifacta_world::Substance::Chlorargyrite => {
             let (record, formula) = match substance {
                 chemifacta_world::Substance::Cassiterite => ("substance.cassiterite", "SnO2"),
                 chemifacta_world::Substance::Arsenopyrite => ("substance.arsenopyrite", "FeAsS"),
+                chemifacta_world::Substance::Chlorargyrite => ("substance.chlorargyrite", "AgCl"),
                 _ => ("substance.cinnabar", "HgS"),
             };
             Component::Chemical {
@@ -808,6 +817,8 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         // MET5: tin ore and cinnabar, quarried [provisional].
         | Mineral::Cassiterite
         | Mineral::Cinnabar
+        // MET6: the silver vein, quarried [provisional].
+        | Mineral::Acanthite
         // ADV1f: the manganese beds lie at 8 m, quarried [provisional].
         | Mineral::Pyrolusite => Some(MiningMethod::Open),
         _ => None,

@@ -134,6 +134,7 @@ mod leaks;
 mod mercury_works;
 mod nuc1;
 mod silver_parkes;
+mod silver_patio;
 mod silver_refinery;
 mod superphosphate;
 mod tin_works;
@@ -162,6 +163,9 @@ pub use nuc1::{
     nuc_accident_rolls, product_item,
 };
 pub use silver_parkes::{PARKES_ZINC_MAX, ParkesRecord, ParkesState};
+pub use silver_patio::{
+    SilverPatioInput, SilverPatioRecord, SilverPatioSettings, SilverPatioState, Torta,
+};
 pub use silver_refinery::{
     SilverLimit, SilverReference, SilverRefineryRecord, SilverRefinerySettings,
     SilverRefineryState, silver_refinery_reference,
@@ -215,6 +219,8 @@ pub const ZINC_BLUE_POWDER: &str = "zinc_blue_powder";
 /// the bronze foundry's skimmings), gunmetal, tinplate, mercury and vermilion.
 pub const ORE_CASSITERITE: &str = "material.tin_ore";
 pub const ORE_CINNABAR: &str = "material.cinnabar_ore";
+/// MET6: the silver ore of the patio works.
+pub const ORE_SILVER: &str = chemifacta_core::metallurgy::amalgam::ORE_RECORD;
 pub const TIN: &str = "tin";
 pub const TIN_DROSS: &str = "tin_dross";
 pub const BRONZE: &str = "bronze";
@@ -683,6 +689,9 @@ pub struct WorksSettings {
     pub tinplate: TinplateWorksSettings,
     pub mercury_works: KindSettings,
     pub mercury: MercurySettings,
+    /// MET6: the silver patio works.
+    pub silver_patio_works: KindSettings,
+    pub silver_patio: SilverPatioSettings,
     pub lead_blast_furnace_works: KindSettings,
     /// NUC1d-2.
     pub uranium_works: KindSettings,
@@ -791,6 +800,11 @@ impl WorksSettings {
         self.bronze_foundry.validate()?;
         self.tinplate.validate()?;
         self.mercury.validate()?;
+        self.silver_patio.validate()?;
+        ensure(
+            positive(self.silver_patio_works.t_per_person_day),
+            "invalid silver patio works crew",
+        )?;
         self.nuc1.validate()?;
         self.copper_smelter.validate()?;
         self.silver_refinery.validate()?;
@@ -870,6 +884,7 @@ impl WorksSettings {
             WorksKind::BronzeFoundry => &self.bronze_foundry_works,
             WorksKind::TinplateWorks => &self.tinplate_works,
             WorksKind::MercuryWorks => &self.mercury_works,
+            WorksKind::SilverPatioWorks => &self.silver_patio_works,
             WorksKind::UraniumWorks => &self.uranium_works,
             WorksKind::MonaziteWorks => &self.monazite_works,
             WorksKind::RadiumRoom => &self.radium_room,
@@ -1135,9 +1150,11 @@ pub enum WorksKind {
     BronzeFoundry,
     TinplateWorks,
     MercuryWorks,
+    /// MET6: the silver patio works (amalgamation of silver ore in heaps).
+    SilverPatioWorks,
 }
 impl WorksKind {
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 61] = [
         Self::LoggingCamp,
         Self::CharcoalKiln,
         Self::CokeOvens,
@@ -1198,6 +1215,7 @@ impl WorksKind {
         Self::BronzeFoundry,
         Self::TinplateWorks,
         Self::MercuryWorks,
+        Self::SilverPatioWorks,
     ];
     pub fn code(self) -> &'static str {
         match self {
@@ -1249,6 +1267,7 @@ impl WorksKind {
             Self::BronzeFoundry => "bronze_foundry",
             Self::TinplateWorks => "tinplate_works",
             Self::MercuryWorks => "mercury_works",
+            Self::SilverPatioWorks => "silver_patio_works",
             Self::UraniumWorks => "uranium_works",
             Self::MonaziteWorks => "monazite_works",
             Self::RadiumRoom => "radium_room",
@@ -1935,6 +1954,9 @@ pub struct WorksRecord {
     pub tinplate: Option<TinplateRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mercury: Option<MercuryRecord>,
+    /// MET6: a silver patio works' day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silver_patio: Option<SilverPatioRecord>,
     /// MET2b-3: a dry copper smelter's day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copper_smelter: Option<CopperSmelterRecord>,
@@ -2022,6 +2044,7 @@ impl WorksRecord {
             bronze_foundry: None,
             tinplate: None,
             mercury: None,
+            silver_patio: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -2049,7 +2072,7 @@ impl WorksRecord {
 
     /// MET5: the day's purchases from the merchants of the tin, bronze, tinplate and mercury
     /// works, with their ledger names.
-    fn met5_purchases(&self) -> [(u64, &'static str); 4] {
+    fn met5_purchases(&self) -> [(u64, &'static str); 5] {
         [
             (
                 self.tin_smelter.as_ref().map_or(0, |r| r.merchant_silver),
@@ -2066,6 +2089,11 @@ impl WorksRecord {
             (
                 self.mercury.as_ref().map_or(0, |r| r.sulfur_silver),
                 crate::saved::LEDGER_SULFUR,
+            ),
+            // MET6: the salt, blue vitriol and quicksilver of a silver patio works.
+            (
+                self.silver_patio.as_ref().map_or(0, |r| r.merchant_silver),
+                crate::saved::LEDGER_MERCHANT_CHEMICALS,
             ),
         ]
     }
@@ -2125,6 +2153,9 @@ pub struct Works {
     /// MET5: a mercury works' setting (its state marks the kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mercury: Option<MercuryWorksState>,
+    /// MET6: a silver patio works' settings and heaps (its state marks the kind).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silver_patio: Option<SilverPatioState>,
     /// MET2b-3: a dry copper smelter (its state marks the kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copper_smelter: Option<CopperSmelterState>,
@@ -2375,6 +2406,8 @@ pub enum WorksRefusal {
     NoMercury,
     NoVermilion,
     InvalidMercuryWorks,
+    /// MET6: settings of a silver patio works out of range, or a works that is not one.
+    InvalidSilverPatio,
     /// MET1d-2: no pig iron in the warehouse.
     NoPigIron,
     /// MET1d-2b: no slag in the warehouse to dispose of.
@@ -2576,6 +2609,7 @@ impl WorksRefusal {
             Self::NoMercury => "no_mercury",
             Self::NoVermilion => "no_vermilion",
             Self::InvalidMercuryWorks => "invalid_mercury_works",
+            Self::InvalidSilverPatio => "invalid_silver_patio",
             Self::NoPigIron => "no_pig_iron",
             Self::InvalidBatch => "invalid_batch",
             Self::InvalidKiln => "invalid_kiln",
@@ -4126,6 +4160,13 @@ impl RegionalIndustry {
                     vermilion_share: 0.0,
                     practice: 1,
                 }),
+                silver_patio: if kind == WorksKind::SilverPatioWorks {
+                    Some(SilverPatioState::new(
+                        WorksSettings::bundled()?.silver_patio.input(),
+                    ))
+                } else {
+                    None
+                },
                 lead_blast: (kind == WorksKind::LeadBlastFurnaceWorks)
                     .then(LeadBlastState::default),
                 copper_smelter: (kind == WorksKind::CopperSmelterWorks)
@@ -5298,6 +5339,7 @@ impl RegionalIndustry {
                     WorksKind::BronzeFoundry => self.bronze_foundry_ready()?,
                     WorksKind::TinplateWorks => self.tinplate_works_ready()?,
                     WorksKind::MercuryWorks => self.mercury_works_ready()?,
+                    WorksKind::SilverPatioWorks => self.silver_patio_ready(&works)?,
                     WorksKind::UraniumWorks | WorksKind::MonaziteWorks | WorksKind::RadiumRoom => {
                         self.nuc1_works_ready(&works)?
                     }
@@ -5432,6 +5474,9 @@ impl RegionalIndustry {
                                     )?,
                                     WorksKind::MercuryWorks => self.mercury_works_day(
                                         settings, &works, next_day, emissions, at,
+                                    )?,
+                                    WorksKind::SilverPatioWorks => self.silver_patio_day(
+                                        settings, &mut works, next_day, emissions, at,
                                     )?,
                                     WorksKind::LeadBlastFurnaceWorks => self.lead_blast_day(
                                         settings, &mut works, next_day, emissions, at,
@@ -5907,6 +5952,7 @@ impl RegionalIndustry {
             bronze_foundry: None,
             tinplate: None,
             mercury: None,
+            silver_patio: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -6018,6 +6064,7 @@ impl RegionalIndustry {
                 bronze_foundry: None,
                 tinplate: None,
                 mercury: None,
+                silver_patio: None,
                 lead_blast: None,
                 copper_smelter: None,
                 silver_refinery: None,
@@ -6155,6 +6202,7 @@ impl RegionalIndustry {
             bronze_foundry: None,
             tinplate: None,
             mercury: None,
+            silver_patio: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,
@@ -6374,6 +6422,14 @@ impl RegionalIndustry {
         for st in self.works.values().filter_map(|w| w.chlor_alkali.as_ref()) {
             held.add_lot(&st.anodes)?;
         }
+        // MET6: the heaps of the silver patio works in work.
+        for st in self.works.values().filter_map(|w| w.silver_patio.as_ref()) {
+            for torta in &st.tortas {
+                for lot in [&torta.ore, &torta.salt, &torta.vitriol, &torta.mercury] {
+                    held.add_lot(lot)?;
+                }
+            }
+        }
         for st in self.works.values().filter_map(|w| w.ammonia.as_ref()) {
             held.add_lot(&st.catalyst)?;
         }
@@ -6500,6 +6556,10 @@ impl RegionalIndustry {
                     && (w.kind == WorksKind::SilverRefinery) == w.silver_refinery.is_some()
                     && (w.kind == WorksKind::MercuryWorks) == w.mercury.is_some()
                     && w.mercury.as_ref().is_none_or(MercuryWorksState::validate)
+                    && (w.kind == WorksKind::SilverPatioWorks) == w.silver_patio.is_some()
+                    && w.silver_patio
+                        .as_ref()
+                        .is_none_or(SilverPatioState::validate)
                     && (w.kind == WorksKind::ShaleRetortWorks) == w.shale_retort.is_some()
                     && (w.kind == WorksKind::RubberWorks) == w.rubber.is_some()
                     && (w.kind == WorksKind::PowderMagazine) == w.magazine.is_some()
@@ -6675,6 +6735,9 @@ impl RegionalIndustry {
             }
             if let Some(hold_up) = w.furnace.as_ref().and_then(|f| f.hold_up.as_ref()) {
                 hold_up.validate(e).map_err(error)?;
+            }
+            if let Some(patio) = &w.silver_patio {
+                patio.validate_lots(e)?;
             }
         }
         for (item, lot) in &self.works_store {
@@ -7086,6 +7149,7 @@ impl RegionalIndustry {
             bronze_foundry: None,
             tinplate: None,
             mercury: None,
+            silver_patio: None,
             lead_blast: None,
             copper_smelter: None,
             silver_refinery: None,

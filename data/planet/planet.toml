@@ -205,7 +205,7 @@ position_km = { x = 350, z = -400 }
 population = 9000
 climate_zone = "dry_subhumid"
 geology = [["Volcanic", 65], ["Sandstone", 20], ["Alluvium", 15]]
-resources = ["hot_spring_water", "native_sulfur", "pumice", "mercury_ore"]
+resources = ["hot_spring_water", "native_sulfur", "pumice", "mercury_ore", "silver_ore"]
 [slots.generation]
 floor_elevation_mm = 900000
 mean_temperature_millikelvin = 286150

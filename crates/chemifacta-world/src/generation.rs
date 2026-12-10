@@ -540,6 +540,10 @@ const CASSITERITE_COMPANIONS: [(Substance, u64); 2] = [
 ];
 /// MET5 (provisional): pyrite of the mercury ore, ppm of the deposit mass.
 const CINNABAR_COMPANIONS: [(Substance, u64); 1] = [(Substance::FeS2, 20_000)];
+/// MET6 (provisional): chlorargyrite of the oxidised zone (about 15 % of the silver) and pyrite of
+/// the silver ore, ppm of the deposit mass.
+const ACANTHITE_COMPANIONS: [(Substance, u64); 2] =
+    [(Substance::Chlorargyrite, 300), (Substance::FeS2, 20_000)];
 
 /// W1 coastal port (provisional): limestone cliffs on the eastern coast and a
 /// small, thinner inland coal measure.
@@ -604,7 +608,7 @@ pub const MONAZITE_PARTS: [(Substance, u64); 4] = [
 
 /// W1.2 volcanic field (provisional): fumarolic native sulfur at shallow depth
 /// and a surface pumice bed (fixed oxide composition, see PUMICE_PPM).
-const VOLCANIC_DEPOSITS: [DepositRule; 3] = [
+const VOLCANIC_DEPOSITS: [DepositRule; 4] = [
     deposit(
         Mineral::NativeSulfur,
         2_000,
@@ -633,6 +637,20 @@ const VOLCANIC_DEPOSITS: [DepositRule; 3] = [
             (20_000, 70_000),
         ),
         &CINNABAR_COMPANIONS,
+    ))),
+    // MET6 (provisional): epithermal silver vein, Ag2S 0.10-0.30 % (the ores worked by the patio
+    // process held 0.09-0.23 % silver, Schnabel 1898 p.633), 0.5-2 Mt. Drawn from the own stream
+    // after the cinnabar, so the older deposits keep their values.
+    apart(own_stream(with_companions(
+        deposit(
+            Mineral::Acanthite,
+            10_000,
+            110,
+            (18000, 8000),
+            (500_000_000_000, 1_500_000_000_000),
+            (1_000, 2_000),
+        ),
+        &ACANTHITE_COMPANIONS,
     ))),
 ];
 

@@ -109,7 +109,7 @@ fn deposits_follow_geology_and_have_finite_compositions() {
                 Geology::CarbonateHills
             }
             Mineral::Cassiterite => Geology::Sandstone,
-            Mineral::Cinnabar => Geology::Volcanic,
+            Mineral::Cinnabar | Mineral::Acanthite => Geology::Volcanic,
         };
         assert_eq!(region.truth().terrain().geology_at(cell), Some(expected));
         assert!(d.grade_ppm().unwrap() > 0);
