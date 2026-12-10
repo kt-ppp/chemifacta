@@ -83,11 +83,23 @@ impl MercurySettings {
 pub struct MercuryWorksState {
     /// Share of the day's mercury made into vermilion (0 to 1).
     pub vermilion_share: f64,
+    /// ENV2: how the works runs, fixed when it is built: 0 (absent from its save)
+    /// as before, with all the walls-and-joints loss going into the land and the
+    /// vapour into a lot lying in the air; 1: part of the walls' loss leaves as
+    /// vapour into the region's air (the environment).
+    #[serde(default, skip_serializing_if = "is_first_practice")]
+    pub practice: u8,
+}
+
+fn is_first_practice(p: &u8) -> bool {
+    *p == 0
 }
 
 impl MercuryWorksState {
     pub fn validate(&self) -> bool {
-        self.vermilion_share.is_finite() && (0.0..=1.0).contains(&self.vermilion_share)
+        self.vermilion_share.is_finite()
+            && (0.0..=1.0).contains(&self.vermilion_share)
+            && self.practice <= 1
     }
 }
 
@@ -147,10 +159,15 @@ impl RegionalIndustry {
             return Err(refusal(WorksRefusal::InvalidMercuryWorks));
         }
         let works = self.works_mut(id)?;
-        *works
+        let held = works
             .mercury
             .as_mut()
-            .ok_or_else(|| refusal(WorksRefusal::InvalidMercuryWorks))? = state;
+            .ok_or_else(|| refusal(WorksRefusal::InvalidMercuryWorks))?;
+        // The practice is fixed when the works is built (ENV2).
+        *held = MercuryWorksState {
+            practice: held.practice,
+            ..state
+        };
         Ok(())
     }
 
@@ -178,6 +195,7 @@ impl RegionalIndustry {
         let s = &settings.mercury;
         let (v, t) = (values()?, thermo()?);
         let share = works.mercury.as_ref().map_or(0.0, |m| m.vermilion_share);
+        let practice = works.mercury.as_ref().map_or(0, |m| m.practice);
         let rate_kg = works.grams_per_day as f64 / 1000.0;
         let ore = self.draw(ORE_CINNABAR, rate_kg, at.road, at.region, works.position)?;
         let Some(ore_preview) = ore.lot.clone() else {
@@ -247,7 +265,14 @@ impl RegionalIndustry {
             + 2.0 * so2_mol;
         let mut quicksilver_mol = roast.quicksilver.hg;
         let mut residue = roast.residue_lot(&origin);
-        let to_land_mol = roast.to_walls_mol + roast.soot.hg;
+        // ENV2 (practice 1): part of the walls-and-joints loss leaves as vapour into
+        // the air with what escaped the condenser; the rest soaks into the land.
+        let walls_air_mol = if practice >= 1 {
+            roast.to_walls_mol * v.roast.walls_to_air
+        } else {
+            0.0
+        };
+        let to_land_mol = roast.to_walls_mol - walls_air_mol + roast.soot.hg;
         let mut vermilion_lot = None;
         let mut vermilion_kg = 0.0;
         let mut unmodelled = roast.unmodelled.clone();
@@ -297,13 +322,19 @@ impl RegionalIndustry {
         self.burn_fuel(works, KilnFuel::Coal, &coal, day, emissions)?;
 
         let hg_kg = kg_per_mol("Hg")?;
-        let to_air = metal(
-            roast.vapour_to_air_mol,
-            mercury::QUICKSILVER_RECORD,
-            &origin,
-        );
-        let to_air_kg = roast.vapour_to_air_mol * hg_kg;
-        if roast.vapour_to_air_mol > 0.0 {
+        let vapour_mol = roast.vapour_to_air_mol + walls_air_mol;
+        let to_air = metal(vapour_mol, mercury::QUICKSILVER_RECORD, &origin);
+        let to_air_kg = vapour_mol * hg_kg;
+        if practice >= 1 && vapour_mol > 0.0 {
+            // The vapour is a gas of the region's air: it goes to the environment.
+            self.emit_flue(
+                works,
+                "mercury-works-vapour",
+                kilns::gas_list(&BTreeMap::from([("Hg".to_string(), vapour_mol)]))?,
+                day,
+                emissions,
+            )?;
+        } else if vapour_mol > 0.0 {
             self.release_lot(
                 works.id,
                 "mercury-works-vapour",

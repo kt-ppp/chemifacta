@@ -105,7 +105,7 @@ mod resin;
 mod resin_own;
 pub use ferm::{
     AdvMake, AluminaSetting, AnodeSetting, FermLimit, FermPlant, FermRecord, FermState,
-    FermWorksSettings, FluorideSetting, PreMethod, ferm_crew,
+    FermWorksSettings, FluorideSetting, LeakSafety, PreMethod, ferm_crew,
 };
 pub use resin::{
     PhenolicSetting, ResinLimit, ResinMerchantSettings, ResinPlant, ResinRecord, ResinState,
@@ -130,6 +130,7 @@ mod copper_refinery;
 mod copper_smelter;
 mod lead_blast;
 mod lead_reverberatory;
+mod leaks;
 mod mercury_works;
 mod nuc1;
 mod silver_parkes;
@@ -149,6 +150,10 @@ pub use copper_smelter::{
 pub use lead_blast::{FluxRatios, IronFlux, LeadBlastRecord, LeadBlastState, LeadSlagCheck};
 pub use lead_reverberatory::{
     LeadReverberatoryRecord, LeadReverberatorySettings, LeadReverberatoryState,
+};
+pub use leaks::{
+    ChlorosilaneLeakEvent, HfLeak, LeakSafeguard, LeakSettings, chlorosilane_leak_roll,
+    fluoride_leak_roll,
 };
 pub use mercury_works::{MercuryRecord, MercurySettings, MercuryWorksState};
 pub use nuc1::{
@@ -3813,6 +3818,13 @@ impl RegionalIndustry {
         let position = quote.position;
         let grams_per_day = quote.grams_per_day;
         let mut next = self.clone();
+        // ENV2: the first nuclear works of a game with nothing nuclear yet.
+        if matches!(
+            kind,
+            WorksKind::UraniumWorks | WorksKind::MonaziteWorks | WorksKind::RadiumRoom
+        ) {
+            next.start_radon_to_air();
+        }
         let mut account = economy.clone();
         account.expense_in(
             LedgerCategory::Construction,
@@ -4109,7 +4121,11 @@ impl RegionalIndustry {
                 lead_reverberatory: (kind == WorksKind::LeadReverberatoryWorks)
                     .then(LeadReverberatoryState::default),
                 zinc_smelter: (kind == WorksKind::ZincSmelterWorks).then(ZincSmelterState::default),
-                mercury: (kind == WorksKind::MercuryWorks).then(MercuryWorksState::default),
+                // ENV2: a new works runs with the walls' loss partly to the air.
+                mercury: (kind == WorksKind::MercuryWorks).then_some(MercuryWorksState {
+                    vermilion_share: 0.0,
+                    practice: 1,
+                }),
                 lead_blast: (kind == WorksKind::LeadBlastFurnaceWorks)
                     .then(LeadBlastState::default),
                 copper_smelter: (kind == WorksKind::CopperSmelterWorks)
@@ -5194,6 +5210,8 @@ impl RegionalIndustry {
             self.buy_nitre(funds, charges)?;
             // NUC1d-2: a day of decay of the lots that have nuclides.
             self.decay_nuclide_lots()?;
+            // ENV2: and the radon of the lots in the open goes to the air.
+            self.exhale_radon(next_day)?;
         }
         if self.works.is_empty() {
             return Ok(());

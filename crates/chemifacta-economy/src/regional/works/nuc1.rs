@@ -267,7 +267,8 @@ pub struct Nuc1Disposal {
     /// The distance the dose rate of a site is given at, m.
     pub site_distance_m: f64,
     /// The share of the radon the radium of a site makes that leaves the ground
-    /// (the emanation of an uncovered heap) [暫定]; a record, not moved.
+    /// (the emanation of an uncovered heap) [暫定]. ENV2: also the share of the
+    /// radon that a lot on the land gives to the air (a game with `radon_to_air`).
     pub emanation: f64,
 }
 
@@ -763,6 +764,8 @@ impl RegionalIndustry {
             taken = rest;
             let (up, fallen) = dust.split(safety.dust_air_share).map_err(error)?;
             let air_kg = kg_of(&up)?;
+            let mut up = up;
+            self.strip_stack_radon(works.id, "nuc1-dust-stack", pos, &mut up, day)?;
             self.release_lot(works.id, "nuc1-dust-stack", ReleaseTo::Air, pos, up, day)?;
             let mut accident = self.drop_on_floor(works.id, pos, fallen, day)?;
             accident.kind = IncidentKind::RadioactiveDust;
@@ -857,8 +860,9 @@ impl RegionalIndustry {
             liquor_kg += kg_of(&lot)?;
             self.store_add_at(RADIOACTIVE_LIQUOR, lot, Some(pos))?;
         }
-        for lot in gases {
+        for mut lot in gases {
             gas_kg += kg_of(&lot)?;
+            self.strip_stack_radon(works.id, "nuc1-stack", pos, &mut lot, day)?;
             self.release_lot(works.id, "nuc1-stack", ReleaseTo::Air, pos, lot, day)?;
         }
         record.nuc = Some(NucRecord {
@@ -1182,6 +1186,114 @@ impl RegionalIndustry {
     /// One day of decay of every lot that has nuclides (the warehouse and the
     /// released lots). The elements that come into being are inputs of the
     /// account and those that are gone are `decayed`.
+    /// ENV2: the day's radon of the lots that lie in the open goes to the
+    /// region's air (the environment's radon ledger). What a lot in the air
+    /// holds leaves whole; what a lot on the land holds leaves at the rate that
+    /// makes the share `emanation` of what its radium makes leave: the lot
+    /// loses radon to the air at `kappa = e * lambda / (1 - e)` and decays at
+    /// `lambda`, so that at balance `kappa / (kappa + lambda) = e` [estimate].
+    /// Only the radon-222 goes; the lots keep their other nuclides. A save that
+    /// has not turned it on (`radon_to_air`) keeps its radon in the lots.
+    pub(super) fn exhale_radon(&mut self, day: u64) -> Result<()> {
+        if !self.radon_to_air {
+            return Ok(());
+        }
+        let t = tables()?;
+        let lambda = t
+            .nuclides
+            .get("Rn-222")
+            .map_err(error)?
+            .decay_constant()
+            .ok_or_else(|| error("radon is stable"))?;
+        let e = WorksSettings::bundled()?.nuc1.disposal.emanation;
+        if !(0.0..1.0).contains(&e) {
+            return Err(error("radon emanation outside 0 to 1"));
+        }
+        let kappa = e * lambda / (1.0 - e);
+        let land_share = -(-kappa * 86_400.0).exp_m1();
+        let keys: Vec<String> = self
+            .works_released
+            .iter()
+            .filter(|(_, r)| r.lot.nuclides.is_some())
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in keys {
+            let share = match self.works_released[&key].release {
+                ReleaseTo::Air => 1.0,
+                ReleaseTo::Land => land_share,
+                ReleaseTo::River => continue,
+            };
+            let r = self.works_released.get_mut(&key).expect("released lot");
+            let atoms = r.lot.take_radon(&t.nuclides, share).map_err(error)?;
+            let (works, port, position) = (r.works, r.port.clone(), r.position);
+            self.book_radon(day, works, &port, position, atoms);
+        }
+        Ok(())
+    }
+
+    /// ENV2: the radon a lot that goes up a stack carries leaves with it.
+    pub(super) fn strip_stack_radon(
+        &mut self,
+        works: u64,
+        port: &str,
+        position: Position,
+        lot: &mut Lot,
+        day: u64,
+    ) -> Result<()> {
+        if !self.radon_to_air {
+            return Ok(());
+        }
+        let atoms = lot.take_radon(&tables()?.nuclides, 1.0).map_err(error)?;
+        self.book_radon(day, works, port, position, atoms);
+        Ok(())
+    }
+
+    /// ENV2: radon atoms into the environment's day (merged by place and port)
+    /// and, as elements, into the works' account as emitted.
+    fn book_radon(&mut self, day: u64, works: u64, port: &str, position: Position, atoms: u128) {
+        if atoms == 0 {
+            return;
+        }
+        self.works_account.emitted.add_elements(&BTreeMap::from([(
+            "Rn".to_owned(),
+            atoms as f64 / AVOGADRO,
+        )]));
+        let port = format!("radon:{port}");
+        if let Some(r) = self
+            .radon_today
+            .iter_mut()
+            .find(|r| r.facility_id == works && r.port == port)
+        {
+            r.atoms += atoms;
+            return;
+        }
+        self.radon_today
+            .push(chemifacta_environment::RadonEmission {
+                day,
+                facility_id: works,
+                port,
+                position: chemifacta_environment::Point {
+                    x_m: i64::from(position.x_m),
+                    z_m: i64::from(position.z_m),
+                },
+                atoms,
+            });
+    }
+
+    /// ENV2: radon goes to the air from the first nuclear works of a game that
+    /// holds nothing nuclear yet.
+    pub(super) fn start_radon_to_air(&mut self) {
+        let nuclear = self.works.values().any(|w| w.nuc.is_some())
+            || self.works_store.values().any(|l| l.nuclides.is_some())
+            || self
+                .works_released
+                .values()
+                .any(|r| r.lot.nuclides.is_some());
+        if !nuclear {
+            self.radon_to_air = true;
+        }
+    }
+
     pub(super) fn decay_nuclide_lots(&mut self) -> Result<()> {
         let any = self.works_store.values().any(|l| l.nuclides.is_some())
             || self

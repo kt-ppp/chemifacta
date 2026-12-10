@@ -468,6 +468,10 @@ func notice_lines(today_only: bool = false) -> Array:
 				head = tr("planet.notice.incident_radioactive_spill") % [int(notice.get("day", 0)), reg, cause]
 			elif fkind == "radioactive_dust":
 				head = tr("planet.notice.incident_radioactive_dust") % [int(notice.get("day", 0)), reg, cause]
+			elif fkind == "chlorosilane_leak":
+				head = tr("planet.notice.incident_chlorosilane_leak") % [int(notice.get("day", 0)), reg, cause]
+			elif fkind == "fluoride_leak":
+				head = tr("planet.notice.incident_fluoride_leak") % [int(notice.get("day", 0)), reg, cause]
 			else:
 				head = tr("planet.notice.incident_mine") % [int(notice.get("day", 0)), reg, cause]
 			var parts: Array[String] = [head]
