@@ -95,8 +95,9 @@ Schairer & Bowen（K₂O–Al₂O₃–SiO₂ の相図）などの液相線は�
 | **GEO1d-1** | 物質：長石・白雲母・ムライトの台帳の記録・USGS の値・`Species`、花崗岩の背景組成を実際の鉱物に | 台帳の検査、標準生成エンタルピーの反応熱（カオリナイト→ムライト＋SiO₂＋H₂O の +444 kJ/3 mol）、花崗岩の踏査、決定論、種 8141 の鉱床が動かない |
 | **GEO1d-2** | 素地の焼成の中核（`core/porcelain/`、`data/porcelain/porcelain.toml`）：配合・焼成・液相・気孔・過焼成、元素の保存 | 保存、決定論、適用範囲外の拒否、低温で多孔・高温で緻密・長石が少ないと多孔 |
 | **GEO1d-3a**（済） | 釉、実験台（`Lab`）の操作、`Lot` の状態 | 台の再生の一致、保存と読み直し、n2d・w2 |
-| **GEO1d-3b**（未） | Godot の境界（`ceramics_session`）、画面（仮の文）、研究の作業の列・研究ノート | 台の再生、Godot の陶磁器の試験 |
-| **GEO1d-4**（別） | 資源（花崗岩・ペグマタイトの長石の鉱床）、鉱山・倉庫、ECON の値段、磁器の窯・立地の比較 | 地質と鉱床の整合、価格の出典 |
+| **GEO1d-3b**（済） | Godot の境界（`ceramics_session`）、画面（仮の文）、研究の作業の列・研究ノート | 台の再生、Godot の陶磁器の試験 |
+| **GEO1d-4**（済：資源・値段） | 資源（花崗岩のペグマタイトの長石の鉱床）、鉱山・倉庫、ECON の値段 | 地質と鉱床の整合、種 8141 の鉱床、古いセーブ、価格の出典 |
+| **GEO1d-5**（別・未） | 磁器の窯（工業の窯の型）、立地の比較。大きいので分けた | 素地の焼成の模型を使う窯の収支、保存則 |
 
 ## 6. 質問（Orca で送る）
 
@@ -142,12 +143,46 @@ NIST T310（OCR）の見かけ気孔率：vitreous china の素地はコーン 9
 | 台帳・画面の文 | `python3 tools/check-ledger.py`：PASS（2709 記録・133 出典）。`python3 tools/check-ui-text.py`：PASS（7317 鍵・未登録の日本語 0） |
 | Godot | `tools/test-godot.sh --only n2d,w2`：N2D PASS 635 checks（陶磁器の実験台を含む）、W2 PASS 88 checks |
 
-### 7.5 残り・次の段階
-- **GEO1d-3b（画面）**：陶磁器の実験台の画面（`ceramics_panel.gd`・`ceramics_session.rs` の `Side` に磁器の台を足し、研究の作業の列と研究ノートに載せる）。**今回は作っていない**。足す文（台の名前・操作のボタン・観察の文・吸水試験の読み・釉の説明・断りの文）は、コーディネーターが「（仮）」つきで書く TODO。
-- **GEO1d-4**（別）：資源（花崗岩・ペグマタイトの長石の鉱床と `ResourceKind`）、鉱山・倉庫、ECON の値段（出典つき）、磁器の窯と立地の比較。値段は出典が無ければ [暫定] と書く。
-- 長石の溶融の液相線（K₂O–Al₂O₃–SiO₂）は読んでおらず [未確認]。公有の出典（NIST の磁器・長石の報告など）が見つかれば、`melt.start_k`・`full_k` を出典つきに置き換えられる。
+### 7.5 GEO1d-3b・4 の実装（2026-12-11）
+
+**GEO1d-3b（画面）**
+- 境界 `ceramics_session.rs`：`Side::Porcelain`（鍵の接頭 `por`、JSON の種類 `porcelain`）。`CeramicsFile` に `porcelain`（台の記録）・`porcelain_claim`（主張）を足したが、どちらも空なら JSON に出ない（古い保存はバイトが変わらない）。操作の列は `body`・`glaze_mix`・`fire_body`・`fire_glaze`・`observe_porcelain`・`weigh_porcelain`・`absorption`。`public_state` に `porcelain`（ロット・素地・釉・今の焼いた素地・見た目・量った値・吸水の 2 回の読みと %）。**モデルの数（液相の割合・気孔など）は渡さない**（試験 `porcelain_round_shows_readings_and_looks_but_no_model_numbers`）。断りの文は `ceramics_porcelain.rs::refusal` の符号（short・kiln_range・bloats・too_much_glaze・not_glazable・unsupported・no_piece・no_body・no_glaze・occupied）。
+- 研究の作業の列：`PlayerOperation` に `AddToBody`・`AddToGlaze`・`FireBody`・`GlazePiece`・`ObservePorcelain`・`TestAbsorption`（読むだけの 2 つは READ、量る 2 つは Moving、焼く 2 つは Making）。研究ノートの方法名は `saved.rs`（`PORCELAIN_FIRE`「素地の焼成（{temperature} ℃、{minutes} 分）」・`PORCELAIN_GLAZE`「釉の焼成…」・`PORCELAIN_ABSORPTION`「磁器の吸水の試験」）。保存の原文は固定の日本語で、画面では `saved_text.gd` が下の鍵（仮）に写す。`docs/text/inline-exceptions.json` に `saved_gd` 5 件。
+- 画面 `ceramics_panel.gd`：3 つめの切り替え「磁器」。左：素地の配合（カオリン 500・珪石 250・カリ長石 250・ソーダ長石・雲母・白亜の各行、既定は g）と釉の配合、倉庫の材料（長石の行はペグマタイトの鉱石、珪石の行は川砂）から選べる。中央：素地を焼く（既定 1000 ℃・180 分）・釉を焼く（既定 1300 ℃・120 分）・観察・量る・吸水の試験。結果欄：見た目の文、量った値、吸水の 2 回の読みと吸水率。**見た目の整え（重なり・幅）はしていない**。
+- 試験：Rust `ceramics` 5（磁器 2＋ガラス・石灰 3）、Godot `sandbox-1`（陶磁器の部分に磁器の往復を追加）。
+
+**GEO1d-4（資源・値段）**
+- 地質・鉱床：`Mineral::Pegmatite`（母岩は花崗岩、主成分は微斜長石）。`COAST_DEPOSITS` の**末尾**（砂錫の後）に独自の乱数列で追加（`own_stream`・`apart`）したので、**既存の鉱床の乱数も位置も動かない**。長石 55〜75 %（カリ長石：曹長石 = 3：1）、残りは石英 75 %・白雲母 25 %、質量 0.2〜0.6 Mt、地表（深さ 0）。いずれも **[暫定・簡略化]**（実際のペグマタイトは小さく、組成は不規則）。新しい世界だけ：古いセーブは鉱床を保存しているので増えない。ペグマタイトの「隠し」の規則は他の鉱床と同じ（踏査・探査で初めて分かる）。
+- `ResourceKind::FeldsparOre`（地域 2 の資源一覧に追加）。古いセーブの資源一覧の検証は `before_geo1d` の分岐で通す。
+- 鉱山：`mine.rs` に `lot_supported`・`lots_only`・`mining_method`（露天）、鉱石のロット `material.pegmatite_ore`（台帳 `geo1d.toml`）、成分は微斜長石・曹長石・白雲母を磁器の台が受ける `Component::Phase` に、`ANALYSED_SUBSTANCES` に 3 物質。踏査の名前は `RUST_WORLD_MINERAL_PEGMATITE`（仮）、資源の名前は `planet.resource.feldspar_ore`（仮）。
+- 値段：`data/economy/ceramic-raw-markets.toml`（新）と ECON の台帳 `price-eras.toml` に `crude_feldspar`（0.607 銀/kg）・`ground_feldspar`（1.087 銀/kg）。出典は Bastin 1910, USGS Bulletin 420 p.21（頁の画像で数字を確認。公有）：コネチカットの粗長石 No.2 3.50〜4.00 ドル/long ton、粉砕 No.2 5.50〜6.50 ドル/short ton、中央値を金平価 164.39 で換算。**[推算・暫定]**（`method = pending`、基準の時代の価格は未取得）。この値段を読む市場はまだ無い（磁器の窯が来てから）。
+
+**GEO1d-3b・4 で確かめたこと**
+| 項目 | 結果 |
+|---|---|
+| 古いセーブのバイト一致 | 基準 `8878c497`（main）の一時の作業ツリーを `/dev/shm` に作り（別の target、増分なし）、種 8141 の世界（地域 2・3 を調査し開設、地域 2 の錫石鉱山と地域 3 の炭鉱を建てて採掘）を 2 日目と 27 日目に保存。今の版で 2 日目のセーブを読み（台帳の内容のハッシュ `ff0357bf…` → `ed16158c…` は置き換え）、**往復でバイト一致**、25 日進めて**基準の 27 日目のセーブと完全に一致（2,742,909 バイト）**。古い世界にペグマタイトは無く、今の新しい世界にはある。一時の試験・作業ツリー・target は消した |
+| 種 8141 の既存の鉱床 | `met5_deposits::the_older_deposits_of_the_default_seed_stay_where_they_were`（全地域の既存の鉱床の FNV を、新しい鉱床を除いて照合）が通る。新しい鉱床は砂錫の後の独自の乱数列 |
+| 隠し鉱床の規則・地質 | `geo1d4_pegmatite`：300 の種と 3 つの特別な種で、ペグマタイトは 1 個、花崗岩の上、ほかの鉱床と重ならず、中心を踏査すると見つかる。ほかの地域には無い。w4 の基準（`w4-6-regions.json`）は地域 2 の鉱床・報告・初期質量の差だけを再生成（`PROC5_W4_SNAPSHOT`）し、他の部分は変わらない |
+| 試験（触った所） | planet `geo1d4_pegmatite` 2・`geo1_granite` 5・`met5_deposits`・`met6_deposits`・`regions_w1_2`・`w4`・`w4_1`・`mine1`・`world`、world `region`、economy lib `mine` 28・`econ3_price_eras` 4、lab `geo1d_porcelain` 3（測定の時刻の検査を追加）、research lib＋`work::` 37、godot lib `ceramics` 5 |
+| 見つけた誤り | 吸水試験の 2 つの天秤の読みの時刻が、記録の検証（「測定の時刻は工程の時刻と一致」）に合わず、研究の作業の完了で日が進まなくなった（Godot の `sandbox-1` で発見）。2 つとも工程の終わりの時刻にして直し、`geo1d_porcelain` に全操作の測定時刻の検査を足した |
+| Godot | `tools/test-godot.sh`：`sandbox-1` PASS（1097 checks、磁器の往復を含む）、`w2` PASS 88（地域 2 の資源の期待値に `feldspar_ore` を足した）、`w3` PASS 647、`n2d` PASS 635 |
+| 台帳・画面の文・書式 | `python3 tools/check-ledger.py` PASS（2710 記録・134 出典）、`python3 tools/check-ui-text.py` PASS（7380 鍵・未登録の日本語 0）、`cargo fmt --all -- --check` 通る |
+
+**液相線の出典（確認）**：Day & Allen, *The Isomorphism and Thermal Properties of the Feldspars*, Carnegie Institution Publ. 31（1905、公有、台帳 `carnegie-pub31-1905`）。天然の微斜長石の粉は約 1000 ℃から焼結、1075 ℃で塊、1150 ℃で軟化、1300 ℃で粘い液（熱の出入りは見えない、p.28）、曹長石は 1100〜1125 ℃で最初のガラス・1200〜1250 ℃でも結晶片が残る（pp.49–51、74）。**溶融は約 150 K に広がりゆっくり**。模型の開始 1273 K→全部 1623 K（[暫定]）と順序・幅が合う（合わせ込まない）。NIST の新しいデータベースの値は使っていない。
+
+### 7.6 残り・次の段階
+- **GEO1d-5（磁器の窯・立地）**：工業の窯の型（`data/ceramics/kilns.toml`・`economy/src/regional/works/kilns.rs`）に素地を焼く窯を足し、燃料の熱収支（ガラス窯・石灰窯と同じ流儀）、市場、倉庫の材料から素地を混ぜる流れ、立地の比較（長石の鉱山と粘土・燃料の位置）が要る。planet・economy・godot・画面にまたがり大きいので、**この段階では作らず別の段階に分けた**。
 - 長石・白雲母・ムライトの熱容量は 1400 K・1000 K までで、焼成の熱は評価していない（反応熱は 298.15 K だけ）。
+- 粘土（カオリン）の鉱山は無い（`Mineral::Clay` はロットに未対応）。素地のカオリンは標準の原料から使う。
 
 ## 8. 画面の鍵の一覧（文は「（仮）」）
 
-今回は画面を足していないので、新しい鍵は無い（`check-ui-text.py` が通る）。GEO1d-3b の TODO は 7.5 のとおり。
+GEO1d-3b・4 で足した鍵（文はすべて「（仮）」、`game/text/ja.csv`）：
+
+- 切り替え・名前：`ceramics_panel.tab.porcelain`、`ceramics_panel.name.{kaolin,flint,potash_feldspar,soda_feldspar,mica,whiting,body,glaze,porcelain_piece,pegmatite}`
+- 配合・操作：`ceramics_panel.porcelain.{body,glaze,kaolin,flint,potash_feldspar,soda_feldspar,mica,whiting,weigh_body,weigh_glaze,body_guide,glaze_guide,fire_body,fire_glaze,absorption}`
+- 見たもの：`ceramics_panel.porcelain.observation`、`…condition.{raw,underfired,mature,bloated,slumped}`、`…ring.{dull,clear}`、`…light.{through,blocked}`、`…gloss.{bare,rough,matt,glossy}`、`…absorption_result`、`…predict`
+- 断り：`ceramics_panel.porcelain.refusal.{no_body,no_piece,no_glaze,kiln_range,bloats,too_much_glaze,not_glazable,unsupported,occupied}`
+- 注意書き：`ceramics_panel.porcelain.note.{liquid,absorption,glaze,amount,heat}`
+- 研究ノート（保存の原文を写す表示）：`saved_text.ceramics.{porcelain_fire,porcelain_glaze,porcelain_absorption,prediction_porcelain_mass,rationale_porcelain_mass}`
+- 資源・踏査：`planet.resource.feldspar_ore`、`RUST_WORLD_MINERAL_PEGMATITE`

@@ -11,6 +11,8 @@ fn run(lab: &mut Lab, op: Operation) -> chemifacta_lab::StepResult {
     let expected = operation_seconds(&op).expect("a porcelain operation");
     let r = lab.execute(op).unwrap();
     assert!((lab.state().elapsed_s - before - expected).abs() < 1e-9);
+    // A record's validation needs every measurement to carry the step's own time.
+    assert!(r.measurements.iter().all(|m| m.time_s == r.time_s));
     r
 }
 

@@ -1195,10 +1195,16 @@ static func operation_text(operation: Variant) -> String:
 		"AnnealGlass":
 			if str(data.get("cooling", "")) == "InAir": return str(TranslationServer.translate("ceramics_panel.glass.cool_in_air"))
 			return str(TranslationServer.translate("ceramics_panel.glass.anneal"))
-		"ObserveGlass", "ObserveLime": return str(TranslationServer.translate("ceramics_panel.observe"))
+		"ObserveGlass", "ObserveLime", "ObservePorcelain": return str(TranslationServer.translate("ceramics_panel.observe"))
 		"CalcineLot": return str(TranslationServer.translate("ceramics_panel.lime.calcine"))
 		"SlakeLime": return str(TranslationServer.translate("ceramics_panel.lime.slake"))
 		"AddToMortar": return str(TranslationServer.translate("ceramics_panel.lime.mortar"))
+		# GEO1d-3b 「磁器」: the porcelain bench's buttons.
+		"AddToBody": return str(TranslationServer.translate("ceramics_panel.porcelain.weigh_body"))
+		"AddToGlaze": return str(TranslationServer.translate("ceramics_panel.porcelain.weigh_glaze"))
+		"FireBody": return str(TranslationServer.translate("ceramics_panel.porcelain.fire_body"))
+		"GlazePiece": return str(TranslationServer.translate("ceramics_panel.porcelain.fire_glaze"))
+		"TestAbsorption": return str(TranslationServer.translate("ceramics_panel.porcelain.absorption"))
 		"CureSpecimens": return str(TranslationServer.translate("ceramics_panel.lime.cure"))
 		"TestStrength": return str(TranslationServer.translate("ceramics_panel.lime.test"))
 		# ACID2c 「酸と肥料の実験」: the panel's buttons.
@@ -1440,6 +1446,8 @@ static func observation_text(kind: Variant, vessel: String = "") -> String:
 			return glass_observation_text(vessel_name(vessel), kind[name])
 		if name == "Lime" and kind[name] is Dictionary:
 			return lime_observation_text(vessel_name(vessel), kind[name])
+		if name == "Porcelain" and kind[name] is Dictionary:
+			return porcelain_observation_text(vessel_name(vessel), kind[name])
 		if name == "Fertilizer":
 			return fertilizer_observation_text(vessel_name(vessel), kind[name])
 		# FAT1c: what is seen on the soap bench (lot, hardness test, endpoint at once).
@@ -1547,6 +1555,23 @@ static func glass_observation_text(name: String, seen: Dictionary) -> String:
 			if not bool(seen.get("cracked", false)) and not bool(seen.get("slumped", false)):
 				parts.append(str(TranslationServer.translate("ceramics_panel.glass.cooling.cooled")))
 	return ceramics_line("ceramics_panel.glass.observation", name, parts)
+
+
+const PORCELAIN_CONDITIONS := {"Raw": "ceramics_panel.porcelain.condition.raw", "Underfired": "ceramics_panel.porcelain.condition.underfired",
+	"Mature": "ceramics_panel.porcelain.condition.mature", "Bloated": "ceramics_panel.porcelain.condition.bloated", "Slumped": "ceramics_panel.porcelain.condition.slumped"}
+const PORCELAIN_RINGS := {"Dull": "ceramics_panel.porcelain.ring.dull", "Clear": "ceramics_panel.porcelain.ring.clear"}
+const PORCELAIN_GLOSSES := {"Bare": "ceramics_panel.porcelain.gloss.bare", "Rough": "ceramics_panel.porcelain.gloss.rough",
+	"Matt": "ceramics_panel.porcelain.gloss.matt", "Glossy": "ceramics_panel.porcelain.gloss.glossy"}
+
+
+## GEO1d-3b 「%s：%s。%s。%s。%s。」 (name: state. sound. light. glaze.) of a fired piece.
+static func porcelain_observation_text(name: String, seen: Dictionary) -> String:
+	var parts: Array = []
+	for part in [_seen(PORCELAIN_CONDITIONS, seen.get("condition")), _seen(PORCELAIN_RINGS, seen.get("ring")),
+			str(TranslationServer.translate("ceramics_panel.porcelain.light.through" if bool(seen.get("translucent", false)) else "ceramics_panel.porcelain.light.blocked")),
+			_seen(PORCELAIN_GLOSSES, seen.get("gloss"))]:
+		if not part.is_empty(): parts.append(part)
+	return ceramics_line("ceramics_panel.porcelain.observation", name, parts)
 
 
 ## 「%s：%s。%s。」 of a burnt lot, a slaked lime, a specimen or a strength test.
@@ -1879,13 +1904,22 @@ static func lead_reading_name(operation: Variant, vessel: String) -> String:
 ## CER1c: the ceramics benches' stocks and lots (`cer-melt-4`,
 ## `lime-specimen-9-2` ...), named as the panel names them.
 static func ceramics_vessel(id: String) -> String:
-	if not (id.begins_with("cer-") or id.begins_with("lime-")): return ""
-	var stocks := {"cer-sand": "ceramics_panel.name.sand", "cer-soda-ash": "ceramics_panel.name.soda_ash", "cer-limestone": "ceramics_panel.name.limestone",
+	if not (id.begins_with("cer-") or id.begins_with("lime-") or id.begins_with("por-")): return ""
+	var stocks := {"por-kaolin": "ceramics_panel.name.kaolin", "por-flint": "ceramics_panel.name.flint", "por-potash-feldspar": "ceramics_panel.name.potash_feldspar",
+		"por-soda-feldspar": "ceramics_panel.name.soda_feldspar", "por-mica": "ceramics_panel.name.mica", "por-whiting": "ceramics_panel.name.whiting","cer-sand": "ceramics_panel.name.sand", "cer-soda-ash": "ceramics_panel.name.soda_ash", "cer-limestone": "ceramics_panel.name.limestone",
 		"cer-cullet": "ceramics_panel.name.cullet", "lime-limestone": "ceramics_panel.name.limestone", "lime-clayey-limestone": "ceramics_panel.name.clayey_limestone",
 		"lime-quicklime": "ceramics_panel.name.quicklime", "lime-hydrate": "ceramics_panel.name.slaked_lime", "lime-sand": "ceramics_panel.name.lime_sand", "lime-water": "ceramics_panel.name.water"}
 	if stocks.has(id): return str(TranslationServer.translate(stocks[id]))
 	var parts := id.split("-")
 	if parts.size() < 3: return ""
+	# GEO1d-3b: the porcelain bench's body, glaze and piece (its `piece` is not the glass's).
+	if parts[0] == "por":
+		match parts[1]:
+			"body": return str(TranslationServer.translate("ceramics_panel.name.body"))
+			"glaze": return str(TranslationServer.translate("ceramics_panel.name.glaze"))
+			"piece": return str(TranslationServer.translate("ceramics_panel.name.porcelain_piece"))
+			"field": return str(TranslationServer.translate("metallurgy_panel.name.field_sample"))
+		return ""
 	match parts[1]:
 		"batch": return str(TranslationServer.translate("ceramics_panel.glass.batch"))
 		"melt": return str(TranslationServer.translate("metallurgy_panel.name.crucible"))

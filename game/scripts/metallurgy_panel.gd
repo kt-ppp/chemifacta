@@ -114,6 +114,8 @@ const MATERIALS := {
 	"material.desilvered_lead": "metallurgy_panel.zn.name.desilvered",
 	"material.parkes_retort_bullion": "metallurgy_panel.zn.name.retort_bullion",
 	"material.dezincing_skimmings": "metallurgy_panel.zn.name.skimmings",
+	# GEO1d-4: the dug pegmatite (the ceramics panel's name).
+	"material.pegmatite_ore": "ceramics_panel.name.pegmatite",
 	# MET5S: the tin and mercury lots.
 	"material.tin_ore": "metallurgy_panel.tin.name.lode",
 	"material.stream_tin": "metallurgy_panel.tin.name.stream",

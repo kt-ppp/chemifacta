@@ -444,8 +444,10 @@ impl Lab {
             .get(BALANCE)
             .ok_or_else(|| LabError::MissingEquipment(BALANCE.into()))?
             .clone();
-        let start = b.elapsed_s;
-        for (value, at) in [(dry, start), (wet, start + ABSORPTION_TEST_S)] {
+        // Both readings carry the time the step ends (the report's time, which a record's
+        // validation requires of every measurement of the step).
+        let at = b.elapsed_s + ABSORPTION_TEST_S;
+        for value in [dry, wet] {
             r.measurements.push(crate::instruments::measure(
                 value,
                 Unit::Kilogram,

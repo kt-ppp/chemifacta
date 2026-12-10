@@ -89,7 +89,7 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // and internal water changed (85 parts with their parents); the economy, the
     // regions' worlds and the factories are byte-identical. Old saves have no
     // `hard_water` and load and run byte for byte (docs/process/FIX10.md).
-    // ECON4d re-pin (base main 34c6872d): a new planet adopts the new methods of
+    // GEO1d-4 re-pin (pegmatite of region 2 added): a new planet adopts the new methods of
     // the basic chemicals, so the economy's command and state, the slot table (the
     // price link of the bleaching powder market) and each region's basic index
     // differ; an old save loads and runs byte for byte (docs/process/ECON4.md 10).
@@ -143,7 +143,7 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // mass inventory changed; checked against the base commit's save, and an
     // old save loads and runs 33 days byte for byte (ledger hash aside).
     if let Some(path) = std::env::var_os("PROC5_W4_SNAPSHOT") {
-        let manifest = serde_json::json!({"revision":"ECON4d re-pin (base main 34c6872d)","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
+        let manifest = serde_json::json!({"revision":"GEO1d-4 re-pin (pegmatite of region 2 added)","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
         std::fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
     }
     assert_same_parts(&expected_parts(), &legacy);

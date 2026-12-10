@@ -98,6 +98,11 @@ pub const LIME_SLAKE: &str = "消化";
 pub const LIME_MOULD: &str = "モルタルの成形（{shape}、{count} 本）";
 pub const LIME_CURE: &str = "養生（{place}、{days} 日）";
 pub const LIME_TEST: &str = "強度の試験（{mode}）";
+/// GEO1d-3b: the methods of the porcelain bench's records (TODO text until the coordinator
+/// writes it). `{temperature}` and `{minutes}` are whole numbers (℃, minutes).
+pub const PORCELAIN_FIRE: &str = "素地の焼成（{temperature} ℃、{minutes} 分）";
+pub const PORCELAIN_GLAZE: &str = "釉の焼成（{temperature} ℃、{minutes} 分）";
+pub const PORCELAIN_ABSORPTION: &str = "磁器の吸水の試験";
 
 fn whole(value: f64) -> String {
     format!("{value:.0}")
@@ -154,6 +159,26 @@ pub fn lime_cure(place: &str, days: f64) -> String {
 
 pub fn lime_test(mode: &str) -> String {
     chemifacta_core::saved_text::fill(LIME_TEST, &[("mode", mode)])
+}
+
+pub fn porcelain_fire(temperature_c: f64, minutes: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        PORCELAIN_FIRE,
+        &[
+            ("temperature", &whole(temperature_c)),
+            ("minutes", &whole(minutes)),
+        ],
+    )
+}
+
+pub fn porcelain_glaze(temperature_c: f64, minutes: f64) -> String {
+    chemifacta_core::saved_text::fill(
+        PORCELAIN_GLAZE,
+        &[
+            ("temperature", &whole(temperature_c)),
+            ("minutes", &whole(minutes)),
+        ],
+    )
 }
 
 /// ACID2c (acid2c-screens.md 研究ノート): the methods of the acids and

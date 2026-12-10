@@ -474,7 +474,17 @@ pub fn operation_facts(op: &P) -> OperationFacts {
         P::MeltBatch { batch, melt, .. } => f(Making).samples([batch]).products([melt]),
         P::FormGlass { melt, piece, .. } => f(Making).samples([melt]).products([piece]),
         P::AnnealGlass { piece, .. } => f(Making).samples([piece]).products([piece]),
-        P::ObserveGlass { lot } | P::ObserveLime { lot } => f(READ).samples([lot]),
+        P::ObserveGlass { lot } | P::ObserveLime { lot } | P::ObservePorcelain { lot } => {
+            f(READ).samples([lot])
+        }
+        P::AddToBody { from, body, .. } => f(Moving).samples([from]).products([body]),
+        P::AddToGlaze { from, glaze, .. } => f(Moving).samples([from]).products([glaze]),
+        P::FireBody { body, piece, .. } => f(Making).samples([body]).products([piece]),
+        P::GlazePiece { piece, glaze, .. } => f(Making)
+            .samples([piece])
+            .reagents([glaze])
+            .products([piece]),
+        P::TestAbsorption { lot } => f(READ).samples([lot]),
         P::CalcineLot {
             charge, product, ..
         } => f(Making).samples([charge]).products([product]),

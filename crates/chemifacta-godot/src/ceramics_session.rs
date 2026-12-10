@@ -27,9 +27,11 @@ use chemifacta_core::{
         mortar::Shape,
         slake::SlakeSettings,
     },
+    porcelain::FireSettings,
 };
 use chemifacta_lab::{
     ExperimentRecord, Lab, LabError, Measurement, ObservationKind, Operation, glass, lime,
+    porcelain,
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -51,6 +53,22 @@ const SLAB_M: [f64; 2] = [0.008, 0.038];
 /// material, never the lot's composition).
 const GLASS_ROLES: [&str; 4] = ["sand", "soda_ash", "limestone", "cullet"];
 const MORTAR_ROLES: [&str; 3] = ["binder", "sand", "water"];
+/// GEO1d-3b: the porcelain bench's rows (the body's and the glaze's stocks by their role).
+const BODY_ROLES: [&str; 6] = [
+    "kaolin",
+    "flint",
+    "potash_feldspar",
+    "soda_feldspar",
+    "mica",
+    "whiting",
+];
+const GLAZE_ROLES: [&str; 5] = [
+    "kaolin",
+    "flint",
+    "potash_feldspar",
+    "soda_feldspar",
+    "whiting",
+];
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,12 +85,18 @@ struct CeramicsFile {
     glass_claim: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     lime_claim: Option<u64>,
+    /// GEO1d-3b: the porcelain bench (made on first use) and its notebook claim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    porcelain: Option<ExperimentRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    porcelain_claim: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {
     Glass,
     Lime,
+    Porcelain,
 }
 
 impl Side {
@@ -80,18 +104,21 @@ impl Side {
         match self {
             Side::Glass => "cer",
             Side::Lime => "lime",
+            Side::Porcelain => "por",
         }
     }
     fn kind(self) -> &'static str {
         match self {
             Side::Glass => "glass",
             Side::Lime => "lime",
+            Side::Porcelain => "porcelain",
         }
     }
     fn parse(text: &str) -> Result<Self, Fail> {
         match text {
             "glass" => Ok(Side::Glass),
             "lime" => Ok(Side::Lime),
+            "porcelain" => Ok(Side::Porcelain),
             _ => Err(Fail::Code(Side::Glass, "input")),
         }
     }
@@ -174,6 +201,28 @@ enum Step {
     /// 「観察する」「量る」 the newest lime lot (burnt, slaked, a specimen).
     ObserveLime,
     WeighLime,
+    /// GEO1d-3b 「素地を量る」: each row into a new body.
+    Body {
+        rows: Vec<Row>,
+    },
+    /// 「釉を量る」: each row into a new glaze.
+    GlazeMix {
+        rows: Vec<Row>,
+    },
+    /// 「素地を焼く」 the newest body in the kiln.
+    FireBody {
+        temperature_c: f64,
+        hold_minutes: f64,
+    },
+    /// 「釉をかけて焼く」 the newest glaze on the newest fired piece.
+    FireGlaze {
+        temperature_c: f64,
+        hold_minutes: f64,
+    },
+    /// 「観察する」「量る」「吸水を試す」 the newest piece.
+    ObservePorcelain,
+    WeighPorcelain,
+    Absorption,
 }
 
 impl Step {
@@ -186,6 +235,13 @@ impl Step {
             | Step::CoolInAir
             | Step::ObserveGlass
             | Step::WeighGlass => Side::Glass,
+            Step::Body { .. }
+            | Step::GlazeMix { .. }
+            | Step::FireBody { .. }
+            | Step::FireGlaze { .. }
+            | Step::ObservePorcelain
+            | Step::WeighPorcelain
+            | Step::Absorption => Side::Porcelain,
             _ => Side::Lime,
         }
     }
@@ -211,6 +267,7 @@ type Work = crate::background::Background<Result<(String, Vec<String>), Fail>>;
 struct Live {
     glass: Option<Lab>,
     lime: Option<Lab>,
+    porcelain: Option<Lab>,
 }
 
 #[derive(GodotClass)]
@@ -249,6 +306,7 @@ fn classify(side: Side, error: LabError) -> Fail {
     let code = match side {
         Side::Glass => crate::glass_session::refusal(&error),
         Side::Lime => crate::lime_session::refusal(&error),
+        Side::Porcelain => crate::ceramics_porcelain::refusal(&error),
     };
     match code {
         Some(code) => Fail::Code(side, code),
@@ -260,6 +318,7 @@ fn record(file: &CeramicsFile, side: Side) -> Option<&ExperimentRecord> {
     match side {
         Side::Glass => file.glass.as_ref(),
         Side::Lime => file.lime.as_ref(),
+        Side::Porcelain => file.porcelain.as_ref(),
     }
 }
 
@@ -275,6 +334,7 @@ fn lab_of<'a>(
     let slot = match side {
         Side::Glass => &mut live.glass,
         Side::Lime => &mut live.lime,
+        Side::Porcelain => &mut live.porcelain,
     };
     if slot.is_none() {
         let lab = match record(file, side) {
@@ -287,12 +347,14 @@ fn lab_of<'a>(
                 let lab = match side {
                     Side::Glass => glass::glass_lab(serial),
                     Side::Lime => lime::lime_lab(serial),
+                    Side::Porcelain => porcelain::porcelain_lab(serial),
                 }
                 .map_err(reason)?;
                 file.serial = serial;
                 match side {
                     Side::Glass => file.glass = Some(lab.record()),
                     Side::Lime => file.lime = Some(lab.record()),
+                    Side::Porcelain => file.porcelain = Some(lab.record()),
                 }
                 lab
             }
@@ -315,6 +377,7 @@ fn execute(
     match side {
         Side::Glass => file.glass = Some(r),
         Side::Lime => file.lime = Some(r),
+        Side::Porcelain => file.porcelain = Some(r),
     }
     Ok(())
 }
@@ -338,9 +401,17 @@ fn tag_of(id: &str) -> &str {
         lime::HYDRATE => "hydrate",
         lime::SAND => "sand",
         lime::WATER => "water",
+        porcelain::KAOLIN => "kaolin",
+        porcelain::FLINT => "flint",
+        porcelain::POTASH_FELDSPAR => "potash_feldspar",
+        porcelain::SODA_FELDSPAR => "soda_feldspar",
+        porcelain::MICA => "mica",
+        porcelain::WHITING => "whiting",
+        porcelain::WATER => "water",
         _ => id
             .strip_prefix("cer-")
             .or_else(|| id.strip_prefix("lime-"))
+            .or_else(|| id.strip_prefix("por-"))
             .and_then(|rest| rest.split('-').next())
             .unwrap_or("stock"),
     }
@@ -786,8 +857,117 @@ fn run_step(file: &mut CeramicsFile, live: &mut Live, step: &Step) -> Result<(),
                 },
             )?;
         }
+        Step::Body { rows } => {
+            let rows = weighings(file, live, side, rows, &BODY_ROLES)?;
+            let body = new_id(file, side, "body");
+            for (from, kg, _) in rows {
+                execute(
+                    file,
+                    live,
+                    side,
+                    Operation::AddToBody {
+                        from,
+                        body: body.clone(),
+                        mass_kg: kg,
+                    },
+                )?;
+            }
+        }
+        Step::GlazeMix { rows } => {
+            let rows = weighings(file, live, side, rows, &GLAZE_ROLES)?;
+            let glaze = new_id(file, side, "glaze");
+            for (from, kg, _) in rows {
+                execute(
+                    file,
+                    live,
+                    side,
+                    Operation::AddToGlaze {
+                        from,
+                        glaze: glaze.clone(),
+                        mass_kg: kg,
+                    },
+                )?;
+            }
+        }
+        Step::FireBody {
+            temperature_c,
+            hold_minutes,
+        } => {
+            let settings = kiln(*temperature_c, *hold_minutes).ok_or_else(input)?;
+            let lab = lab_of(file, live, side)?;
+            let body = newest(lab, &["body"], |_| true).ok_or(Fail::Code(side, "no_body"))?;
+            let piece = new_id(file, side, "piece");
+            execute(
+                file,
+                live,
+                side,
+                Operation::FireBody {
+                    body,
+                    piece,
+                    settings,
+                },
+            )?;
+        }
+        Step::FireGlaze {
+            temperature_c,
+            hold_minutes,
+        } => {
+            let settings = kiln(*temperature_c, *hold_minutes).ok_or_else(input)?;
+            let lab = lab_of(file, live, side)?;
+            let piece = newest(lab, &["piece"], |_| true).ok_or(Fail::Code(side, "no_piece"))?;
+            let glaze = newest(lab, &["glaze"], |_| true).ok_or(Fail::Code(side, "no_glaze"))?;
+            execute(
+                file,
+                live,
+                side,
+                Operation::GlazePiece {
+                    piece,
+                    glaze,
+                    settings,
+                },
+            )?;
+        }
+        Step::ObservePorcelain => {
+            let lab = lab_of(file, live, side)?;
+            let lot = newest(lab, &["piece"], |_| true).ok_or(Fail::Code(side, "no_piece"))?;
+            execute(file, live, side, Operation::ObservePorcelain { lot })?;
+        }
+        Step::WeighPorcelain => {
+            let lab = lab_of(file, live, side)?;
+            let lot = weigh_target(lab).ok_or(Fail::Code(side, "no_piece"))?;
+            execute(
+                file,
+                live,
+                side,
+                Operation::WeighLot {
+                    lot,
+                    instrument: porcelain::BALANCE.into(),
+                },
+            )?;
+        }
+        Step::Absorption => {
+            let lab = lab_of(file, live, side)?;
+            let lot = newest(lab, &["piece"], |_| true).ok_or(Fail::Code(side, "no_piece"))?;
+            execute(file, live, side, Operation::TestAbsorption { lot })?;
+        }
     }
     Ok(())
+}
+
+/// The kiln's setting from the screen's ℃ and minutes (`None`: not a finite number or a
+/// negative hold).
+fn kiln(temperature_c: f64, hold_minutes: f64) -> Option<FireSettings> {
+    (temperature_c.is_finite() && hold_minutes.is_finite() && hold_minutes >= 0.0).then_some(
+        FireSettings {
+            temperature_k: temperature_c + CELSIUS_ZERO_K,
+            hold_s: hold_minutes * 60.0,
+        },
+    )
+}
+
+/// What the porcelain screen's 「量る」 weighs: the newer of the newest piece and body.
+fn weigh_target(lab: &Lab) -> Option<String> {
+    newest(lab, &["piece", "body"], |_| true)
 }
 
 fn reading(m: &Measurement) -> Value {
@@ -929,8 +1109,33 @@ fn public_state(file: &CeramicsFile, live: &Live) -> Result<Value, Fail> {
             })
         }
     };
-    Ok(json!({"ok": true, "glass": glass, "lime": lime,
-        "glass_claim": file.glass_claim, "lime_claim": file.lime_claim}))
+    let porcelain = match &live.porcelain {
+        None => Value::Null,
+        Some(lab) => json!({
+            "elapsed_s": lab.state().elapsed_s,
+            "lots": lots_view(lab),
+            "body": crate::ceramics_porcelain::mix_view(
+                steps(file, Side::Porcelain),
+                newest(lab, &["body"], |_| true).as_deref(),
+            ),
+            "glaze": crate::ceramics_porcelain::mix_view(
+                steps(file, Side::Porcelain),
+                newest(lab, &["glaze"], |_| true).as_deref(),
+            ),
+            "current": weigh_target(lab).map(|id| json!({"id": id, "tag": tag_of(&id)})),
+            "seen": seen_view(file, Side::Porcelain, |op| match op {
+                Operation::ObservePorcelain { lot } => Some(lot.as_str()),
+                _ => None,
+            }),
+            "weighed": weighed_view(file, Side::Porcelain),
+            "absorption": crate::ceramics_porcelain::absorption_view(steps(file, Side::Porcelain)),
+        }),
+    };
+    Ok(
+        json!({"ok": true, "glass": glass, "lime": lime, "porcelain": porcelain,
+        "glass_claim": file.glass_claim, "lime_claim": file.lime_claim,
+        "porcelain_claim": file.porcelain_claim}),
+    )
 }
 
 fn parse_steps(input: &str) -> Result<Vec<Step>, Fail> {
@@ -966,6 +1171,7 @@ impl CeramicsSession {
     fn ensure(&mut self) -> Result<(), Fail> {
         lab_of(&mut self.file, &mut self.live, Side::Glass)?;
         lab_of(&mut self.file, &mut self.live, Side::Lime)?;
+        lab_of(&mut self.file, &mut self.live, Side::Porcelain)?;
         Ok(())
     }
     /// The bench takes `lot` as a new container `<prefix>-<tag>-<n>`.
@@ -1224,6 +1430,7 @@ impl CeramicsSession {
             match side {
                 Side::Glass => self.file.glass_claim = claim,
                 Side::Lime => self.file.lime_claim = claim,
+                Side::Porcelain => self.file.porcelain_claim = claim,
             }
             self.state_value()
         })())
@@ -1260,6 +1467,12 @@ impl CeramicsSession {
                     .map_err(reason)?,
                 lime: file
                     .lime
+                    .as_ref()
+                    .map(Lab::replay)
+                    .transpose()
+                    .map_err(reason)?,
+                porcelain: file
+                    .porcelain
                     .as_ref()
                     .map(Lab::replay)
                     .transpose()
@@ -1309,6 +1522,7 @@ mod tests {
         Live {
             glass: file.glass.as_ref().map(|r| Lab::replay(r).unwrap()),
             lime: file.lime.as_ref().map(|r| Lab::replay(r).unwrap()),
+            porcelain: file.porcelain.as_ref().map(|r| Lab::replay(r).unwrap()),
         }
     }
 
@@ -1628,5 +1842,131 @@ mod tests {
         let text = serde_json::to_string(&moulded).unwrap();
         let back: CeramicsFile = serde_json::from_str(&text).unwrap();
         assert_eq!(state(&back), state(&moulded));
+    }
+
+    const BODY_STEPS: &str = r#"{"kind": "body", "rows": [
+        {"from": "por-kaolin", "grams": 500, "role": "kaolin"},
+        {"from": "por-flint", "grams": 250, "role": "flint"},
+        {"from": "por-potash-feldspar", "grams": 250, "role": "potash_feldspar"}]}"#;
+    const GLAZE_STEPS: &str = r#"{"kind": "glaze_mix", "rows": [
+        {"from": "por-potash-feldspar", "grams": 40, "role": "potash_feldspar"},
+        {"from": "por-flint", "grams": 15, "role": "flint"},
+        {"from": "por-whiting", "grams": 8, "role": "whiting"}]}"#;
+
+    #[test]
+    fn porcelain_round_shows_readings_and_looks_but_no_model_numbers() {
+        let file = worked(
+            CeramicsFile::default(),
+            &format!(
+                r#"[{BODY_STEPS},
+                {{"kind": "fire_body", "temperature_c": 1000, "hold_minutes": 180}},
+                {GLAZE_STEPS},
+                {{"kind": "fire_glaze", "temperature_c": 1300, "hold_minutes": 120}},
+                {{"kind": "observe_porcelain"}}, {{"kind": "weigh_porcelain"}},
+                {{"kind": "absorption"}}]"#
+            ),
+        );
+        let view = state(&file);
+        let text = view.to_string();
+        for secret in [
+            "porosity",
+            "mullite",
+            "liquid",
+            "melt_share",
+            "Kaolinite",
+            "Microcline",
+            "Quartz",
+            "kelvin",
+            "SiO2",
+        ] {
+            assert!(!text.contains(secret), "{secret}: {text}");
+        }
+        let p = &view["porcelain"];
+        assert_eq!(p["current"]["tag"], "piece");
+        let seen = &p["seen"]["kind"]["Porcelain"];
+        assert_eq!(seen["gloss"], "Glossy");
+        assert_eq!(seen["ring"], "Clear");
+        // The piece was weighed and then soaked: the percent comes from the two readings.
+        let weighed = p["weighed"]["reading"]["value"].as_f64().unwrap();
+        let dry = p["absorption"]["dry"]["value"].as_f64().unwrap();
+        let wet = p["absorption"]["wet"]["value"].as_f64().unwrap();
+        assert!((weighed - dry).abs() < 1e-6, "{weighed} {dry}");
+        let percent = p["absorption"]["percent"].as_f64().unwrap();
+        assert!((percent - 100.0 * (wet - dry) / dry).abs() < 1e-9);
+        assert!(percent < 1.0, "{percent}");
+        // Fired, the body's water is gone: less than the 1 kg weighed.
+        assert!(dry < 1.0 && dry > 0.8, "{dry}");
+        // The newest body and glaze were used up; the stock is what is left.
+        assert!(p["body"].is_null() && p["glaze"].is_null());
+        // The archive restores by replay and the old files keep their bytes.
+        let back: CeramicsFile =
+            serde_json::from_str(&serde_json::to_string(&file).unwrap()).unwrap();
+        assert_eq!(state(&back), view);
+        let old = serde_json::to_value(CeramicsFile::default()).unwrap();
+        assert!(old.get("porcelain").is_none() && old.get("porcelain_claim").is_none());
+    }
+
+    #[test]
+    fn porcelain_guides_and_refusals_are_the_screens_codes() {
+        let file = CeramicsFile::default();
+        let weighed = worked(file.clone(), &format!("[{BODY_STEPS}]"));
+        let guide = &state(&weighed)["porcelain"]["body"];
+        assert!(
+            (guide["grams"].as_f64().unwrap() - 1000.0).abs() < 0.01,
+            "{guide}"
+        );
+        let kiln = |k: f64, h: f64| {
+            format!(r#"{{"kind": "fire_body", "temperature_c": {k}, "hold_minutes": {h}}}"#)
+        };
+        let por = Side::Porcelain;
+        // Nothing weighed, nothing fired.
+        assert_eq!(
+            refused(&file, &format!("[{}]", kiln(1200.0, 60.0))),
+            (por, "no_body")
+        );
+        for step in ["observe_porcelain", "weigh_porcelain", "absorption"] {
+            assert_eq!(
+                refused(&file, &format!(r#"[{{"kind": "{step}"}}]"#)),
+                (por, "no_piece")
+            );
+        }
+        assert_eq!(
+            refused(
+                &file,
+                r#"[{"kind": "fire_glaze", "temperature_c": 1300, "hold_minutes": 60}]"#
+            ),
+            (por, "no_piece")
+        );
+        // The kiln's range; the stock's.
+        assert_eq!(
+            refused(&weighed, &format!("[{}]", kiln(1600.0, 60.0))),
+            (por, "kiln_range")
+        );
+        assert_eq!(
+            refused(
+                &file,
+                r#"[{"kind": "body", "rows": [{"from": "por-kaolin", "grams": 99999, "role": "kaolin"}]}]"#
+            ),
+            (por, "short")
+        );
+        // A body is weighed from the body's rows only.
+        assert_eq!(
+            refused(
+                &file,
+                r#"[{"kind": "body", "rows": [{"from": "por-kaolin", "grams": 10, "role": "water"}]}]"#
+            ),
+            (por, "input")
+        );
+        // Glaze: too much runs off; a glazed piece takes no second glaze.
+        let fired = worked(weighed, &format!("[{}]", kiln(1000.0, 60.0)));
+        let heavy = r#"{"kind": "glaze_mix", "rows": [{"from": "por-potash-feldspar", "grams": 400, "role": "potash_feldspar"}]}"#;
+        let glaze = r#"{"kind": "fire_glaze", "temperature_c": 1300, "hold_minutes": 60}"#;
+        assert_eq!(
+            refused(&fired, &format!("[{heavy}, {glaze}]")),
+            (por, "too_much_glaze")
+        );
+        assert_eq!(refused(&fired, &format!("[{glaze}]")), (por, "no_glaze"));
+        let twice = format!("[{GLAZE_STEPS}, {glaze}, {GLAZE_STEPS}, {glaze}]");
+        assert_eq!(refused(&fired, &twice), (por, "not_glazable"));
     }
 }

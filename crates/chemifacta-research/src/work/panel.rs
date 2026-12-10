@@ -619,6 +619,16 @@ fn ceramics_method(ops: &[&Operation]) -> Option<String> {
             chemifacta_core::lime::strength::StrengthMode::Tension => "tension",
             chemifacta_core::lime::strength::StrengthMode::Compression => "compression",
         })),
+        // GEO1d-3b: the porcelain bench's firing, glaze firing and absorption test.
+        Operation::FireBody { settings, .. } => Some(saved::porcelain_fire(
+            settings.temperature_k - C,
+            settings.hold_s / 60.0,
+        )),
+        Operation::GlazePiece { settings, .. } => Some(saved::porcelain_glaze(
+            settings.temperature_k - C,
+            settings.hold_s / 60.0,
+        )),
+        Operation::TestAbsorption { .. } => Some(saved::PORCELAIN_ABSORPTION.to_owned()),
         _ => None,
     })
 }

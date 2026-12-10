@@ -38,7 +38,12 @@ hold_scale_s = 7200.0
 [melt]
 # The flux (feldspars, the mica) melts progressively from start_k (the feldspar-silica
 # eutectic region, about 1000 C) to full_k; times 1 - exp(-hold / hold_scale_s)
-# [provisional: no liquidus was read; K2O-Al2O3-SiO2 data were not used].
+# [provisional: no liquidus was read; K2O-Al2O3-SiO2 data were not used]. Compared (not fitted)
+# with Day & Allen 1905 (Carnegie Institution Publication 31, public domain, ledger source
+# carnegie-pub31-1905): natural microcline powder sinters from about 1000 C, is a cake at
+# 1075 C, softens at 1150 C and is a viscous liquid at 1300 C; albite shows glass at 1100-1125 C
+# and melts slowly over about 150 K. The band 1000 C (start_k) to 1350 C (full_k) is the same
+# order and width [comparison only].
 start_k = 1273.15
 full_k = 1623.15
 hold_scale_s = 10800.0

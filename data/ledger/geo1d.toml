@@ -106,6 +106,18 @@ source = "project-candidates"
 description = "A raw material of the porcelain bench (GEO1d): kaolin (kaolinite), flint (quartz), potash or soda feldspar, white mica, whiting (calcite) or water, each as a pure standard stock. The lot's own components say which."
 components = ["substance.kaolinite", "substance.quartz", "substance.microcline", "substance.albite", "substance.muscovite", "species.legacy_023", "species.legacy_001"]
 
+[[records]]
+id = "material.pegmatite_ore"
+name = "pegmatite ore"
+aliases = ["feldspar ore", "pegmatite"]
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Pegmatite of the granite massif as dug (GEO1d-4): potash feldspar with soda feldspar, quartz and white mica in the deposit's own shares. The lot carries its own component amounts."
+components = ["substance.microcline", "substance.albite", "substance.quartz", "substance.muscovite"]
+
 [[sources]]
 id = "nbs-t310-1926"
 citation = "Pressler, E.E. and Shearer, W.L. (1926), Properties of potters' flints and their effects in white-ware bodies, Technologic Papers of the Bureau of Standards No. 310 (Vol. 20), Washington: Government Printing Office"
@@ -117,3 +129,15 @@ permission = "cleared"
 terms_quote = "Works authored by NIST employees are not subject to Copyright protection within the United States; foreign rights are reserved. To the extent NIST may assert rights outside of the United States, the public is granted the non-exclusive, perpetual, paid-up, royalty-free, worldwide right to reprint works in all formats including print, electronically, and online, and in all subsequent editions, and derivative works."
 terms_url = "https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications"
 scope = "Comparison only, no value is used by the model: the apparent porosity (water absorption, boiled under vacuum) of vitreous china bodies fired to Orton cones 9, 11 and 12 (Table 8, series 1, 2 and 4 averages 11.8 %, 0.35 %, 0.73 %) and of the semiporcelain bodies at cone 9 (17.9 %); read from the OCR text. The cone temperatures are not in the paper. No NIST endorsement."
+
+[[sources]]
+id = "carnegie-pub31-1905"
+citation = "Day, A.L. and Allen, E.T. (1905), The isomorphism and thermal properties of the feldspars, Part I Thermal study, Carnegie Institution of Washington Publication No. 31, Washington"
+url = "https://www.archive.org/download/carnegieinstitut31carn/carnegieinstitut31carn_bw.pdf"
+retrieved = "2026-12-11"
+revision = "Internet Archive scan of the 1905 printed book (OCR text layer; printed pp. 28, 49-51 and 74 read as text, the digits not checked against the page image)"
+sha256 = "295c5c80df238ed76fffe57d78c8e66be309d13225015c8802c4f86702842f30"
+permission = "cleared"
+terms_quote = "Published in 1905 in the United States, public domain by age; the Internet Archive scan (item carnegieinstitut31carn) is not redistributed."
+terms_url = "https://archive.org/details/carnegieinstitut31carn"
+scope = "Comparison only, no value is used by the model: natural microcline/orthoclase powder sinters from about 1000 C, forms a cake at 1075 C, softens at 1150 C and is a viscous liquid at 1300 C (p.28, no thermal effect seen); albite shows first glass at 1100-1125 C in hours and crystal fragments persist in the melt between about 1200 and 1250 C (pp.49-51); the melting of albite and orthoclase is spread over about 150 K and is slow (p.74). Natural, impure specimens; heating by thermoelement in a platinum crucible, atmospheric pressure. No liquidus of K2O-Al2O3-SiO2 is read."

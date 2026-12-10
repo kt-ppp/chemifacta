@@ -881,7 +881,7 @@ func cer1c_capture(name: String) -> void:
 
 func cer1c_clean(panel: Node, where: String) -> void:
 	var text := met1c_text(panel)
-	for token in ["TODO", "cer-", "lime-", "material.", "ceramics_panel.", "metallurgy_panel.", "RUST_", "Quartz", "Calcite", "Kaolinite", "%s", "%d", "{"]:
+	for token in ["TODO", "cer-", "lime-", "material.", "ceramics_panel.", "metallurgy_panel.", "RUST_", "Quartz", "Calcite", "Kaolinite", "por-", "Microcline", "Albite", "Muscovite", "%s", "%d", "{"]:
 		check(not text.contains(token), "CER1c " + where + " shows no internal text " + token)
 
 
@@ -1185,6 +1185,26 @@ func ceramics() -> void:
 	check(panel.draft_estimate.visible, "CER1c UI3 the estimate is shown")
 	sandbox.background_compute = false
 	panel.clear_draft()
+	# GEO1d-3b: the porcelain bench: weigh the body, fire it, look at the piece, weigh it and
+	# test its absorption; what is shown holds no model number and no internal text.
+	panel.tab_porcelain.pressed.emit()
+	await frames()
+	check(panel.tab_porcelain.button_pressed and panel.tab_porcelain.text == tr("ceramics_panel.tab.porcelain"), "GEO1d the switch shows the porcelain tab")
+	check(panel.weigh_body().get("draft", false), "GEO1d the body's weighing goes into the draft")
+	(panel.find_child("FireBody", true, false) as Button).pressed.emit()
+	(panel.find_child("ObservePorcelain", true, false) as Button).pressed.emit()
+	(panel.find_child("WeighPorcelain", true, false) as Button).pressed.emit()
+	(panel.find_child("TestAbsorption", true, false) as Button).pressed.emit()
+	if cer1c_request(panel, "the body firing"): await cer1c_deliver(panel)
+	var piece_seen := panel.find_child("PorcelainObservation", true, false) as Label
+	check(piece_seen != null and not piece_seen.text.is_empty(), "GEO1d what is seen of the fired body: " + (piece_seen.text if piece_seen != null else ""))
+	var soaked_line := panel.find_child("PorcelainAbsorption", true, false) as Label
+	check(soaked_line != null and soaked_line.text.contains("%"), "GEO1d the absorption test shows its readings and percentage: " + (soaked_line.text if soaked_line != null else ""))
+	var records_porcelain := met1c_text(panel.records)
+	check(records_porcelain.contains(tr("saved_text.ceramics.porcelain_fire").format({"temperature": "1000", "minutes": "180"})), "GEO1d the body firing's record method: " + records_porcelain)
+	cer1c_clean(panel, "after the porcelain firing")
+	for code in panel.PORCELAIN_REFUSALS: check(panel.refusal_text({"error": {"kind": "porcelain", "code": code}}) != panel.refusal_text({"error": {"kind": "porcelain", "code": "input"}}), "GEO1d a porcelain sentence for " + code)
+	await cer1c_capture("porcelain-fired")
 	# Saved and loaded with the rest of the workspace.
 	var facility: Node = root.get_node("FacilityWorkspace")
 	if facility.ensure_data().layout.units.is_empty():
