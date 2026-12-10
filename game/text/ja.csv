@@ -1872,6 +1872,10 @@ orders.refresh.destination,納め先：%s（%s）
 orders.submit.wrong_region,この発注は %s で納めます。品物を %s の倉庫へ送ってから納めてください。
 research_notebook.field_record.entry,#%03d 第 %d 日 ▤ %sの踏査
 research_notebook.field_record.kind,現地の記録
+research_notebook.field_record.sent,送った日 第 %d 日
+research_notebook.field_record.arrived,着いた日 第 %d 日
+research_notebook.field_record.received,持ち込んだ日 第 %d 日
+research_notebook.field_record.freight,送り賃 %s 銀
 planet.base.research_station,研究支所
 planet.base.pilot_base,パイロット拠点
 planet.base.factory_site,工場用地
@@ -6413,16 +6417,16 @@ adv_panel.refusal.bromide_bath,臭化物の液は、塩化銀の紙の模型で�
 adv_panel.receive.warehouse,倉庫から鉱石を持ち込む
 adv_panel.receive.survey,調査の試料を持ち込む
 adv_panel.receive.note,持ち込んだ鉱石の組成は、分析するまで分かりません。
-adv_panel.receive.remote,（仮）ほかの地域の試料を持ち込む
-adv_panel.remote.ship,（仮）試料を中央研究所へ送る
-adv_panel.remote.ship_quote,（仮）試料を中央研究所へ送る（%d 日・%d 銀）
-adv_panel.remote.sample,（仮）%s（%s で採取、第 %d 日）：%s
-adv_panel.remote.place.center,（仮）中央研究所に着いています
-adv_panel.remote.place.station,（仮）研究支所にあります
-adv_panel.remote.place.transit,（仮）輸送中（第 %d 日に着きます）
-adv_panel.refusal.at_station,（仮）この試料は研究支所にあります。先に中央研究所へ送ってください。
-adv_panel.refusal.in_transit,（仮）この試料はまだ輸送中です。着いてから持ち込めます。
-adv_panel.refusal.not_at_station,（仮）この試料は研究支所にありません（送れません）。
+adv_panel.receive.remote,ほかの地域の試料を持ち込む
+adv_panel.remote.ship,試料を中央研究所へ送る
+adv_panel.remote.ship_quote,試料を中央研究所へ送る（%d 日・%d 銀）
+adv_panel.remote.sample,%s（%s で採取、第 %d 日）：%s
+adv_panel.remote.place.center,中央研究所に着いています
+adv_panel.remote.place.station,研究支所にあります
+adv_panel.remote.place.transit,輸送中（第 %d 日に着きます）
+adv_panel.refusal.at_station,この試料は研究支所にあります。先に中央研究所へ送ってください。
+adv_panel.refusal.in_transit,この試料はまだ輸送中です。着いてから持ち込めます。
+adv_panel.refusal.not_at_station,この試料は研究支所にありません（送れません）。
 adv_panel.word.manganese_dioxide,二酸化マンガン
 adv_panel.word.sulfur,硫黄
 adv_panel.instrument.densitometer,濃度計

@@ -26,6 +26,11 @@ func run() -> void:
 		facility.data.set_scale("LAB")
 	await travelling_sample("dry-cell", HILLS, PYROLUSITE, "OpenElectro", "ElecPanel", "TabDryCell")
 	await station_sample("nickel", PLATEAU, MILLERITE, "OpenChemistry", "ChemPanel", "TabNickel")
+	# RES2b: the metallurgy, ceramics and fertilizer benches (sample 2, 3, 4 of region 6).
+	await panel_cycle("OpenMetallurgy", "MetallurgyPanel", 2)
+	await panel_cycle("OpenCeramics", "CeramicsPanel", 3)
+	await panel_cycle("OpenFertilizer", "FertilizerPanel", 4)
+	await notebook_record()
 	finish()
 
 
@@ -123,3 +128,107 @@ func station_sample(key: String, number: int, at: Vector2, entry: String, panel_
 	check(held.size() == 1 and absf(float(held[0].kg) - 1.0) < 0.001, tag + " the bench holds the 1 kg: " + JSON.stringify(held))
 	var audit: Dictionary = sandbox.planet_audit()
 	check(audit.get("ok", false), tag + " the planet's books balance")
+
+
+## The row of the panel's source list that shows the remote sample: {item, select (Callable)}.
+func remote_row(panel: Control) -> Dictionary:
+	var rows: Array = []
+	match panel.name:
+		"MetallurgyPanel": rows = [{"sources": panel.sources, "items": panel._sources}]
+		"CeramicsPanel": rows = panel._rows_of(panel.side)
+		"FertilizerPanel": rows = panel._active_source_rows()
+	for row: Dictionary in rows:
+		for index in row.items.size():
+			if str(row.items[index].get("kind", "")) == "remote":
+				row.sources.select(index)
+				if panel.name == "MetallurgyPanel": panel._render_source()
+				else: panel._source_chosen()
+				return row.items[index]
+	return {}
+
+
+func open_panel(entry: String, panel_name: String) -> Control:
+	await navigate("lab_bench")
+	check(BenchMenu.choose(current_scene, entry), "RES2b %s opens from the menu" % entry)
+	await frames()
+	var panel: Control = current_scene.find_child(panel_name, true, false)
+	ok(panel != null, "RES2b %s is there" % panel_name)
+	if panel != null and panel_name == "FertilizerPanel":
+		panel.select_tab("superphosphate")
+		await frames()
+	return panel
+
+
+func shown(panel: Control, node_name: String) -> Button:
+	var button := panel.find_child(node_name, true, false) as Button
+	return button if button != null and button.is_visible_in_tree() else null
+
+
+func panel_cycle(entry: String, panel_name: String, id: int) -> void:
+	var tag := "RES2b " + entry
+	check(regions.set_region(PLATEAU).get("ok", false), tag + " show region 6")
+	var survey: Dictionary = regions.survey(MILLERITE)
+	if not ok(survey.get("ok", false), tag + " survey " + JSON.stringify(survey)): return
+	check(W2.advance_until(sandbox, int(survey.due_day) + 1), tag + " the report arrives")
+	var panel := await open_panel(entry, panel_name)
+	if panel == null: return
+	var item := remote_row(panel)
+	if not ok(not item.is_empty() and item.place == "station" and int(item.survey_id) == id, tag + " the sample waits at the station: " + JSON.stringify(item)): return
+	check(str(item.label).contains(tr("adv_panel.remote.place.station")) and not str(item.label).contains("%"), tag + " the list names the place: " + str(item.label))
+	var send := shown(panel, "ShipRemoteSample")
+	check(send != null and send.text.contains(str(int(sandbox.session.quote_sample_shipment(PLATEAU).days))) and send.text.contains(tr("adv_panel.remote.ship").left(4)), tag + " the send button shows days and freight: " + (send.text if send != null else "none"))
+	check(shown(panel, "ReceiveSurveySample") != null or shown(panel, "ReceiveSurvey") != null, tag + " the take-in button is there")
+	var early: Dictionary = panel.receive()
+	check(not early.get("ok", false) and panel.status.text == tr("adv_panel.refusal.at_station"), tag + " taking it in at the station is refused in words: " + panel.status.text)
+	var silver := int(sandbox.state().silver) if sandbox.state().has("silver") else -1
+	var sent: Dictionary = panel.ship()
+	if not ok(sent.get("ok", false), tag + " the sample is sent " + JSON.stringify(sent)): return
+	if silver >= 0: check(int(sandbox.state().silver) == silver - int(sent.silver), tag + " the freight was paid")
+	if panel_name == "FertilizerPanel": panel.refresh()
+	item = remote_row(panel)
+	check(item.get("place", "") == "transit" and shown(panel, "ShipRemoteSample") == null, tag + " on the road: no more sending: " + JSON.stringify(item))
+	var road: Dictionary = panel.receive()
+	check(not road.get("ok", false) and panel.status.text == tr("adv_panel.refusal.in_transit"), tag + " taking it in on the road is refused in words: " + panel.status.text)
+	check(W2.advance_until(sandbox, int(sent.arrive_day) + 1), tag + " the sample arrives")
+	panel = await open_panel(entry, panel_name)
+	item = remote_row(panel)
+	if not ok(item.get("place", "") == "center", tag + " at the laboratory: " + JSON.stringify(item)): return
+	var taken: Dictionary = panel.receive()
+	check(taken.get("ok", false) and not str(taken.get("lot", "")).is_empty(), tag + " the bench takes it in " + JSON.stringify(taken.get("error", {})))
+	var left := (sandbox.session.remote_bench_samples().samples as Array).filter(func(sample: Dictionary): return int(sample.id) == id)
+	check(left.is_empty(), tag + " the sample is gone from the list")
+	check(sandbox.planet_audit().get("ok", false), tag + " the planet's books balance")
+
+
+## The notebook's 現地の記録 of region 6 shows the days and the freight of the samples that went.
+func notebook_record() -> void:
+	var trips: Array = sandbox.remote_sample_trips().filter(func(trip: Dictionary): return int(trip.region) == PLATEAU)
+	check(trips.size() == 4, "RES2b four journeys in region 6: " + JSON.stringify(trips))
+	var records: Array = sandbox.field_records()
+	var number := 0
+	for record: Dictionary in records:
+		if int(record.region) == PLATEAU: number = int(record.number)
+	await navigate("research_notebook")
+	await frames()
+	var view: Control = current_scene
+	var entry := view.find_child("FieldRecord_%d" % number, true, false) as Button
+	if not ok(entry != null, "RES2b the field record of region 6"): return
+	entry.pressed.emit()
+	for index in range(2): await process_frame
+	var text := visible_text(view)
+	for trip: Dictionary in trips:
+		var node := view.find_child("SampleTrip_%d_%d" % [PLATEAU, int(trip.id)], true, false) as Label
+		check(node != null, "RES2b the journey of sample %d is in the record" % int(trip.id))
+		if int(trip.id) >= 2:
+			for line in [tr("research_notebook.field_record.sent") % int(trip.sent_day), tr("research_notebook.field_record.arrived") % int(trip.arrive_day), tr("research_notebook.field_record.received") % int(trip.received_day), tr("research_notebook.field_record.freight") % str(int(trip.silver))]:
+				check(text.contains(line), "RES2b the record says: " + line)
+	check(not text.contains("research_notebook.field_record") and not text.contains("%d"), "RES2b no key or placeholder on the screen")
+
+
+func visible_text(node: Node) -> String:
+	var text := ""
+	if node is CanvasItem and not (node as CanvasItem).visible: return ""
+	if node is Label: text += (node as Label).text + "\n"
+	elif node is Button: text += (node as Button).text + "\n"
+	for child in node.get_children(): text += visible_text(child)
+	return text

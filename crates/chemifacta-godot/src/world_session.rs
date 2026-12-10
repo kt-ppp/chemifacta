@@ -91,6 +91,11 @@ struct HeldSample {
     /// bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shipment: Option<Shipment>,
+    /// RES2b: the day a remote sample was taken onto a bench (for the
+    /// notebook's record). Omitted when not known, so earlier saves keep
+    /// their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    received_day: Option<u64>,
 }
 
 /// RES2: the journey of a station's sample to the central laboratory.
@@ -99,6 +104,9 @@ struct HeldSample {
 struct Shipment {
     sent_day: u64,
     arrive_day: u64,
+    /// RES2b: the freight paid (silver). Omitted when not recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    silver: Option<u64>,
 }
 
 /// RES2: where a held sample is.
@@ -374,6 +382,7 @@ impl WorldState {
             sample,
             transferred: false,
             shipment: None,
+            received_day: None,
         };
         held.report()?;
         self.region = region;
@@ -542,7 +551,12 @@ impl WorldState {
     /// RES2 「中央研究所へ送る」: a reported land sample kept at the station
     /// starts its journey of `days` days. Refusals: `not_reported`,
     /// `already_received`, `water`, `not_at_station`.
-    pub(crate) fn ship_sample(&mut self, id: u64, days: u64) -> Result<u64, &'static str> {
+    pub(crate) fn ship_sample(
+        &mut self,
+        id: u64,
+        days: u64,
+        silver: u64,
+    ) -> Result<u64, &'static str> {
         let today = self.region.truth().day();
         let at = self
             .samples
@@ -568,6 +582,7 @@ impl WorldState {
         self.samples[at].shipment = Some(Shipment {
             sent_day: today,
             arrive_day,
+            silver: Some(silver),
         });
         Ok(arrive_day)
     }
@@ -590,13 +605,51 @@ impl WorldState {
 
     /// MET1b-2: record that the sample went to the metallurgy bench.
     pub(crate) fn mark_sample_transferred(&mut self, id: u64) -> Result<(), String> {
+        let today = self.region.truth().day();
         let held = self
             .samples
             .iter_mut()
             .find(|h| h.id == SurveyId(id))
             .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_INPUT"))?;
         held.transferred = true;
+        if self.remote {
+            held.received_day = Some(today);
+        }
         Ok(())
+    }
+
+    /// RES2b: the journeys of a remote region's land samples for the
+    /// notebook's 現地の記録: id, the day taken, and only what has happened
+    /// (`sent_day`, `silver`, `arrive_day` once arrived, `received_day`).
+    pub(crate) fn remote_sample_trips(&self) -> Vec<Value> {
+        let today = self.region.truth().day();
+        self.samples
+            .iter()
+            .filter(|h| h.sample.is_land())
+            .filter_map(|h| {
+                let mut trip = json!({"id": h.id.0, "day": h.requested_day});
+                let arrive = match h.shipment {
+                    Some(s) => {
+                        trip["sent_day"] = json!(s.sent_day);
+                        if let Some(silver) = s.silver {
+                            trip["silver"] = json!(silver);
+                        }
+                        Some(s.arrive_day)
+                    }
+                    None => {
+                        let travel = h.analysis_days.saturating_sub(SURVEY_DAYS);
+                        (travel > 0).then(|| h.requested_day.saturating_add(travel))
+                    }
+                };
+                if let Some(day) = arrive.filter(|&day| day <= today) {
+                    trip["arrive_day"] = json!(day);
+                }
+                if let Some(day) = h.received_day {
+                    trip["received_day"] = json!(day);
+                }
+                (trip.as_object().is_some_and(|o| o.len() > 2)).then_some(trip)
+            })
+            .collect()
     }
 
     pub(crate) fn validate_samples(&self) -> Result<(), String> {
@@ -649,6 +702,15 @@ impl WorldState {
                         && s.sent_day <= truth.day()
                         && s.arrive_day > s.sent_day
                         && s.arrive_day - s.sent_day <= MAX_ANALYSIS_DAYS,
+                    crate::translation::source("RUST_WORLD_ERROR_SURVEY_STATUS"),
+                )?;
+            }
+            if let Some(day) = held.received_day {
+                ensure(
+                    self.remote
+                        && held.transferred
+                        && day >= held.requested_day
+                        && day <= truth.day(),
                     crate::translation::source("RUST_WORLD_ERROR_SURVEY_STATUS"),
                 )?;
             }
@@ -2008,6 +2070,7 @@ mod tests {
             sample,
             transferred: false,
             shipment: None,
+            received_day: None,
         };
         let report = held.report().unwrap();
         let measured = report

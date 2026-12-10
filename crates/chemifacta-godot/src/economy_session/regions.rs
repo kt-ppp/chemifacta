@@ -1615,7 +1615,7 @@ mod tests {
         advance(&mut planet, &mut ledger, 14);
         assert_eq!(at(&planet, &ledger).err(), Some("not_reported"));
         let mut world = region_world(&planet, 2, ledger.clone()).unwrap();
-        assert_eq!(world.ship_sample(1, 15).err(), Some("not_reported"));
+        assert_eq!(world.ship_sample(1, 15, 3).err(), Some("not_reported"));
         advance(&mut planet, &mut ledger, 3);
         // Reported and arrived: the lot is the 1 kg that was taken.
         let lot = at(&planet, &ledger).unwrap();
@@ -1623,7 +1623,7 @@ mod tests {
         assert!((lot.mass_kg(&e).unwrap() - 1.0).abs() < 1e-9);
         // Never at a station, so it cannot be "sent".
         world = region_world(&planet, 2, ledger.clone()).unwrap();
-        assert_eq!(world.ship_sample(1, 15).err(), Some("not_at_station"));
+        assert_eq!(world.ship_sample(1, 15, 3).err(), Some("not_at_station"));
         world.mark_sample_transferred(1).unwrap();
         assert_eq!(world.bench_sample_lot(1).err(), Some("already_received"));
         world.validate_samples().unwrap();
@@ -1643,9 +1643,9 @@ mod tests {
         let mut world = region_world(&planet, 2, ledger.clone()).unwrap();
         // The assay is done at the station; the sample is still there.
         assert_eq!(world.bench_sample_lot(1).err(), Some("at_station"));
-        let arrive = world.ship_sample(1, 15).unwrap();
+        let arrive = world.ship_sample(1, 15, 3).unwrap();
         assert_eq!(arrive, planet.day() + 15);
-        assert_eq!(world.ship_sample(1, 15).err(), Some("not_at_station"));
+        assert_eq!(world.ship_sample(1, 15, 3).err(), Some("not_at_station"));
         assert_eq!(world.bench_sample_lot(1).err(), Some("in_transit"));
         world.validate_samples().unwrap();
         ledger = world.ledger();
@@ -1664,6 +1664,19 @@ mod tests {
                 .bench_sample_lot(1)
                 .is_ok()
         );
+        // RES2b: the notebook's record has only what happened.
+        let mut world = region_world(&planet, 2, ledger.clone()).unwrap();
+        let trips = world.remote_sample_trips();
+        assert_eq!(trips.len(), 1);
+        assert_eq!(trips[0]["arrive_day"], arrive);
+        assert_eq!(trips[0]["silver"], 3);
+        assert_eq!(trips[0]["sent_day"], arrive - 15);
+        assert!(trips[0].get("received_day").is_none());
+        world.mark_sample_transferred(1).unwrap();
+        assert_eq!(world.remote_sample_trips()[0]["received_day"], planet.day());
+        world.validate_samples().unwrap();
+        let saved = serde_json::to_string(&world.ledger()).unwrap();
+        assert!(saved.contains("received_day"));
     }
 
     #[test]

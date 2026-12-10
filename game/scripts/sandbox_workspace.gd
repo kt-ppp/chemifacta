@@ -591,6 +591,14 @@ func field_records() -> Array:
 	var result: Dictionary = session.call("field_records", RegionWorkspace.session)
 	return result.get("records", []) if result.get("ok", false) else []
 
+## RES2b 研究ノートの「現地の記録」: the journeys of the samples of the other
+## regions (days and freight, as numbers).
+func remote_sample_trips() -> Array:
+	ensure_session()
+	if not active or session == null or not session.has_method("remote_sample_trips"): return []
+	var result: Dictionary = session.call("remote_sample_trips")
+	return result.get("samples", []) if result.get("ok", false) else []
+
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 

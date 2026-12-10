@@ -123,6 +123,25 @@ impl EconomySession {
         response(self.remote_samples_value())
     }
 
+    /// RES2b: the journeys of the land samples of regions 2.. for the
+    /// notebook's 現地の記録: `{"ok", "samples": [{region, id, day,
+    /// sent_day?, silver?, arrive_day?, received_day?}]}`; only what has
+    /// happened is present.
+    #[func]
+    fn remote_sample_trips(&self) -> VarDictionary {
+        response((|| {
+            let mut samples = Vec::new();
+            let regions: Vec<_> = self.live()?.region_samples.keys().copied().collect();
+            for n in regions.into_iter().filter(|&n| n != HOME_REGION) {
+                for mut trip in self.remote(n)?.world.remote_sample_trips() {
+                    trip["region"] = json!(n);
+                    samples.push(trip);
+                }
+            }
+            Ok(json!({"ok": true, "samples": samples}))
+        })())
+    }
+
     /// The days and the freight a station's sample would cost to the central
     /// laboratory: `{"ok", "region", "days", "silver"}`.
     #[func]
@@ -153,7 +172,7 @@ impl EconomySession {
             let mut remote = self.remote(n)?;
             let arrive_day = remote
                 .world
-                .ship_sample(id, days)
+                .ship_sample(id, days, silver)
                 .map_err(SampleFail::Code)?;
             let mut next = self.live()?.clone();
             next.economy

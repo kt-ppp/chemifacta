@@ -349,6 +349,32 @@ static func field_text(record: Dictionary) -> String:
 	return load("res://scripts/planet.gd").report_sentence(str(record.name_key), record)
 
 
+## RES2b: the journeys of the samples taken in the region of the record, one
+## block each; a line only for what has happened.
+func _add_sample_trips(field: Dictionary) -> void:
+	var sandbox := get_node_or_null("/root/SandboxWorkspace")
+	if sandbox == null or not sandbox.has_method("remote_sample_trips"): return
+	for trip: Dictionary in sandbox.call("remote_sample_trips"):
+		if int(trip.region) != int(field.region): continue
+		for line in sample_trip_lines(trip):
+			var row := label(line, "NoteLabel", true)
+			row.name = "SampleTrip_%d_%d" % [int(trip.region), int(trip.id)]
+			_detail_rows.add_child(row)
+
+
+## The lines of one sample's journey (stored as days and silver; the sentences
+## are made here).
+static func sample_trip_lines(trip: Dictionary) -> Array[String]:
+	var lines: Array[String] = [str(TranslationServer.translate("metallurgy_panel.sample_survey")) % [
+		str(TranslationServer.translate("metallurgy_panel.name.field_sample")),
+		str(TranslationServer.translate(str(RegionWorkspace.region_info(int(trip.region)).get("name_key", "")))), int(trip.day)]]
+	if trip.has("sent_day"): lines.append(str(TranslationServer.translate("research_notebook.field_record.sent")) % int(trip.sent_day))
+	if trip.has("arrive_day"): lines.append(str(TranslationServer.translate("research_notebook.field_record.arrived")) % int(trip.arrive_day))
+	if trip.has("received_day"): lines.append(str(TranslationServer.translate("research_notebook.field_record.received")) % int(trip.received_day))
+	if trip.has("silver"): lines.append(str(TranslationServer.translate("research_notebook.field_record.freight")) % SandboxBar.grouped(str(int(trip.silver))))
+	return lines
+
+
 func select_field(number: int) -> void:
 	selected_field = number
 	_expanded_steps.clear()
@@ -377,6 +403,7 @@ func _render_detail() -> void:
 				var body := label(field_text(field), "", true)
 				body.name = "FieldRecordText"
 				_detail_rows.add_child(body)
+				_add_sample_trips(field)
 				return
 		selected_field = 0
 	var record := record_by_id(selected_record)
