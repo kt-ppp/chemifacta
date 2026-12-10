@@ -1754,6 +1754,7 @@ RUST_WORLD_MINERAL_BAUXITE,ボーキサイト（Al(OH)₃ ほか）
 RUST_WORLD_MINERAL_SPHALERITE,閃亜鉛鉱（ZnS）
 RUST_WORLD_MINERAL_CASSITERITE,錫石（SnO₂）
 RUST_WORLD_MINERAL_CINNABAR,辰砂（HgS）
+RUST_WORLD_MINERAL_ACANTHITE,（仮）輝銀鉱（Ag₂S）
 RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
@@ -6479,6 +6480,7 @@ planet.resource.aluminium_ore,ボーキサイト
 planet.resource.zinc_ore,閃亜鉛鉱
 planet.resource.tin_ore,錫石
 planet.resource.mercury_ore,辰砂
+planet.resource.silver_ore,（仮）銀鉱石
 chem_panel.title,化学の実験
 adv_panel.refusal.unsupported,この試料の成分は、この実験では扱えません。
 location_study.build_controls.silicon_metal,金属ケイ素

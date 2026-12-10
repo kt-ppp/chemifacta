@@ -228,6 +228,18 @@ fn deposits_and_waters_have_the_documented_compositions() {
                                 <= 1
                         );
                     }
+                    // MET6: the silver vein of the volcanic field, Ag2S 0.10-0.30 % of the ore
+                    // (the grade draw is 1 000-3 000 ppm), with 2 % pyrite.
+                    Mineral::Acanthite => {
+                        assert!((1_000..=3_000).contains(&grade), "{grade}");
+                        assert!(
+                            d.stock
+                                .fraction_ppm(Substance::FeS2)
+                                .unwrap()
+                                .abs_diff(20_000)
+                                <= 1
+                        );
+                    }
                     other => panic!("unexpected {other:?}"),
                 }
             }

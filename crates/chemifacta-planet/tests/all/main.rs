@@ -43,6 +43,7 @@ mod met3a2_lead;
 mod met3b2_planet;
 mod met4_zinc_works;
 mod met5_deposits;
+mod met6_deposits;
 mod migration;
 mod mine1;
 mod nuc1e_market;

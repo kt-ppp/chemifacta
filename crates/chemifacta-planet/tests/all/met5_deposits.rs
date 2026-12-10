@@ -29,7 +29,13 @@ fn the_new_deposits_are_clear_of_every_other_deposit() {
                 .iter()
                 .find(|d| d.mineral == mineral)
                 .unwrap();
-            assert_eq!(truth.deposits().last().unwrap().id, new.id, "appended");
+            // Appended: only the later silver vein (MET6) comes after it.
+            let last = truth
+                .deposits()
+                .iter()
+                .rfind(|d| d.mineral != Mineral::Acanthite)
+                .unwrap();
+            assert_eq!(last.id, new.id, "appended");
             let cell = truth.terrain().cell_at(new.position).unwrap();
             assert_eq!(
                 truth.terrain().geology_at(cell),
@@ -67,7 +73,10 @@ fn the_older_deposits_of_the_default_seed_stay_where_they_were() {
     for number in 1..=config.slots.len() as u8 {
         let region = config.generate_region(8141, number.into()).unwrap();
         for d in region.truth().deposits() {
-            if matches!(d.mineral, Mineral::Cassiterite | Mineral::Cinnabar) {
+            if matches!(
+                d.mineral,
+                Mineral::Cassiterite | Mineral::Cinnabar | Mineral::Acanthite
+            ) {
                 continue;
             }
             for byte in format!("8141 {number} {d:?}\n").bytes() {

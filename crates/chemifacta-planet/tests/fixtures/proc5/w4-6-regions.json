@@ -3,12 +3,12 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      24635472,
-      "10ca26026304345c719d8784de7ecf72bf4a34454c31bd844a9df32081ce7301"
+      24635866,
+      "7fe1b6d977da9046ad06134fd29f6c9783cc233e6c43bf656b7634d4d7d9e020"
     ],
     "planet.config": [
-      6316,
-      "26fb82f53a352007eec5db2ce0f5f66230316037506c0c5a5fb7a8c8951a7ef6"
+      6329,
+      "e5ebb050ff0d8054215fc4934b3ffb7cefa1ec6fc9209ac42fee1c0564b71e66"
     ],
     "planet.config.bases": [
       200,
@@ -67,8 +67,8 @@
       "3bb78535cc9555ff19fe3556aaa41c78a0a45c64d49ba2bc564507648a8e77a1"
     ],
     "planet.config.slots": [
-      5217,
-      "fbeb02559c2075ee57bb2b6e371dca13af96eb3d1af10ed79e43fe9db65b58b2"
+      5230,
+      "f3eac48d39226c203fdb858455bc1fb015a0a52a877c0b4f8293e5b1ae289fa9"
     ],
     "planet.displayed": [
       1,
@@ -1391,12 +1391,12 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.knowledge": [
-      1698,
-      "63515029cb117c24175de32680d98b45c7216b6f2b91d9685fc6d47ab34cdfce"
+      1711,
+      "3f6f3d77ede0866c284a9102588a8aa02c744ec6bb67d52293a212a3506b2fb0"
     ],
     "planet.knowledge.regions": [
-      1686,
-      "967d6ab7da613c399e53a01d05996476a04f109490acd64cd5f9bc8017779942"
+      1699,
+      "e7a4910361bd05134c9dc7e959e0d2ccdf0e87c6d63ce4361b939c4f70988afc"
     ],
     "planet.knowledge.regions.1": [
       23,
@@ -1495,16 +1495,16 @@
       "44627aad0023fb7cff9c3b30d64b42dd30e9a6c598f67caebb1c397608c05caf"
     ],
     "planet.knowledge.regions.4": [
-      323,
-      "e72aaaea5b3ee1e0afc923d777522851c85a62c74da473ee5498b90133d8984f"
+      336,
+      "a3f140c421cce9adaef93c1c8cf2787c523e742eef99b222ed964edcfc9feb26"
     ],
     "planet.knowledge.regions.4.bases": [
       44,
       "9da8badf626bb1c701cba2560aec4aba0404e462549eaef015b9da2330cd136e"
     ],
     "planet.knowledge.regions.4.report": [
-      237,
-      "401e3746ea6c75e367b04ea0f1f65f6c5c18fcd7cc71830b69be619e5f38c9ad"
+      250,
+      "0f48d3a9102600f2ccc174df6aff064cce0482f4ed0178b377209150121b4012"
     ],
     "planet.knowledge.regions.4.report.annual_precipitation_mm": [
       3,
@@ -1531,8 +1531,8 @@
       "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
     ],
     "planet.knowledge.regions.4.report.resources": [
-      59,
-      "ab22dc63f5b9278f3477b8bff45679d0dfeda455590d2feef22f800d56bfde09"
+      72,
+      "6bea022f85702ca58fa4ea6214bdf127b921c914e7dc2f6157944bf433d73ffc"
     ],
     "planet.knowledge.regions.4.stage": [
       13,
@@ -1639,8 +1639,8 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      22887737,
-      "09339f09b38fbf47cfbc614552fc249ef718834b9b68e22d238b18d8eff9ed54"
+      22888105,
+      "0aaaa5a7622a883d3e8b5ecb8217543c3a6e4a0b083f599e17810dc817897a50"
     ],
     "planet.regions.1": [
       3994303,
@@ -5199,8 +5199,8 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.4": [
-      3849102,
-      "b9e0d7ef79ff8b392a23b6d7eabc2989054f57cc3d72fdc1b7365bb22f174589"
+      3849470,
+      "433b9678fcfff458dfc96cbfef20f7fb5887eeb726ddce360c546a537efc0b8a"
     ],
     "planet.regions.4.number": [
       1,
@@ -5208,11 +5208,11 @@
     ],
     "planet.regions.4.runtime": [
       2795045,
-      "827ecb0ea3bfcc8d67250c7ca0980c44de06a59942675f9cb6a823917a53ee4e"
+      "462b21b5c039cd3a366df432cdc26dd7cbed055af6058ac471b349954ffe3754"
     ],
     "planet.regions.4.runtime.runtime": [
       2795021,
-      "0619a6702dbc5ac21e425fcbb68f6d995c6e8d2f05e67d95e6a244ce64d6d556"
+      "28291c5fb1de20a6e34d670dab5cf6211e009888074208ace11a68c62ca54536"
     ],
     "planet.regions.4.runtime.runtime.basic_index": [
       37,
@@ -5328,7 +5328,7 @@
     ],
     "planet.regions.4.runtime.runtime.initial_mass": [
       22,
-      "f7478d1fd350fb92e67e505e94b4d0ecbe7ab20b556aef1ac99a06667e7188a4"
+      "f08122acef04b64108a0ff9fe51d77de80e1ded08930a83d9344ee7866439546"
     ],
     "planet.regions.4.runtime.runtime.internal_water": [
       2,
@@ -5451,12 +5451,12 @@
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.4.world": [
-      1054025,
-      "42908fd379b18e4408dddb80e5c7c427061ba9b8f6f92c8b2cb8068977f40e27"
+      1054393,
+      "288a231f3eb12e2c4eaafa4d63af6f597c5889b65a8d6895fc7e510f424dbb60"
     ],
     "planet.regions.4.world.region": [
-      1054002,
-      "29b96b6eff897fa41d2611bb6ea9593173a99acfac5fb1437799ada6b88322c9"
+      1054370,
+      "b2a0bb5cfa56267f8c3001f5a6e0c348ae68f75f2c57733ae84a89b104ab0519"
     ],
     "planet.regions.4.world.region.delegated_initial_water": [
       11,
@@ -5475,8 +5475,8 @@
       "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     ],
     "planet.regions.4.world.region.truth": [
-      1053897,
-      "57c2ddfd46bfca16d7d90f3cf2abfe0f745916ffb6ade4981ffda90ed39e1993"
+      1054265,
+      "4ffa21fa222c96622dd3529015b7546d9f2e36d68537e8f4a1daedaba1a36128"
     ],
     "planet.regions.4.world.region.truth.cities": [
       119,
@@ -5507,8 +5507,8 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.4.world.region.truth.deposits": [
-      973,
-      "f2937747829f56a349ea0beffbf473e6a4d24ddc45422404488d113f721ee590"
+      1341,
+      "1456d0d23d0a42b60b4c99913b0ad6371e255764683566f3c0bc48787ff44ba2"
     ],
     "planet.regions.4.world.region.truth.facilities": [
       2,
@@ -6411,6 +6411,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "ECON4d re-pin (base main 34c6872d): a new planet adopts the new methods of the basic chemicals (the economy's state and command, the slot table's price link, each region's basic index); the deposits and knowledge of regions 2 and 4 (MET5, not re-pinned then) are re-pinned with it",
+  "revision": "ECON4d re-pin (base main 34c6872d); MET6 re-pin: region 4 gained the silver vein (id 4, appended on the own random stream after the cinnabar)",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

@@ -129,7 +129,8 @@ pub fn omniscient_demo_scenario_with_options(
             | Mineral::Bauxite
             | Mineral::Sphalerite
             | Mineral::Cassiterite
-            | Mineral::Cinnabar => &[],
+            | Mineral::Cinnabar
+            | Mineral::Acanthite => &[],
         };
         for &material in materials {
             terminals.push(Terminal {

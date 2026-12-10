@@ -88,6 +88,11 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // differ; an old save loads and runs byte for byte (docs/process/ECON4.md 10).
     // The deposits and knowledge of regions 2 and 4 (MET5) were not re-pinned then
     // and are re-pinned here.
+    // MET6 re-pin (base main f4203a6f): the volcanic field (region 4) gained a silver
+    // vein (id 4, appended on the own random stream after the cinnabar), so every
+    // older deposit, the cities, the other regions and the economy are byte-identical.
+    // Only the slot table, region 4's resource kinds, deposits, knowledge reports and
+    // initial mass inventory changed (17 parts with their parents).
     // FIX6b re-pin (base main 1bdf9fb): the galena and the bauxite of region 3 lay
     // on the limestone's cell (29750,26250) at this seed and are now moved off it
     // (galena to 30250,25750; bauxite to 29750,26750), so the same two parts differ.

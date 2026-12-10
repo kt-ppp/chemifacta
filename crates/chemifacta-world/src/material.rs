@@ -96,11 +96,13 @@ pub enum Substance {
     Arsenopyrite,
     /// Cinnabar HgS of the volcanic field (MET5).
     Cinnabar,
+    /// Chlorargyrite AgCl (horn silver) of the oxidised zone of the silver vein (MET6).
+    Chlorargyrite,
 }
 
 impl Substance {
     /// Every substance in fixed enum order (conservation audits iterate this).
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::NaCl,
         Self::MgCl2,
         Self::CaCl2,
@@ -137,6 +139,7 @@ impl Substance {
         Self::Cassiterite,
         Self::Arsenopyrite,
         Self::Cinnabar,
+        Self::Chlorargyrite,
     ];
     pub fn formula(self) -> &'static str {
         match self {
@@ -176,6 +179,7 @@ impl Substance {
             Self::Cassiterite => "SnO2",
             Self::Arsenopyrite => "FeAsS",
             Self::Cinnabar => "HgS",
+            Self::Chlorargyrite => "AgCl",
         }
     }
     pub fn is_salt(self) -> bool {

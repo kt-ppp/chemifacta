@@ -368,6 +368,9 @@ pub enum Mineral {
     Cassiterite,
     /// Cinnabar (HgS) shallow vein of the volcanic field, with a little pyrite (MET5).
     Cinnabar,
+    /// Acanthite (Ag2S) epithermal vein of the volcanic field, with a little chlorargyrite
+    /// of the oxidised zone and pyrite (MET6; docs/process/MET6.md).
+    Acanthite,
 }
 
 impl Mineral {
@@ -393,6 +396,7 @@ impl Mineral {
             Self::Sphalerite => Substance::Sphalerite,
             Self::Cassiterite => Substance::Cassiterite,
             Self::Cinnabar => Substance::Cinnabar,
+            Self::Acanthite => Substance::SilverSulfide,
         }
     }
     /// Host lithology checked on generation and load (fictional geology rule).
@@ -407,7 +411,8 @@ impl Mineral {
             | Self::Atacamite
             | Self::Chalcopyrite
             | Self::Millerite
-            | Self::Cinnabar => Geology::Volcanic,
+            | Self::Cinnabar
+            | Self::Acanthite => Geology::Volcanic,
             Self::Hematite | Self::Pyrolusite | Self::Cassiterite => Geology::Sandstone,
             Self::Clay | Self::RiverSand | Self::Nitratine | Self::Monazite => Geology::Alluvium,
             Self::Borax => Geology::Evaporite,
