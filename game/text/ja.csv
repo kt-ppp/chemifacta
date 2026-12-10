@@ -1754,7 +1754,7 @@ RUST_WORLD_MINERAL_BAUXITE,ボーキサイト（Al(OH)₃ ほか）
 RUST_WORLD_MINERAL_SPHALERITE,閃亜鉛鉱（ZnS）
 RUST_WORLD_MINERAL_CASSITERITE,錫石（SnO₂）
 RUST_WORLD_MINERAL_CINNABAR,辰砂（HgS）
-RUST_WORLD_MINERAL_ACANTHITE,（仮）輝銀鉱（Ag₂S）
+RUST_WORLD_MINERAL_ACANTHITE,輝銀鉱（Ag₂S）
 RUST_WORLD_SURVEY_ORE_SUMMARY,{name}の鉱石を見つけました。主成分 {} {:.2}%（±{:.2}%）。
 RUST_WORLD_GEOLOGY_EVAPORITE,蒸発岩
 RUST_WORLD_GEOLOGY_ALLUVIUM,沖積層
@@ -6494,7 +6494,7 @@ planet.resource.aluminium_ore,ボーキサイト
 planet.resource.zinc_ore,閃亜鉛鉱
 planet.resource.tin_ore,錫石
 planet.resource.mercury_ore,辰砂
-planet.resource.silver_ore,（仮）銀鉱石
+planet.resource.silver_ore,銀鉱石
 chem_panel.title,化学の実験
 adv_panel.refusal.unsupported,この試料の成分は、この実験では扱えません。
 location_study.build_controls.silicon_metal,金属ケイ素
@@ -7285,23 +7285,23 @@ metallurgy_panel.hg.assay.calculate,水銀の割合を計算する
 metallurgy_panel.hg.assay.result,水銀の割合 %s %%
 metallurgy_panel.hg.grind.button,水銀と硫黄をすり合わせる
 metallurgy_panel.hg.sublime.button,昇華させて朱にする
-metallurgy_panel.patio.description,（仮）砕いた銀鉱石の試料に、塩と青い硫酸銅と水銀を加えて山にします。日数を置いてから洗い、水銀に溶けた銀（アマルガム）を取り出します。
-metallurgy_panel.patio.heap.button,（仮）銀鉱石の山をつくる
-metallurgy_panel.patio.distil.button,（仮）アマルガムを蒸留する
-metallurgy_panel.patio.days,（仮）寝かせる日数 %d 日
-metallurgy_panel.patio.salt,（仮）塩（鉱石に対して）%s %%
-metallurgy_panel.patio.vitriol,（仮）青い硫酸銅（鉱石に対して）%s %%
-metallurgy_panel.patio.mercury,（仮）水銀（銀の何倍か）%s 倍
-metallurgy_panel.patio.name.ore_sulfide,（仮）銀鉱石（輝銀鉱）
-metallurgy_panel.patio.name.ore_horn,（仮）銀鉱石（角銀鉱）
-metallurgy_panel.patio.name.ore_mixed,（仮）銀鉱石（まじり）
-metallurgy_panel.patio.name.salt,（仮）塩
-metallurgy_panel.patio.name.vitriol,（仮）青い硫酸銅
-metallurgy_panel.patio.name.amalgam,（仮）アマルガム
-metallurgy_panel.patio.name.washed_quicksilver,（仮）洗い出した水銀
-metallurgy_panel.patio.name.tailings,（仮）洗いかす
-metallurgy_panel.patio.name.distilled_quicksilver,（仮）蒸留した水銀
-metallurgy_panel.patio.name.silver,（仮）蒸留で残った銀
+metallurgy_panel.patio.description,砕いた銀鉱石の試料に、塩と胆礬と水銀を加えて山にします。日数を置いてから洗い、水銀に溶けた銀（アマルガム）を取り出します。
+metallurgy_panel.patio.heap.button,銀鉱石の山をつくる
+metallurgy_panel.patio.distil.button,アマルガムを蒸留する
+metallurgy_panel.patio.days,寝かせる日数 %d 日
+metallurgy_panel.patio.salt,塩（鉱石に対して）%s %%
+metallurgy_panel.patio.vitriol,胆礬（鉱石に対して）%s %%
+metallurgy_panel.patio.mercury,水銀（銀の何倍か）%s 倍
+metallurgy_panel.patio.name.ore_sulfide,銀鉱石（輝銀鉱）
+metallurgy_panel.patio.name.ore_horn,銀鉱石（角銀鉱）
+metallurgy_panel.patio.name.ore_mixed,銀鉱石（輝銀鉱と角銀鉱）
+metallurgy_panel.patio.name.salt,塩
+metallurgy_panel.patio.name.vitriol,胆礬（硫酸銅の結晶）
+metallurgy_panel.patio.name.amalgam,アマルガム
+metallurgy_panel.patio.name.washed_quicksilver,洗い出した水銀
+metallurgy_panel.patio.name.tailings,洗いかす
+metallurgy_panel.patio.name.distilled_quicksilver,蒸留した水銀
+metallurgy_panel.patio.name.silver,蒸留で残った銀
 metallurgy_panel.hg.sulfur,硫黄 %s g
 metallurgy_panel.hg.instrument,水銀の分析
 metallurgy_panel.hg.reading.hg,水銀の質量
@@ -7325,15 +7325,15 @@ works.bronze.description,銅とスズを溶かし合わせて青銅を鋳込み�
 works.tinplate.description,酸で洗った鉄板を融けたスズに浸し、ブリキにします。
 works.mercury.description,辰砂を焼いて水銀を集めます。水銀の一部と硫黄から朱をつくることもできます。
 works.mercury.vermilion_share,朱にする水銀の割合 %d %%
-works.name.silver_patio_works,（仮）銀のアマルガム工場
-works.silver_patio.description,（仮）砕いた銀鉱石に塩と青い硫酸銅と水銀を加えて山にし、日数をかけて銀を水銀に溶かします。洗って水銀を蒸留し、銀を取り出します。
-works.silver_patio.days,（仮）山を寝かせる日数 %d 日
-works.silver_patio.salt,（仮）塩の割合（鉱石に対して）%s %%
-works.silver_patio.vitriol,（仮）青い硫酸銅の割合（鉱石に対して）%s %%
-works.silver_patio.mercury,（仮）水銀の量（銀の何倍か）%s 倍
-works.silver_patio.error.settings,（仮）設定が範囲の外です、またはこの工場は銀のアマルガム工場ではありません。
-works.silver_patio.heaps,（仮）寝かせている山 %s 個
-works.silver_patio.silver,（仮）銀 %s kg/日
+works.name.silver_patio_works,銀のアマルガム工場
+works.silver_patio.description,砕いた銀鉱石に塩と胆礬と水銀を加えて山にし、日数をかけて銀を水銀に溶かします。洗って水銀を蒸留し、銀を取り出します。
+works.silver_patio.days,山を寝かせる日数 %d 日
+works.silver_patio.salt,塩の割合（鉱石に対して）%s %%
+works.silver_patio.vitriol,胆礬の割合（鉱石に対して）%s %%
+works.silver_patio.mercury,水銀の量（銀の何倍か）%s 倍
+works.silver_patio.error.settings,設定の値が範囲の外です。
+works.silver_patio.heaps,寝かせている山 %s 個
+works.silver_patio.silver,銀 %s kg/日
 works.bronze.rate,1 日に鋳込む青銅 %s t
 works.tinplate.rate,1 日に処理する黒い鉄板 %s t
 works.reason.no_tin,倉庫にスズがないため、止まっています。
