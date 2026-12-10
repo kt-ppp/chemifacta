@@ -13,6 +13,17 @@
 //! merchants' chemicals and their freight, the crew, the upkeep and the
 //! construction spread over ten years, as the other studies.
 //!
+//! FIX8: the city's merchants bring only so much of the alumina, cryolite,
+//! aluminium fluoride and anodes in a year (ECON4c, the yearly cap of the shown
+//! region's price table). The study keeps the works at the size the current
+//! sets and takes what is over the cap as the player's own make, priced at the
+//! merchants' price [simplification: the prices of these wares are their
+//! cost formulas of the base era (ECON4b), so an own make costs about the same;
+//! the own works' sites and freight are not studied], and lists the
+//! kilograms a year of it in `own_kg_per_year`. A smaller works that lives on
+//! the merchants alone would be the same at every site, and would hide the
+//! power and coal that the study compares.
+//!
 //! Simplifications: one power house a cell (the works itself may take several
 //! of a cell's houses, `PowerPool::plan`); the merchants' prices are the
 //! game's, one per ware, at the city; the power house sources are ELEC2d's
@@ -46,6 +57,11 @@ pub struct AluminiumEstimate {
     pub coal_t_per_t: f64,
     pub head_m: Option<f64>,
     pub legs: Vec<ElecLeg>,
+    /// FIX8: by code of the merchants' wares, the kilograms a year the works
+    /// needs beyond what the shown city's merchants bring in a year (ECON4c);
+    /// the player's own works must make them. Empty where the merchants bring
+    /// all, or with a price table from before ECON4c (no limit).
+    pub own_kg_per_year: BTreeMap<String, f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -251,10 +267,19 @@ impl World {
         ];
         let mut merchants_kg = 0.0;
         let mut merchants_silver = 0.0;
+        let mut own_kg_per_year = BTreeMap::new();
         for (code, kg_per_pot) in merchants {
             let price = prices.ferm2_price(code)?;
             merchants_kg += vats * kg_per_pot;
             merchants_silver += vats * kg_per_pot * price;
+            // FIX8: the yearly need against the merchants' year (a table without
+            // a cap has none).
+            if let Some(cap) = prices.annual_cap_kg.get(code) {
+                let over = vats * kg_per_pot * works::MERCHANT_YEAR_DAYS as f64 - cap;
+                if over > 0.0 {
+                    own_kg_per_year.insert(code.to_owned(), over);
+                }
+            }
         }
         costs.insert("merchants".into(), merchants_silver * per_t);
         legs_cost(&mut costs, "merchants", merchants_kg, rate, &at.city, false);
@@ -278,6 +303,7 @@ impl World {
             coal_t_per_t: coal_kg / metal_kg,
             head_m: wheel_site.map(|s| s.head_m),
             legs,
+            own_kg_per_year,
         }))
     }
 }

@@ -387,7 +387,8 @@ pub struct FermState {
     pub preserving: Option<PreserveSetting>,
     /// FIX7: how a glue, pharmaceutical or solvent works runs, fixed when it is
     /// built: 0 (absent from its save) as before FIX7, 1 as now. The caller of
-    /// a quote leaves it 0.
+    /// a quote leaves it 0. FIX8: the same for the chlorosilane works on chlorine
+    /// (0: the chlorine of before FIX8, 1: the stoichiometric one).
     #[serde(default, skip_serializing_if = "is_first_practice")]
     pub practice: u8,
 }
@@ -498,7 +499,7 @@ fn is_first_practice(n: &u8) -> bool {
     *n == 0
 }
 
-/// The practice a glue, pharmaceutical or solvent works built now runs by.
+/// The practice a glue, pharmaceutical, solvent or chlorosilane (chlorine) works built now runs by.
 pub const FERM_PRACTICE: u8 = 1;
 
 impl FermState {
@@ -1607,7 +1608,11 @@ impl RegionalIndustry {
             plant.size.crew(grams_per_day),
         )?;
         quote.grams_per_day = grams_per_day;
-        let changed = state.glue.is_some() || state.pharma.is_some() || state.solvent.is_some();
+        // FIX8: the chlorosilane works on chlorine charges the stoichiometric chlorine.
+        let changed = state.glue.is_some()
+            || state.pharma.is_some()
+            || state.solvent.is_some()
+            || state.adv == Some(AdvMake::ChlorosilaneChlorine);
         quote.ferm = Some(FermState {
             practice: if changed { FERM_PRACTICE } else { 0 },
             ..state

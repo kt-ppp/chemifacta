@@ -166,6 +166,9 @@ pub mod vat {
     pub const METAL_KG: f64 = 1.5;
     pub const HCL_EXCESS: f64 = 1.6;
     pub const CL2_EXCESS: f64 = 1.1;
+    /// FIX8: the chlorine mol of a mol of silicon before FIX8 (a mistake: it
+    /// was the excess alone, where SiCl4 takes 2 mol).
+    pub const CL2_PER_SI_BEFORE_FIX8: f64 = 1.1;
     pub const REACTOR_K: f64 = 600.0;
     pub const REACTOR_S: f64 = 14_400.0;
     pub const TRAP_K: f64 = 275.0;
@@ -817,6 +820,20 @@ pub fn chlorosilane_reagent_kg(
     make: ChlorosilaneMake,
     e: &ElementTable,
 ) -> R<f64> {
+    chlorosilane_reagent_kg_as(metal, acid_sample, make, false, e)
+}
+
+/// `chlorosilane_reagent_kg` of a works that charges its chlorine as before
+/// FIX8 (`before_fix8`): 1.1 mol of Cl2 to a mol of silicon, where SiCl4 takes 2
+/// mol, so that half of the silicon went to the land unreacted. The
+/// hydrogen chloride route is the same in both.
+pub fn chlorosilane_reagent_kg_as(
+    metal: &Lot,
+    acid_sample: Option<&Lot>,
+    make: ChlorosilaneMake,
+    before_fix8: bool,
+    e: &ElementTable,
+) -> R<f64> {
     let inv = sample_inv(metal)?;
     let si = inv.get(SiSp::Si);
     if si <= 0.0 {
@@ -827,7 +844,16 @@ pub fn chlorosilane_reagent_kg(
             let acid = acid_sample.ok_or(AdvError::Refused("no_acid"))?;
             3.0 * si * vat::HCL_EXCESS / hcl_per_kg(acid, e)?
         }
-        ChlorosilaneMake::Chlorine => 2.0 * si * vat::CL2_EXCESS * SiSp::Cl2.kg_per_mol(e)? / 2.0,
+        ChlorosilaneMake::Chlorine => {
+            // Si + 2 Cl2 = SiCl4, with the excess on the 2 mol (the impurities
+            // take theirs from it).
+            let mol_per_si = if before_fix8 {
+                vat::CL2_PER_SI_BEFORE_FIX8
+            } else {
+                2.0 * vat::CL2_EXCESS
+            };
+            si * mol_per_si * SiSp::Cl2.kg_per_mol(e)?
+        }
     })
 }
 

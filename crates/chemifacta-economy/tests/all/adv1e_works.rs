@@ -366,3 +366,27 @@ fn thirty_days_balance_and_repeat() {
     assert_eq!(first, thirty_days());
     assert!(!first.contains("None None"), "{first}");
 }
+
+/// FIX8: the chlorosilane works on chlorine, built now, charges the
+/// stoichiometric chlorine (practice 1); the one on hydrogen chloride and a
+/// works kept from before (practice 0, absent from its save) are as they were.
+#[test]
+fn fix8_the_chlorine_still_is_built_with_the_new_practice_and_makes_its_product() {
+    let mut s = site(0x4348_4638);
+    let hcl = s.build(WorksKind::ChlorosilaneWorks, AdvMake::ChlorosilaneHcl);
+    assert_eq!(s.industry.works()[&hcl].ferm.unwrap().practice, 0);
+    let id = s.build(WorksKind::ChlorosilaneWorks, AdvMake::ChlorosilaneChlorine);
+    assert_eq!(s.industry.works()[&id].ferm.unwrap().practice, 1);
+    s.give(
+        works::SILICON_METAL,
+        Lot::new(
+            "material.silicon",
+            "t",
+            vec![chem("substance.silicon", "Si", "s", 400.0, 0.028_085)],
+        ),
+    );
+    for _ in 0..3 {
+        s.day();
+    }
+    assert!(s.industry.works_item_kg(works::CHLOROSILANE).unwrap() > 0.0);
+}
