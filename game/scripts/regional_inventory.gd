@@ -514,9 +514,14 @@ func refresh() -> void:
 	nitric_market_rows(state)
 	nitre_purchase_rows(works_read)
 	explosive_purchase_rows(works_read)
+	# ECON4e: each market's price origin and the new methods (a new game only), the merchants' yearly limits.
+	var new_methods: Variant = state.get("new_methods")
+	if new_methods is Dictionary: econ4e_origin_rows(new_methods)
+	econ4e_merchant_rows(state.get("merchant_limits", []))
 	# ECON3: the era of the prices, under any market shown.
 	if not warehouse_rows.find_children("*Incumbents*", "", false, false).is_empty():
 		_market_note("MarketPriceEraNote", "regional_inventory.market.price_era")
+		if new_methods is Dictionary: _market_note("MarketNewMethodNote", "regional_inventory.market.new_method_note")
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -940,6 +945,68 @@ func petroleum_market_rows(works_read: Dictionary, ware: String) -> void:
 		var named := "own_incumbents" if key.ends_with(".note_incumbents") else key.get_slice(".", 2)
 		_market_note(prefix + "MarketNote_" + named, key)
 
+
+## ECON4e: the market rows that carry a price origin: the row's name, the ware's
+## code (price-origin.toml) and, for the three basic chemicals, the market
+## component whose new-method capacity M lowers the price.
+const ORIGIN_ROWS := {
+	"SodaIncumbents": ["soda_ash", "Na2CO3"], "AcidIncumbents": ["sulfuric_acid", "H2SO4"], "CausticIncumbents": ["caustic_soda", "caustic_soda"],
+	"AmmoniaIncumbents": ["ammonia", ""], "NitricIncumbents": ["nitric_acid", ""], "GlassIncumbents": ["glass", ""], "LimeIncumbents": ["lime", ""],
+	"BleachIncumbents": ["bleaching_powder", ""], "PigIronIncumbents": ["pig_iron", ""], "DyeIncumbents": ["dye", ""],
+	"GlycerinIncumbents": ["glycerin", ""], "SoapIncumbents": ["soap", ""],
+}
+const ORIGIN_KEYS := {"source": "regional_inventory.market.origin_source", "estimate": "regional_inventory.market.origin_estimate", "provisional": "regional_inventory.market.origin_provisional"}
+
+## ECON4e: under each market's producers row, where its price comes from, that it
+## is worked out every day from the chemicals' prices, and (soda ash, sulfuric
+## acid, caustic soda) why it has fallen. `view` is the city's `new_methods`.
+func econ4e_origin_rows(view: Dictionary) -> void:
+	var origin: Dictionary = view.get("origin", {})
+	var daily: Array = view.get("daily", [])
+	var capacity: Dictionary = view.get("capacity_kg", {})
+	var rows := {}
+	for node_name: String in ORIGIN_ROWS: rows[node_name] = ORIGIN_ROWS[node_name]
+	for ware: String in PETROLEUM_WARES: rows[str(PETROLEUM_WARES[ware].node) + "Incumbents"] = [ware, ""]
+	for node_name: String in rows:
+		var anchor := warehouse_rows.find_child(node_name, false, false)
+		if anchor == null: continue
+		var ware := str(rows[node_name][0])
+		var added: Array[Control] = []
+		if origin.has(ware) and ORIGIN_KEYS.has(str(origin[ware])):
+			added.append(_origin_label(node_name.trim_suffix("Incumbents") + "PriceOrigin", ORIGIN_KEYS[str(origin[ware])]))
+		if daily.has(ware):
+			added.append(_origin_label(node_name.trim_suffix("Incumbents") + "PriceDaily", "regional_inventory.market.origin_daily"))
+		var component := str(rows[node_name][1])
+		if component != "" and float(capacity.get(component, 0.0)) > 0.0:
+			var drop := View.label(tr("regional_inventory.market.new_method_drop") % Bar.mass_number(float(capacity[component])), "MutedLabel", true)
+			drop.name = node_name.trim_suffix("Incumbents") + "PriceDrop"
+			warehouse_rows.add_child(drop)
+			added.append(drop)
+		var at := anchor.get_index()
+		for label: Control in added:
+			at += 1
+			warehouse_rows.move_child(label, at)
+
+func _origin_label(node_name: String, key: String) -> Label:
+	var label := View.label(tr(key), "MutedLabel", true)
+	label.name = node_name
+	warehouse_rows.add_child(label)
+	return label
+
+## ECON4e: what the city's merchants can still bring this year, by ware (only a
+## table that has yearly limits has any), under the markets.
+func econ4e_merchant_rows(limits: Variant) -> void:
+	if not limits is Array: return
+	for limit: Dictionary in limits:
+		var code := str(limit.get("code", ""))
+		var name_label := View.label(WorksPanel.item_name(code), "MonoLabel", true)
+		name_label.name = "MerchantLimitName_" + code
+		warehouse_rows.add_child(name_label)
+		var left := float(limit.get("left_kg", 0.0))
+		var text := tr("regional_inventory.market.merchant_sold_out") if left < 0.005 else tr("regional_inventory.market.merchant_left") % [Bar.mass_number(left), Bar.mass_number(float(limit.get("cap_kg", 0.0)))]
+		var row := View.label(text, "MutedLabel", true)
+		row.name = "MerchantLimit_" + code
+		warehouse_rows.add_child(row)
 
 func _market_note(node_name: String, key: String) -> void:
 	var note := View.label(tr(key), "MutedLabel", true)

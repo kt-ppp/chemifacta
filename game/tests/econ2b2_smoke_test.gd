@@ -120,6 +120,7 @@ func run() -> void:
 	check(Inventory.component_name("H2SO4") == tr("regional_inventory.market_item.sulfuric_acid"), "market item of sulfuric acid")
 	check(Inventory.component_name("NH3") == tr("regional_inventory.market_item.ammonia"), "market item of ammonia")
 	await market_rows()
+	await econ4e_rows()
 	await factory_averages()
 	finish()
 
@@ -161,6 +162,54 @@ func market_rows() -> void:
 	var last := inventory.find_child("AmmoniaOutsideSupply", true, false) as Control
 	if last != null: await scroll_to(last)
 	await shot("econ2b2-market.png")
+
+
+## ECON4e: a new game's market screen: the origin line under the acid and the
+## note under the era note; nothing about a capacity before anyone sells; the
+## rows an older save would lack (no `new_methods`) are not built.
+func econ4e_rows() -> void:
+	await screen("region_map")
+	var inventory: VBoxContainer = current_scene.inventory
+	var state: Dictionary = sandbox.regional_state()
+	var methods: Variant = state.get("new_methods")
+	if not check(methods is Dictionary, "a new game's region state carries new_methods"): return
+	check(text_of(inventory, "AcidPriceOrigin") == tr("regional_inventory.market.origin_source"), "the acid's origin line: " + text_of(inventory, "AcidPriceOrigin"))
+	check(inventory.find_child("AcidPriceDrop", true, false) == null, "no 'fallen' line before anyone sells")
+	check(text_of(inventory, "MarketNewMethodNote") == tr("regional_inventory.market.new_method_note"), "the new-method note")
+	check(inventory.find_child("MarketPriceEraNote", true, false).get_index() < inventory.find_child("MarketNewMethodNote", true, false).get_index(), "the note follows the era note")
+	clean(inventory, "ECON4e market")
+	# The new game's own table has yearly limits: the alumina row is the whole year's.
+	var limit: Dictionary = {}
+	for entry: Dictionary in state.get("merchant_limits", []):
+		if str(entry.code) == "alumina": limit = entry
+	if check(not limit.is_empty(), "the new game has the alumina limit"):
+		check(text_of(inventory, "MerchantLimit_alumina") == tr("regional_inventory.market.merchant_left") % [Bar.mass_number(float(limit.left_kg)), Bar.mass_number(float(limit.cap_kg))], "alumina left: " + text_of(inventory, "MerchantLimit_alumina"))
+	# A city whose new method has capacity: the line says how much comes to market a day.
+	_drop_rows(inventory, "AcidPrice")
+	inventory.econ4e_origin_rows({"origin": {"sulfuric_acid": "estimate"}, "daily": [], "capacity_kg": {"H2SO4": 1234.0}})
+	check(text_of(inventory, "AcidPriceOrigin") == tr("regional_inventory.market.origin_estimate"), "origin line: " + text_of(inventory, "AcidPriceOrigin"))
+	check(text_of(inventory, "AcidPriceDrop") == tr("regional_inventory.market.new_method_drop") % "1,234", "the acid's fallen line: " + text_of(inventory, "AcidPriceDrop"))
+	var rows: Array = inventory.warehouse_rows.get_children()
+	var acid_at := -1
+	for index in rows.size():
+		if str(rows[index].name) == "AcidIncumbents": acid_at = index
+	check(acid_at >= 0 and acid_at + 2 < rows.size() and str(rows[acid_at + 1].name) == "AcidPriceOrigin" and str(rows[acid_at + 2].name) == "AcidPriceDrop", "the lines sit under the producers row")
+	# Sold out.
+	_drop_rows(inventory, "MerchantLimit")
+	inventory.econ4e_merchant_rows([{"code": "cryolite", "cap_kg": 82.0, "left_kg": 0.0}])
+	check(text_of(inventory, "MerchantLimit_cryolite") == tr("regional_inventory.market.merchant_sold_out"), "cryolite sold out")
+	# An older save has no `new_methods` (and no limits): the screen builds none of these rows.
+	_drop_rows(inventory, "AcidPrice")
+	inventory.econ4e_origin_rows({})
+	check(inventory.find_child("AcidPriceOrigin", true, false) == null and inventory.find_child("AcidPriceDrop", true, false) == null, "no rows from an empty readout")
+	inventory.econ4e_merchant_rows(null)
+
+
+func _drop_rows(inventory: VBoxContainer, prefix: String) -> void:
+	for child in inventory.warehouse_rows.get_children():
+		if str(child.name).begins_with(prefix):
+			inventory.warehouse_rows.remove_child(child)
+			child.free()
 
 
 ## 2. A sulfate works buying merchant acid and an ammonia works buying its

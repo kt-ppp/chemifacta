@@ -25,8 +25,10 @@ pub mod regional;
 pub mod research;
 mod residual;
 pub use residual::ResidualSettings;
+mod econ4e;
 mod new_method;
 mod price_links;
+pub use econ4e::{NewMethodView, PriceOrigin, price_origin_rows};
 pub use new_method::{BasicIndex, NewMethodSettings, NewMethodWare};
 pub use price_links::linked_price;
 mod chemical_market;
@@ -1813,6 +1815,12 @@ impl Economy {
     /// market component (`H2SO4`, `Na2CO3`, `caustic_soda`; 0 without it).
     pub fn new_method_capacity_kg(&self, region: u32, component: &str) -> f64 {
         new_method::capacity_kg(&self.data, region, component)
+    }
+
+    /// ECON4e: what the market screen shows of the new methods in a city (None:
+    /// the save has none, so no new rows).
+    pub fn new_method_view(&self, region: u32) -> Option<NewMethodView> {
+        econ4e::view(&self.data, region)
     }
 
     /// ECON4d: the day's prices of the three basic chemicals in a city against

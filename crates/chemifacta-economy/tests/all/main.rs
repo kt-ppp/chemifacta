@@ -14,6 +14,7 @@ mod econ3c_works_prices;
 mod econ4_costs;
 mod econ4c;
 mod econ4d;
+mod econ4e;
 mod economy;
 mod elec3d_refineries;
 mod elec4c_works;
