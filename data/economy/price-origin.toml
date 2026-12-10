@@ -281,6 +281,11 @@ ledger = "vermilion"
 origin = "estimate"
 
 [[wares]]
+code = "porcelain"
+ledger = "porcelain"
+origin = "provisional"
+
+[[wares]]
 code = "cement_copper"
 ledger = "copper_cement"
 origin = "source"

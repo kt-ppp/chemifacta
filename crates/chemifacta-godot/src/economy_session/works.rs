@@ -146,6 +146,48 @@ fn glass_input(
         fuel: kiln_fuel_code(fuel)?,
     })
 }
+/// GEO1d-5: the porcelain kiln's body (each part in tonnes per tonne of body),
+/// firing (C, hours) and fuel from the screen.
+fn porcelain_arg(
+    kaolin: f64,
+    sand: f64,
+    feldspar_ore: f64,
+    kiln_c: f64,
+    hold_hours: f64,
+    fuel: &str,
+) -> Result<works::PorcelainInput, MineRefusal> {
+    let invalid = || MineRefusal::Code(json!({"code": "invalid_batch"}));
+    let part = |t: f64| -> Result<u32, MineRefusal> {
+        if !t.is_finite() || !(0.0..=1000.0).contains(&t) {
+            return Err(invalid());
+        }
+        Ok((t * 1000.0).round() as u32)
+    };
+    let whole = |x: f64| -> Result<u32, MineRefusal> {
+        if !x.is_finite() || !(0.0..=10_000.0).contains(&x) {
+            return Err(invalid());
+        }
+        Ok(x.round() as u32)
+    };
+    Ok(works::PorcelainInput {
+        kaolin_kg_per_t: part(kaolin)?,
+        sand_kg_per_t: part(sand)?,
+        feldspar_ore_kg_per_t: part(feldspar_ore)?,
+        kiln_c: whole(kiln_c)?,
+        hold_hours: whole(hold_hours)?,
+        fuel: kiln_fuel_code(fuel)?,
+    })
+}
+fn porcelain_view(p: &works::PorcelainInput) -> Value {
+    json!({
+        "kaolin_t_per_t": f64::from(p.kaolin_kg_per_t) / 1000.0,
+        "sand_t_per_t": f64::from(p.sand_kg_per_t) / 1000.0,
+        "feldspar_ore_t_per_t": f64::from(p.feldspar_ore_kg_per_t) / 1000.0,
+        "kiln_c": p.kiln_c,
+        "hold_hours": p.hold_hours,
+        "fuel": p.fuel.code(),
+    })
+}
 fn glass_view(g: &GlassInput) -> Value {
     json!({
         "sand_t_per_t": f64::from(g.sand_kg_per_t) / 1000.0,
@@ -293,6 +335,7 @@ fn ware_arg(ware: &GString) -> Result<chemifacta_economy::Ware, MineRefusal> {
         "tinplate" => Ok(chemifacta_economy::Ware::Tinplate),
         "mercury" => Ok(chemifacta_economy::Ware::Mercury),
         "vermilion" => Ok(chemifacta_economy::Ware::Vermilion),
+        "porcelain" => Ok(chemifacta_economy::Ware::Porcelain),
         // ADV1e.
         "accumulator" => Ok(chemifacta_economy::Ware::Accumulator),
         "photo_paper" => Ok(chemifacta_economy::Ware::PhotoPaper),
@@ -407,6 +450,7 @@ pub(super) fn quote_view(q: &WorksQuote, n: RegionNumber) -> Value {
         // CER1d: the glassworks' batch and fuel, or the lime kiln's fuel.
         "glass": match &q.kiln { Some(KilnForm::Glass(g)) => glass_view(g), _ => Value::Null },
         "lime_fuel": match &q.kiln { Some(KilnForm::Lime(f)) => json!(f.code()), _ => Value::Null },
+        "porcelain": match &q.kiln { Some(KilnForm::Porcelain(p)) => porcelain_view(p), _ => Value::Null },
         "regenerative_silver": q.regenerative_silver,
         "superphosphate": q.superphosphate.map(|sp| json!({
             "feed": sp.feed.code(),
@@ -484,6 +528,11 @@ fn record_view(w: &Works) -> Value {
             "heat_short": k.heat_short,
             "furnace": k.furnace.map(|f| f.code()),
             "color": k.grade.as_deref().and_then(|g| g.split('/').next()),
+            // GEO1d-5: the porcelain's absorption grade, absorption (mass %) and the
+            // silver paid to the merchants for the kaolin.
+            "porcelain_grade": if k.absorption_percent.is_some() { json!(k.grade) } else { Value::Null },
+            "absorption_percent": k.absorption_percent,
+            "merchant_silver": k.merchant_silver,
         })),
         "superphosphate": r.superphosphate.as_ref().map(|sp| json!({
             "feed": sp.feed.code(),
@@ -774,6 +823,17 @@ pub(super) fn works_view(
     }
     if let Some(f) = w.lime_fuel {
         v["lime_fuel"] = json!(f.code());
+    }
+    if let Some(p) = &w.porcelain {
+        v["porcelain"] = json!({
+            "body": porcelain_view(p),
+            "range": {
+                "min_c": chemifacta_core::kiln::settings().map(|k| k.porcelain.min_c).unwrap_or(0.0),
+                "max_c": chemifacta_core::kiln::settings().map(|k| k.porcelain.max_c).unwrap_or(0.0),
+                "min_hold_hours": chemifacta_core::kiln::settings().map(|k| k.porcelain.min_hold_hours).unwrap_or(0.0),
+                "max_hold_hours": chemifacta_core::kiln::settings().map(|k| k.porcelain.max_hold_hours).unwrap_or(0.0),
+            },
+        });
     }
     if let Some(sp) = &w.superphosphate {
         let day = industry.day();
@@ -1714,6 +1774,7 @@ impl EconomySession {
                 ("tinplate_market", chemifacta_economy::Ware::Tinplate),
                 ("mercury_market", chemifacta_economy::Ware::Mercury),
                 ("vermilion_market", chemifacta_economy::Ware::Vermilion),
+                ("porcelain_market", chemifacta_economy::Ware::Porcelain),
                 // ADV1e.
                 ("accumulator_market", chemifacta_economy::Ware::Accumulator),
                 ("photo_paper_market", chemifacta_economy::Ware::PhotoPaper),
@@ -2127,6 +2188,149 @@ impl EconomySession {
             let input = glass_arg(sand, soda_ash, limestone, cullet, &fuel)?;
             self.mine_command(world, |planet| {
                 planet.set_glassworks(n, id, input).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n}))
+            })
+        })())
+    }
+
+    /// GEO1d-5 「施設を建てる」の見積り of a porcelain kiln: body `t_per_day`, its
+    /// parts (tonnes per tonne of body), the kiln's temperature (C) and hold
+    /// (hours) and `fuel`. Read only.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn quote_porcelain_kiln_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        kaolin: f64,
+        sand: f64,
+        feldspar_ore: f64,
+        kiln_c: f64,
+        hold_hours: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = porcelain_arg(
+                kaolin,
+                sand,
+                feldspar_ore,
+                kiln_c,
+                hold_hours,
+                &fuel.to_string(),
+            )?;
+            let planet = self.assembled(&world)?;
+            let quote = planet
+                .quote_kiln_works(
+                    n,
+                    WorksKind::PorcelainKiln,
+                    at,
+                    grams,
+                    None,
+                    None,
+                    Some(KilnForm::Porcelain(input)),
+                )
+                .map_err(works_refusal)?;
+            let mut v = quote_view(&quote, n);
+            v["ok"] = json!(true);
+            Ok(v)
+        })())
+    }
+
+    /// GEO1d-5 「建設する」 of a porcelain kiln.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn build_porcelain_kiln_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+        t_per_day: f64,
+        kaolin: f64,
+        sand: f64,
+        feldspar_ore: f64,
+        kiln_c: f64,
+        hold_hours: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let grams = grams_arg(t_per_day)?;
+            let at = position_arg(x_m, z_m)?;
+            let input = porcelain_arg(
+                kaolin,
+                sand,
+                feldspar_ore,
+                kiln_c,
+                hold_hours,
+                &fuel.to_string(),
+            )?;
+            self.mine_command(world, |planet| {
+                let id = planet
+                    .build_kiln_works(
+                        n,
+                        WorksKind::PorcelainKiln,
+                        at,
+                        grams,
+                        None,
+                        None,
+                        Some(KilnForm::Porcelain(input)),
+                    )
+                    .map_err(works_refusal)?;
+                let state = planet.region(n).map_err(crate::planet_view::refusal)?;
+                let industry = state.industry();
+                Ok(json!({"works_id": id, "region": n,
+                    "works": works_view(&industry.works()[&id], industry, state.region(),
+                        WorksSettings::bundled().map_err(err)?)}))
+            })
+        })())
+    }
+
+    /// GEO1d-5: a porcelain kiln's body, firing and fuel, from the next day.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The form's inputs.
+    fn set_porcelain_kiln_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        kaolin: f64,
+        sand: f64,
+        feldspar_ore: f64,
+        kiln_c: f64,
+        hold_hours: f64,
+        fuel: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            let input = porcelain_arg(
+                kaolin,
+                sand,
+                feldspar_ore,
+                kiln_c,
+                hold_hours,
+                &fuel.to_string(),
+            )?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_porcelain_kiln(n, id, input)
+                    .map_err(works_refusal)?;
                 Ok(json!({"works_id": id, "region": n}))
             })
         })())
@@ -3460,6 +3664,8 @@ mod tests {
                 heat_short: true,
                 furnace: None,
                 grade: None,
+                absorption_percent: None,
+                merchant_silver: 0,
                 process_j: 1.0e9,
                 wall_j: 2.0e10,
                 exit_k: 573.15,
@@ -3505,6 +3711,61 @@ mod tests {
         // Both markets started with their first works.
         assert!(ware_view(&economy, chemifacta_economy::Ware::Glass, 1).is_object());
         assert!(ware_view(&economy, chemifacta_economy::Ware::Lime, 1).is_object());
+    }
+
+    #[test]
+    fn geo1d5_porcelain_kiln_views_are_numbers_and_codes() {
+        let fuel = "coal";
+        let Ok(input) = porcelain_arg(0.45, 0.15, 0.4, 1300.0, 8.0, fuel) else {
+            panic!("body");
+        };
+        assert_eq!(
+            (input.kaolin_kg_per_t, input.kiln_c, input.hold_hours),
+            (450, 1300, 8)
+        );
+        assert!(porcelain_arg(-1.0, 0.15, 0.4, 1300.0, 8.0, fuel).is_err());
+        assert!(porcelain_arg(0.45, 0.15, 0.4, f64::NAN, 8.0, fuel).is_err());
+        let v = porcelain_view(&input);
+        assert_eq!(v["feldspar_ore_t_per_t"], 0.4);
+        assert_eq!(v["fuel"], "coal");
+        let mut region = Region::generate(0x4348454d).unwrap();
+        let mut runtime = RegionalIndustry::new(&mut region).unwrap();
+        let mut economy = chemifacta_economy::Economy::new(3).unwrap();
+        economy
+            .credit(
+                chemifacta_economy::LedgerCategory::Sale,
+                50_000_000,
+                "test capital",
+            )
+            .unwrap();
+        let at = region.truth().cities()[0].position;
+        let id = runtime
+            .build_works_in(
+                &region,
+                WorksKind::PorcelainKiln,
+                at,
+                500_000,
+                None,
+                None,
+                Some(KilnForm::Porcelain(input)),
+                &mut economy,
+                chemifacta_economy::LedgerRegion::HOME,
+            )
+            .unwrap();
+        runtime.advance_day(&mut region, &mut economy).unwrap();
+        let settings = WorksSettings::bundled().unwrap();
+        let v = works_view(&runtime.works()[&id], &runtime, &region, settings);
+        assert_eq!(v["kind"], "porcelain_kiln");
+        // No feldspar ore (nor sand) in the warehouse of a new works.
+        assert!(
+            ["no_sand", "no_feldspar_ore", "no_kaolin"].contains(&v["reason"].as_str().unwrap()),
+            "{}",
+            v["reason"]
+        );
+        assert_eq!(v["porcelain"]["body"]["kaolin_t_per_t"], 0.45);
+        assert_eq!(v["porcelain"]["range"]["min_c"], 1000.0);
+        assert!(!v.to_string().contains("mol") && !v.to_string().contains("element"));
+        assert!(ware_view(&economy, chemifacta_economy::Ware::Porcelain, 1).is_object());
     }
 
     #[test]
@@ -3766,6 +4027,7 @@ mod tests {
             }),
             furnace: None,
             glassworks: None,
+            porcelain: None,
             lime_fuel: None,
             superphosphate: None,
             wet_copper: None,

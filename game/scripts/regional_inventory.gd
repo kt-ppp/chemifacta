@@ -4,6 +4,8 @@ const View = preload("res://scripts/research_notebook.gd")
 ## PET1d, POLY1e: the wares sold from works' warehouses (warehouse item and
 ## ware code) and their market's words.
 const PETROLEUM_WARES := {
+	# GEO1d-5: the porcelain market (the warehouse's item of the same name).
+	"porcelain": {"node": "Porcelain", "title": "regional_inventory.porcelain_market.incumbents_title", "market": "works.item.porcelain"},
 	"lamp_oil": {"node": "LampOil", "title": "regional_inventory.lamp_oil_market.incumbents_title", "market": "works.market_item.lamp_oil"},
 	"paraffin_wax": {"node": "ParaffinWax", "title": "regional_inventory.paraffin_wax_market.incumbents_title", "market": "works.market_item.paraffin_wax"},
 	"naphtha": {"node": "Naphtha", "title": "regional_inventory.naphtha_market.incumbents_title", "market": "works.market_item.naphtha"},
@@ -951,7 +953,7 @@ func petroleum_market_rows(works_read: Dictionary, ware: String) -> void:
 ## component whose new-method capacity M lowers the price.
 const ORIGIN_ROWS := {
 	"SodaIncumbents": ["soda_ash", "Na2CO3"], "AcidIncumbents": ["sulfuric_acid", "H2SO4"], "CausticIncumbents": ["caustic_soda", "caustic_soda"],
-	"AmmoniaIncumbents": ["ammonia", ""], "NitricIncumbents": ["nitric_acid", ""], "GlassIncumbents": ["glass", ""], "LimeIncumbents": ["lime", ""],
+	"AmmoniaIncumbents": ["ammonia", ""], "NitricIncumbents": ["nitric_acid", ""], "GlassIncumbents": ["glass", ""], "PorcelainIncumbents": ["porcelain", ""], "LimeIncumbents": ["lime", ""],
 	"BleachIncumbents": ["bleaching_powder", ""], "PigIronIncumbents": ["pig_iron", ""], "DyeIncumbents": ["dye", ""],
 	"GlycerinIncumbents": ["glycerin", ""], "SoapIncumbents": ["soap", ""],
 }
@@ -1225,6 +1227,11 @@ func petroleum_sale_dialog(ware: String, quote: Dictionary) -> ConfirmationDialo
 	dialog.add_child(content)
 	var text := View.label(tr("works.fertilizer.sell_dialog") % [component_name(ware), quantity(float(quote.mass_kg)), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.price_per_kg))], "", true)
 	text.name = "PetroleumSaleText"
+	if ware == "porcelain":
+		var porcelain_grade := View.label(tr("works.porcelain.grade") % ("%.2f" % float(quote.get("quality_coefficient", 1.0))), "MutedLabel", true)
+		porcelain_grade.name = "PorcelainSaleGrade"
+		porcelain_grade.custom_minimum_size.x = 600
+		content.add_child(porcelain_grade)
 	if ware == "lead":
 		var lead_note := View.label(tr("regional_inventory.lead_market.note_sale"), "MutedLabel", true)
 		lead_note.name = "LeadSaleNote"

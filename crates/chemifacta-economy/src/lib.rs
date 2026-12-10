@@ -3685,6 +3685,10 @@ fn ware_quote(
     // strength; the quality coefficient carries its own strength.
     let (market_kg, quality_coefficient) = match ware {
         Ware::Glass => (kg, ceramics_market::glass_grade_coefficient(data, grades)?),
+        Ware::Porcelain => (
+            kg,
+            ceramics_market::porcelain_grade_coefficient(data, grades)?,
+        ),
         Ware::Lime
         | Ware::Caustic
         | Ware::Glycerin

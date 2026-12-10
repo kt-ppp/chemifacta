@@ -58,6 +58,8 @@ pub fn physical_cargo(cargo: &str) -> &str {
         | "rich_lead"
         | "wood"
         | "river_sand"
+        // GEO1d-5: the pegmatite ore (feldspar) for a porcelain kiln of another region.
+        | "pegmatite_ore"
         // FIX9: the ores of the dry-cell and nickel benches.
         | "manganese_ore"
         | "nickel_sulfide_ore"
@@ -119,7 +121,7 @@ pub fn physical_cargo(cargo: &str) -> &str {
         // POLY1e & ACID2e: packaged solid goods & commercial explosives in cases/sacks.
         // POLY1d-2: baled pulp / rayon fiber / cellophane and closed-drum CS2.
         "carbon_disulfide" => "water",
-        "soap" | "quicklime" | "bleaching_powder" | "slaked_lime" | "paraffin_wax"
+        "soap" | "quicklime" | "porcelain" | "bleaching_powder" | "slaked_lime" | "paraffin_wax"
         | "crude_rubber" | "rubber_goods" | "ebonite" | "black_powder" | "dynamite"
         | "unbleached_pulp" | "dissolving_pulp" | "rayon_fiber" | "cellophane" => "soda_ash",
         other => other,

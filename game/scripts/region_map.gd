@@ -683,6 +683,9 @@ func _draw_works_mark(center: Vector2, kind: String) -> void:
 		"lime_kiln":
 			# CER1d: ▽ lime kiln (as the camp's △, upside down).
 			points = PackedVector2Array([center + Vector2(0, 7), center + Vector2(7, -5), center + Vector2(-7, -5), center + Vector2(0, 7)])
+		"porcelain_kiln":
+			# GEO1d-5: ⬡ a hexagon, the porcelain kiln.
+			points = PackedVector2Array([center + Vector2(-7, 0), center + Vector2(-3.5, -6), center + Vector2(3.5, -6), center + Vector2(7, 0), center + Vector2(3.5, 6), center + Vector2(-3.5, 6), center + Vector2(-7, 0)])
 		"superphosphate_works":
 			# ACID2d-1: ◁ superphosphate works.
 			points = PackedVector2Array([center + Vector2(-7, 0), center + Vector2(6, -6), center + Vector2(6, 6), center + Vector2(-7, 0)])

@@ -2157,6 +2157,42 @@ pending = 'price in the base era of the incumbent ware'
 reason = 'GEO1d-4: no market reads this price yet (the porcelain kiln follows); the value is the 1910 US price at the gold parity: see docs/process/GEO1d.md'
 note = 'Bastin 1910 (USGS Bulletin 420) p.21: Connecticut ground No. 2 5.50-6.50 dollars a short ton, mid 6.00 / 907.18 kg x 164.39 [推算 mid value, 暫定].'
 
+[[prices]]
+id = 'kaolin'
+ware = 'kaolin (washed china clay from the merchants)'
+file = 'ceramic-raw-markets.toml'
+key = 'kaolin.reference_price_per_kg'
+value = 1.2
+unit = 'silver/kg'
+year = 1910
+country = 'US'
+currency = 'dollars'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'price of washed kaolin around 1909-10 (USGS Mineral Resources of the United States, nonmetals, clays)'
+reason = 'GEO1d-5: no price of kaolin was read from a page; the value is set at the order of ground feldspar (1.087) and only compared with a later quotation (6-7 dollars a short ton, 1935, read from a search summary): see data/economy/ceramic-raw-markets.toml'
+note = 'GEO1d-5 [provisional]: a round value; replace by the datum named in `pending`.'
+
+[[prices]]
+id = 'porcelain'
+ware = 'porcelain ware (impervious, per kg)'
+file = 'porcelain-market.toml'
+key = 'porcelain.reference_price_per_kg'
+value = 8.0
+unit = 'silver/kg'
+year = 1900
+country = 'US'
+currency = 'dollars'
+class = 'provisional'
+tier = 3
+method = 'pending'
+applied = false
+pending = 'price of white ware per pound around 1900 (US Census 1900, vol. X, pottery)'
+reason = 'GEO1d-5: no price of porcelain ware was read; the value is a round multiple of about 6 of the raw materials of a kg of ware (kaolin 1.2, ground feldspar 1.087 silver/kg): see data/economy/porcelain-market.toml'
+note = 'GEO1d-5 [provisional, 推算: not from a source]: replace by the datum named in `pending`.'
+
 [[costs]]
 id = 'merchant_alumina'
 basis = 'works_model'

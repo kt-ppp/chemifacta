@@ -1358,6 +1358,17 @@ impl World {
             Ok(industry.set_lime_kiln_fuel(works, fuel)?)
         })
     }
+    /// GEO1d-5: a porcelain kiln's body, firing and fuel (from the next day).
+    pub fn set_porcelain_kiln(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        input: chemifacta_economy::regional::works::PorcelainInput,
+    ) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_porcelain_kiln(works, input)?)
+        })
+    }
     /// ELEC2d 「見積もる」 for a power house in region `number`.
     pub fn quote_power_house(
         &self,
@@ -3176,6 +3187,9 @@ impl World {
                 chemifacta_economy::Ware::Vermilion => {
                     industry.take_item_for_sale(item, WorksRefusal::NoVermilion)?;
                 }
+                chemifacta_economy::Ware::Porcelain => {
+                    industry.take_porcelain_for_sale()?;
+                }
                 chemifacta_economy::Ware::RayonFiber => {
                     industry.take_item_for_sale(item, WorksRefusal::NoRayonFiber)?;
                 }
@@ -4583,6 +4597,7 @@ fn ware_item(ware: chemifacta_economy::Ware) -> &'static str {
         chemifacta_economy::Ware::Tinplate => works::TINPLATE,
         chemifacta_economy::Ware::Mercury => works::QUICKSILVER,
         chemifacta_economy::Ware::Vermilion => works::VERMILION,
+        chemifacta_economy::Ware::Porcelain => works::PORCELAIN,
     }
 }
 
@@ -4797,6 +4812,11 @@ fn ware_goods(
         chemifacta_economy::Ware::Vermilion => (
             held(industry, item, WorksRefusal::NoVermilion)?,
             Default::default(),
+        ),
+        // GEO1d-5: porcelain by weight and the grades of its absorption.
+        chemifacta_economy::Ware::Porcelain => (
+            held(industry, item, WorksRefusal::NoPorcelain)?,
+            industry.porcelain_grades().clone(),
         ),
         // ADV1e: sold only when the whole stock meets the buyers' standard
         // (the shipping inspection by its true composition).

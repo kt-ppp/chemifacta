@@ -116,6 +116,21 @@ t_per_person_day = 1.5
 # hole (P).
 plant_silver_per_t_per_day = 10000
 
+# GEO1d-5 (docs/process/GEO1d5.md): the porcelain kiln. Its fuel comes from the heat balance of
+# data/ceramics/kilns.toml ([porcelain]); its firing is the porcelain core's.
+[porcelain_kiln]
+# Tonnes of body one person mixes, sets in the saggers, fires and draws a day (D) [provisional;
+# no source: set at the middle of the glassworks' and the lime kiln's hand work, the setting and
+# drawing of a periodic kiln being slow].
+t_per_person_day = 0.2
+# Construction per tonne of body a day: a periodic kiln with its saggers, shelves and the
+# mixing floor (P) [provisional; no source].
+plant_silver_per_t_per_day = 60000
+
+[porcelain]
+# The most of one body part per tonne of body the form accepts, kg (P).
+max_part_kg_per_t = 2000
+
 [glass]
 # The regenerative (Siemens) furnace in place of the crucible furnace, per
 # tonne of batch a day: regenerators, gas flues and the tank (P).

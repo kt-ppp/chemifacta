@@ -56,6 +56,25 @@ pub struct Settings {
     pub classification: String,
     pub glass: GlassSettings,
     pub lime: LimeSettings,
+    /// GEO1d-5: the porcelain kiln.
+    pub porcelain: PorcelainSettings,
+}
+
+/// GEO1d-5: the porcelain kiln's firing range and heat settings (all
+/// [provisional], see data/ceramics/kilns.toml).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PorcelainSettings {
+    /// The temperatures (C) and holds (hours) the player may set.
+    pub min_c: f64,
+    pub max_c: f64,
+    pub default_c: f64,
+    pub min_hold_hours: f64,
+    pub max_hold_hours: f64,
+    pub default_hold_hours: f64,
+    /// The flue gas leaves at this temperature (C).
+    pub exit_gas_c: f64,
+    pub wall_exponent: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -149,7 +168,19 @@ impl Settings {
             && !lc.source.trim().is_empty()
             && positive(lc.lime_lb_per_lb_coal)
             && positive(lc.short_tons_per_day)
-            && positive(lc.short_ton_kg);
+            && positive(lc.short_ton_kg)
+            && hot(self.porcelain.min_c)
+            && hot(self.porcelain.max_c)
+            && self.porcelain.min_c < self.porcelain.max_c
+            && (self.porcelain.min_c..=self.porcelain.max_c).contains(&self.porcelain.default_c)
+            && positive(self.porcelain.min_hold_hours)
+            && self.porcelain.min_hold_hours < self.porcelain.max_hold_hours
+            && (self.porcelain.min_hold_hours..=self.porcelain.max_hold_hours)
+                .contains(&self.porcelain.default_hold_hours)
+            && hot(self.porcelain.exit_gas_c)
+            && self.porcelain.exit_gas_c < self.porcelain.min_c
+            && positive(self.porcelain.wall_exponent)
+            && self.porcelain.wall_exponent <= 1.0;
         if !ok {
             return Err(Error::Data("invalid kiln settings".into()));
         }
@@ -614,4 +645,100 @@ pub fn lime_day(
     let wall = lime_wall_w(rated_limestone_t_per_day)? * SECONDS_PER_DAY;
     let heat = KilnHeat::of(process, wall, fuel.net_j_per_kg(exit)?, exit)?;
     Ok((result, heat))
+}
+
+/// GEO1d-5: the wall loss of a porcelain kiln firing `body_t_per_day` of body
+/// at `kiln_c`, W [provisional: the lime kiln's calibration (a shaft kiln of
+/// the same brick construction) scaled by the kiln's size and temperature; no
+/// porcelain kiln's fuel record was read].
+pub fn porcelain_wall_w(body_t_per_day: f64, kiln_c: f64) -> Result<f64, Error> {
+    wall_w(
+        lime_calibration()?,
+        settings()?.porcelain.wall_exponent,
+        body_t_per_day,
+        kiln_c + CELSIUS_K,
+    )
+}
+
+/// Whether `kiln_c` and `hold_hours` are inside the porcelain kiln's range.
+pub fn porcelain_in_range(kiln_c: f64, hold_hours: f64) -> Result<bool, Error> {
+    let p = &settings()?.porcelain;
+    Ok((p.min_c..=p.max_c).contains(&kiln_c)
+        && (p.min_hold_hours..=p.max_hold_hours).contains(&hold_hours))
+}
+
+/// The heat of the firing's reactions at 298.15 K (kaolinite to metakaolin
+/// oxides and mullite, calcite to lime, free water to steam), J. The melting
+/// of the flux and the mica's hydroxyl are not counted [simplification: the
+/// porcelain core gives no heat for them].
+fn porcelain_reaction_j(body: &Lot, state: &crate::porcelain::FiredState) -> Result<f64, Error> {
+    let (mut kaolinite, mut calcite, mut water) = (0.0, 0.0, 0.0);
+    for c in &body.components {
+        match c {
+            Component::Phase {
+                species: Species::Kaolinite,
+                mol,
+            } => kaolinite += mol,
+            Component::Phase {
+                species: Species::Calcite,
+                mol,
+            } => calcite += mol,
+            Component::Chemical {
+                formula,
+                phase,
+                mol,
+                ..
+            } if formula == "H2O" && phase == "l" => water += mol,
+            _ => {}
+        }
+    }
+    let r = REFERENCE_K;
+    let hs = |s| h(s, r);
+    let steam = hs(Species::Steam)?;
+    let quartz = hs(Species::Quartz)?;
+    let kaol = hs(Species::Kaolinite)?;
+    let to_oxides = hs(Species::Corundum)? + 2.0 * quartz + 2.0 * steam - kaol;
+    let to_mullite = hs(Species::Mullite)? + 4.0 * quartz + 6.0 * steam - 3.0 * kaol;
+    let share = state.mullite_share;
+    let mut j = (1.0 - share) * kaolinite * to_oxides + share * kaolinite / 3.0 * to_mullite;
+    // The calcite burns when the kiln is above its 1 bar point (the core's rule).
+    if state.settings.temperature_k
+        >= crate::porcelain::params::params()?
+            .firing
+            .calcite_decomposition_k
+    {
+        j += calcite * (hs(Species::Lime)? + hs(Species::CarbonDioxide)? - hs(Species::Calcite)?);
+    }
+    j += water * (steam - lime::enthalpy_298()?.water);
+    Ok(j)
+}
+
+/// A day of a porcelain kiln (rated at `rated_body_t_per_day`) on `body`: the
+/// porcelain core's firing at the set temperature and hold, and the day's fuel
+/// heat. The flue gas leaves at the kiln's exit setting.
+pub fn porcelain_day(
+    body: &Lot,
+    kiln_c: f64,
+    hold_hours: f64,
+    rated_body_t_per_day: f64,
+    fuel: &Fuel,
+    elements: &ElementTable,
+) -> Result<(crate::porcelain::FireResult, KilnHeat), Error> {
+    if !porcelain_in_range(kiln_c, hold_hours)? {
+        return Err(Error::Range("the porcelain kiln's temperature or hold"));
+    }
+    let fired = crate::porcelain::fire(
+        body,
+        &crate::porcelain::FireSettings {
+            temperature_k: kiln_c + CELSIUS_K,
+            hold_s: hold_hours * 3600.0,
+        },
+        elements,
+    )?;
+    let exit = settings()?.porcelain.exit_gas_c + CELSIUS_K;
+    let process =
+        porcelain_reaction_j(body, &fired.state)? + off_gas_sensible(&fired.released_mol, exit)?;
+    let wall = porcelain_wall_w(rated_body_t_per_day, kiln_c)? * SECONDS_PER_DAY;
+    let heat = KilnHeat::of(process, wall, fuel.net_j_per_kg(exit)?, exit)?;
+    Ok((fired, heat))
 }
