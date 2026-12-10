@@ -82,6 +82,13 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // Every region produced on every measured day, as in the W1.2 measurement.
     let legacy = parallel.save_json_legacy().unwrap();
     // Explicit developer-only fixture output; normal checks never rewrite it.
+    // FIX10 re-pin (RES3b, base main 610899ef): a new planet's configuration carries
+    // `[hard_water]`, so each region's rivers start with Ca(HCO3)2 and Mg(HCO3)2.
+    // Only the config (the new `hard_water` part) and each region's environment
+    // (chemicals, stocks, nodes, land, plumes, ledger), its initial mass inventory
+    // and internal water changed (85 parts with their parents); the economy, the
+    // regions' worlds and the factories are byte-identical. Old saves have no
+    // `hard_water` and load and run byte for byte (docs/process/FIX10.md).
     // ECON4d re-pin (base main 34c6872d): a new planet adopts the new methods of
     // the basic chemicals, so the economy's command and state, the slot table (the
     // price link of the bleaching powder market) and each region's basic index

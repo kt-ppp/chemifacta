@@ -632,6 +632,10 @@ fn the_soda_ash_market_is_unchanged_until_glass_displaces_the_incumbents() {
     assert!(loaded.economy().ware_market_started(Ware::Lime));
 }
 
+/// RES3b: what a new game's rivers carry that the soda process has no data for.
+/// (Ca(HCO3)2 and Mg(HCO3)2 in the Hill formula the stocks use.)
+const RIVER_BICARBONATES: [&str; 2] = ["C2H2CaO6", "C2H2MgO6"];
+
 /// CER1d (the coordinator's answer to question 3, case B): a coal-fired
 /// kiln's SO2, deposited in the water a Solvay factory draws, used to reach
 /// its process, whose high-temperature data has no SO2(aq), and the day
@@ -680,8 +684,17 @@ fn a_kilns_so2_in_a_soda_factorys_water_returns_upstream() {
         {
             for feed in &day.feeds {
                 for (formula, ug) in &feed.bypassed {
-                    assert_eq!(formula, so2.formula(), "only SO2(aq) is passed back here");
-                    bypassed += ug;
+                    // RES3b: the river's own bicarbonates (new games) have no
+                    // data in the soda process either and are passed back
+                    // too, counted apart; the kiln's part is SO2 only.
+                    if formula == so2.formula() {
+                        bypassed += ug;
+                    } else {
+                        assert!(
+                            RIVER_BICARBONATES.contains(&formula.as_str()),
+                            "only SO2(aq) from the kiln and the river's bicarbonates: {formula}"
+                        );
+                    }
                 }
             }
         }
@@ -766,8 +779,17 @@ fn a_soda_factory_is_built_where_a_kilns_so2_is_already_in_the_water() {
         {
             for feed in &day.feeds {
                 for (formula, ug) in &feed.bypassed {
-                    assert_eq!(formula, so2.formula(), "only SO2(aq) is passed back");
-                    bypassed += ug;
+                    // RES3b: the river's own bicarbonates (new games) have no
+                    // data in the soda process either and are passed back
+                    // too, counted apart; the kiln's part is SO2 only.
+                    if formula == so2.formula() {
+                        bypassed += ug;
+                    } else {
+                        assert!(
+                            RIVER_BICARBONATES.contains(&formula.as_str()),
+                            "only SO2(aq) from the kiln and the river's bicarbonates: {formula}"
+                        );
+                    }
                 }
             }
         }
@@ -828,10 +850,12 @@ fn the_coke_ovens_so2_in_a_soda_factorys_water_returns_upstream() {
             .get(&3)
             .and_then(|r| r.factories.get(&factory))
         {
+            // RES3b: the SO2 only; the river's bicarbonates pass back too.
             bypassed += day
                 .feeds
                 .iter()
                 .flat_map(|f| f.bypassed.iter())
+                .filter(|(formula, _)| !RIVER_BICARBONATES.contains(&formula.as_str()))
                 .map(|(_, ug)| ug)
                 .sum::<u128>();
         }

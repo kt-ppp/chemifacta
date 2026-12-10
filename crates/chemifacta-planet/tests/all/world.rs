@@ -423,7 +423,12 @@ fn region_content_does_not_depend_on_establishment_order() {
     for _ in 0..c.day() {
         standalone.advance_day().unwrap();
     }
-    let mut runtime = chemifacta_economy::regional::RegionalIndustry::new(&mut standalone).unwrap();
+    // RES3b: a new game's rivers carry the bicarbonates of its configuration.
+    let mut runtime = chemifacta_economy::regional::RegionalIndustry::new_with(
+        &mut standalone,
+        c.config().hard_water.as_ref(),
+    )
+    .unwrap();
     c.establish(3, BaseKind::FactorySite).unwrap();
     let site = c.knowledge().region(3).unwrap().bases[0].site;
     let s = c.region(3).unwrap();
