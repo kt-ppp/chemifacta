@@ -25,6 +25,10 @@ pub mod regional;
 pub mod research;
 mod residual;
 pub use residual::ResidualSettings;
+mod new_method;
+mod price_links;
+pub use new_method::{BasicIndex, NewMethodSettings, NewMethodWare};
+pub use price_links::linked_price;
 mod chemical_market;
 pub use chemical_market::{
     ChemicalMarketSettings, ChemicalMarketView, ChemicalSettings, ChemicalView, MerchantBook,
@@ -624,6 +628,11 @@ enum Command {
     /// works).
     AdoptNitricMarket {
         settings: ChemicalSettings,
+    },
+    /// ECON4d: start the new method of the three basic chemicals (a new
+    /// game's; an older save never has it).
+    AdoptNewMethods {
+        settings: NewMethodSettings,
     },
     /// HP1e-2: sell nitric acid (by its pure HNO3) into a city's nitric acid
     /// market.
@@ -1781,6 +1790,37 @@ impl Economy {
         }
     }
 
+    /// ECON4d: start the new method of the three basic chemicals in a new
+    /// game (with the bundled settings, captured in one replayed command).
+    /// Returns whether it started; a game without the demand model or that
+    /// has it already is unchanged. An older save is never given it.
+    pub fn adopt_new_methods(&mut self) -> Result<bool, EconomyError> {
+        if self.data.state.market.is_none() || new_method::started(&self.data) {
+            return Ok(false);
+        }
+        self.commit(Command::AdoptNewMethods {
+            settings: NewMethodSettings::bundled()?,
+        })?;
+        Ok(true)
+    }
+
+    /// ECON4d: whether the save has the new methods.
+    pub fn new_methods_started(&self) -> bool {
+        new_method::started(&self.data)
+    }
+
+    /// ECON4d: M, the capacity of the new method in a city, kg a day, of a
+    /// market component (`H2SO4`, `Na2CO3`, `caustic_soda`; 0 without it).
+    pub fn new_method_capacity_kg(&self, region: u32, component: &str) -> f64 {
+        new_method::capacity_kg(&self.data, region, component)
+    }
+
+    /// ECON4d: the day's prices of the three basic chemicals in a city against
+    /// the base era's (None: the save has no new methods or the city no markets).
+    pub fn basic_price_index(&self, region: u32) -> Option<BasicIndex> {
+        new_method::basic_index(&self.data, region)
+    }
+
     /// HP1e-2: start the nitric acid market if the merchant chemical markets
     /// run and it has not started. Returns whether it started.
     pub fn ensure_nitric_market(&mut self) -> Result<bool, EconomyError> {
@@ -2698,6 +2738,10 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         }
         Command::AdoptNitricMarket { settings } => {
             chemical_market::adopt_nitric(data, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::AdoptNewMethods { settings } => {
+            new_method::adopt(data, settings.clone())?;
             Ok(ResultData::Updated)
         }
         Command::SellNitricAcid {

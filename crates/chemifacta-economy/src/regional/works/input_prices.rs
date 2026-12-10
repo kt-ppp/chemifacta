@@ -70,6 +70,11 @@ pub struct WorksInputPrices {
     /// without one, and a table from before, has no limit.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub annual_cap_kg: BTreeMap<String, f64>,
+    /// ECON4d: the day's prices of the three basic chemicals against the base
+    /// era's, which the later wares follow (price-links.toml). Not saved: the
+    /// region keeps it and `input_prices()` sets it. None: not linked.
+    #[serde(skip)]
+    pub index: Option<crate::BasicIndex>,
 }
 
 impl WorksInputPrices {
@@ -89,6 +94,7 @@ impl WorksInputPrices {
             annual_cap_kg: FermWorksSettings::bundled()?
                 .ferm2_merchant_annual_cap_kg
                 .clone(),
+            index: None,
         })
     }
 
@@ -130,6 +136,15 @@ impl WorksInputPrices {
     /// A FERM2 or ADV1e merchant's chemical (the oil of vitriol is the resin
     /// works' price, as in `FermWorksSettings::ferm2_price`).
     pub fn ferm2_price(&self, code: &str) -> Result<f64> {
+        Ok(crate::linked_price(
+            code,
+            self.ferm2_base_price(code)?,
+            self.index,
+        ))
+    }
+
+    /// `ferm2_price` before the day's basic chemicals (the base era's).
+    fn ferm2_base_price(&self, code: &str) -> Result<f64> {
         if code == "soda_ash" {
             return Ok(ResinWorksSettings::bundled()?
                 .merchant
@@ -173,6 +188,14 @@ impl WorksInputPrices {
     /// table, the three ECON4c moved from the data or what they were before,
     /// the others from the data.
     pub fn cellulose_price(&self, settings: &CelluloseWorksSettings, reagent: &str) -> f64 {
+        crate::linked_price(
+            reagent,
+            self.cellulose_base_price(settings, reagent),
+            self.index,
+        )
+    }
+
+    fn cellulose_base_price(&self, settings: &CelluloseWorksSettings, reagent: &str) -> f64 {
         if self.version < 2
             && let Some((_, price)) = CELLULOSE_BEFORE_ECON4C
                 .iter()

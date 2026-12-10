@@ -377,19 +377,55 @@ fn standing(
     region: u32,
     chemical: MerchantChemical,
 ) -> Option<(Standing, &ChemicalDay)> {
+    standing_with(data, region, chemical, true)
+}
+
+/// `standing`, with or without ECON4d's new method (the acid's only).
+fn standing_with(
+    data: &SaveData,
+    region: u32,
+    chemical: MerchantChemical,
+    with_new_method: bool,
+) -> Option<(Standing, &ChemicalDay)> {
     let all = markets(data)?;
     let city = all.regions.get(&region)?;
     let settings = all.settings.of(chemical);
     let prices = settings.in_city(city.acid_freight_per_kg);
+    let demand = demand(data, &all.settings, region, chemical)?;
+    let curve = match chemical {
+        MerchantChemical::SulfuricAcid if with_new_method => {
+            match crate::new_method::band(data, region, crate::new_method::ACID, prices.p0, demand)
+            {
+                Some(band) => TwoSided::new(
+                    settings.curve().with_new_method(Some(band)),
+                    prices.outside / prices.p0,
+                ),
+                None => prices.curve,
+            }
+        }
+        _ => prices.curve,
+    };
     Some((
         Standing {
             p0: prices.p0,
             outside: prices.outside,
-            curve: prices.curve,
-            demand: demand(data, &all.settings, region, chemical)?,
+            curve,
+            demand,
         },
         city.day(chemical),
     ))
+}
+
+/// ECON4d: the acid's price in a city with no sale of the day, silver per
+/// kg, with or without the new method.
+pub(crate) fn zero_price(data: &SaveData, region: u32, with_new_method: bool) -> Option<f64> {
+    let (standing, _) = standing_with(
+        data,
+        region,
+        MerchantChemical::SulfuricAcid,
+        with_new_method,
+    )?;
+    Some(standing.p0 * standing.curve.price(0.0))
 }
 
 /// Start the markets: every city market open today, each with its acid

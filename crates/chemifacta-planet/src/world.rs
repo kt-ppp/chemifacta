@@ -417,6 +417,9 @@ impl World {
         // ECON2b-1: a new game trades sulfuric acid and ammonia in the
         // merchant chemical markets from its first day.
         world.ensure_chemical_markets()?;
+        // ECON4d: a new game's cities learn the new method of the basic
+        // chemicals from the player's sales (an older save is never given it).
+        world.adopt_new_methods()?;
         Ok(world)
     }
     /// Wrap an existing single-region game (M14/PERF1/BAL2 state, Workspace
@@ -933,6 +936,11 @@ impl World {
             }
         }
         Ok(self.economy.adopt_chemical_markets(&freight)?)
+    }
+    /// ECON4d: start the new method of the three basic chemicals in a new game
+    /// (one replayed command; not called for an older save).
+    pub fn adopt_new_methods(&mut self) -> Result<bool> {
+        Ok(self.economy.adopt_new_methods()?)
     }
     /// ECON2c: adopt the revised merchant/reagent/operating/fertilizer prices
     /// and annual outside supply caps on an older save's next day.

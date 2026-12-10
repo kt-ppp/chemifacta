@@ -1,0 +1,36 @@
+# ECON4d (docs/process/ECON4.md 10): the new method of the three basic chemicals. A city that the player
+# sells sulfuric acid, soda ash or caustic soda learns to make it the player's way: its capacity M (kg a day)
+# follows the player's sales, M(today) = M(yesterday) + (sold today - M(yesterday)) / tau, and adds a band to
+# the city's supply whose costs are the cost of a works of the game. Captured into a save by one replayed
+# command when a new game starts; a save without it is not linked.
+schema_version = 1
+classification = "provisional"
+
+# The days M takes to follow the sales [provisional: no source; the half-year of a works' building and
+# a trade learning it].
+tau_days = 180.0
+
+# Before the caustic soda market starts (the first salt electrolysis works), the caustic soda follows the soda ash
+# by the incumbents' causticizing cost, as that market's own setting does (chlor-alkali-market.toml [caustic.causticizing]):
+# 1.472 kg of soda ash and 2.5496 silver for a kg of NaOH (ELEC2d decision 2).
+causticizing_soda_ash_kg_per_kg = 1.472
+causticizing_other_silver_per_kg = 2.5496
+
+# Silver per kg of the pure chemical, without freight (made in the city) [estimate]: the works of the game at
+# the base era's prices (ECON4.md 2.2). Acid: the lead chamber, 4.6 (3.9 to 6.0; ECON2a 1.1). Soda ash: the
+# Leblanc works on its own acid, about 17 (14 to 22; ECON2a 1.2 and 3.2). Caustic soda: the salt electrolysis,
+# 13.8 with steam and 30.1 with the water wheel (ELEC2d 4); the chlorine's sale is not deducted.
+[[wares]]
+component = "H2SO4"
+cost_low_silver_per_kg = 3.9
+cost_high_silver_per_kg = 6.0
+
+[[wares]]
+component = "Na2CO3"
+cost_low_silver_per_kg = 14.0
+cost_high_silver_per_kg = 22.0
+
+[[wares]]
+component = "caustic_soda"
+cost_low_silver_per_kg = 13.8
+cost_high_silver_per_kg = 30.1

@@ -18,6 +18,8 @@ classification = "provisional"
 # [[costs]]). It was 69.72.
 # ECON4c: with the zinc sulfate, glucose and bleaching powder at their cost. It was 154.09.
 reference_price_per_kg = 155.72
+# ECON4d: the price follows the sulfuric acid and the caustic soda of the day (price-links.toml), in a new game.
+price_link = "rayon"
 kg_per_person_year = 0.15
 elasticity = 1.2
 [[rayon_fiber.bands]]
