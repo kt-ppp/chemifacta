@@ -1531,6 +1531,11 @@ pub fn lot_cargo(material: &str) -> Option<&'static str> {
         "material.coal" => Some("coal"),
         // CER1d: river sand for the glassworks of other regions.
         "material.river_sand" => Some("river_sand"),
+        // FIX9: the ores of the dry-cell and nickel benches (ADV1f): freight to
+        // the central laboratory's warehouse (region 1), where the benches take
+        // ore from.
+        "material.manganese_ore" => Some("manganese_ore"),
+        "material.nickel_sulfide_ore" => Some("nickel_sulfide_ore"),
         _ => None,
     }
 }

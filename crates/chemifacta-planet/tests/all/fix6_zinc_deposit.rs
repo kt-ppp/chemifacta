@@ -1,4 +1,4 @@
-//! FIX6 / FIX6b: no deposit of region 3 lies under another one, so the player can survey and
+//! FIX6 / FIX6b / FIX9: no deposit of region 3 lies under another one, so the player can survey and
 //! mine each from the map, whatever the planet seed.
 use chemifacta_planet::*;
 use chemifacta_world::{Geology, Mineral, SurveyTarget};
@@ -88,12 +88,10 @@ fn no_deposit_of_the_hills_is_hidden_by_another() {
                 "seed {seed} {:?}",
                 deposit.mineral
             );
-            // Surveying the centre finds the deposits of the carbonate hills: not
-            // under water or a river. FIX6b leaves the others where they snap, and
-            // an 8 m half-width river can cross the centre of one of those.
-            if deposit.mineral.host_geology() == Geology::CarbonateHills
-                && region.surface_target(deposit.position).unwrap()
-                    != SurveyTarget::Deposit(deposit.id)
+            // Surveying the centre finds every deposit: not under water or a river
+            // (FIX6b: the carbonate hills; FIX9: coal, hematite, pyrite and pyrolusite,
+            // whose centre an 8 m half-width river could cross).
+            if region.surface_target(deposit.position).unwrap() != SurveyTarget::Deposit(deposit.id)
             {
                 failed.push((seed, deposit.mineral, None));
             }

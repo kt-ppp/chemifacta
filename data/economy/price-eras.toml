@@ -993,18 +993,18 @@ id = 'chlorosilane'
 ware = 'chlorosilane'
 file = 'adv1-markets.toml'
 key = 'chlorosilane.reference_price_per_kg'
-value = 45.0
+value = 47.43
+before_econ4 = 45.0
 unit = 'silver/kg'
 year = 0
 country = '-'
 currency = 'silver'
-class = 'provisional'
+class = 'derived'
 tier = 3
-method = 'pending'
-applied = false
-pending = 'base-era incumbent, or re-derive from the base-era feeds in ECON3b'
-reason = 'no base-era datum (pending) or a live works file or an internal price structure kept together (rubber, ADV1e: follows the feeds): see docs/process/ECON3.md 12'
-note = 'set at 1.5-2.5 x feed cost (ADV1e): follows the feeds'
+method = 'cost_formula'
+applied = true
+target = 47.43
+note = 'FIX9 (ECON4 P-1): the formula of this id under [[costs]]; it was 45.0 (ADV1e), below the cost once the works stoichiometric chlorine is charged (FIX8).'
 
 [[prices]]
 id = 'fert_n'
@@ -2447,3 +2447,11 @@ estimate = 142.33
 inputs = [{ row = 'mercury', kg = 0.871 }, { row = 'sulfur', kg = 0.166 }, { row = 'coal', kg = 1.0 }]
 other_silver_per_kg = 5.0
 note = 'MET5: mercury (1 % lost at the retorts) and sulfur 84 to 16, coal [provisional] and 5 silver of the retorts and grinding [provisional].'
+
+[[costs]]
+id = 'chlorosilane'
+basis = 'works_model'
+estimate = 47.43
+inputs = [{ row = 'ferm_chlorine', kg = 1.24302 }, { row = 'silicon', kg = 0.22381 }]
+works = { silver_per_day = 329.59, product_kg_per_day = 1340.41 }
+note = 'FIX9: the chlorosilane still on the chlorine route at its default size (300 kg of silicon a day, chlorine 2.2 mol a mol of silicon as FIX8 charges it); the product is what the still makes of a day (rectified SiHCl3 and SiCl4). The silicon is taken pure: the furnace metal has a few per cent of impurities, so the real chlorine bill is about 5 % lower [簡略化]. The still on hydrogen chloride is not counted.'

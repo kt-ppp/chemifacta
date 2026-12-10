@@ -241,3 +241,73 @@ fn the_acetanilide_formula_uses_the_pharmaceutical_works_day() {
     let made = batch.product.mass_kg(&tables.elements).unwrap();
     check_works_day(&ledger, "acetanilide", WorksKind::PharmaWorks, made);
 }
+
+/// FIX9: the chlorosilane still's day on the chlorine route at its default size: the silicon
+/// and chlorine it takes, the product it makes and the works' day (`probe` prints them).
+fn chlorosilane_day() -> (f64, f64, f64) {
+    use chemifacta_core::{
+        adv1_works::{self as adv, ChlorosilaneMake},
+        element::ElementTable,
+        metallurgy::lot::Component,
+    };
+    let e = ElementTable::builtin().unwrap();
+    let silicon_kg = FermWorksSettings::bundled()
+        .unwrap()
+        .plant(WorksKind::ChlorosilaneWorks)
+        .unwrap()
+        .size
+        .default_grams_per_day as f64
+        / 1000.0;
+    let chem =
+        |record: &str, formula: &str, phase: &str, kg: f64, molar: f64| Component::Chemical {
+            record: record.into(),
+            formula: formula.into(),
+            phase: phase.into(),
+            mol: kg / molar,
+        };
+    let metal = Lot::new(
+        "material.silicon",
+        "test",
+        vec![chem("substance.silicon", "Si", "s", silicon_kg, 0.028_085)],
+    );
+    let chlorine_kg =
+        adv::chlorosilane_reagent_kg(&metal, None, ChlorosilaneMake::Chlorine, &e).unwrap();
+    let chlorine = Lot::new(
+        "material.chlorine",
+        "test",
+        vec![chem(
+            "substance.chlorine",
+            "Cl2",
+            "g",
+            chlorine_kg,
+            0.070_906,
+        )],
+    );
+    let batch = adv::run_chlorosilane(&metal, &chlorine, ChlorosilaneMake::Chlorine, &e).unwrap();
+    let made: f64 = batch
+        .products
+        .iter()
+        .filter(|p| p.0 == "chlorosilane")
+        .map(|p| p.1.mass_kg(&e).unwrap())
+        .sum();
+    (silicon_kg, chlorine_kg, made)
+}
+
+#[test]
+fn the_chlorosilane_formula_repeats_the_still_on_chlorine() {
+    let ledger = load("price-eras.toml");
+    let (silicon_kg, chlorine_kg, made) = chlorosilane_day();
+    near(
+        input_kg(&ledger, "chlorosilane", "ferm_chlorine"),
+        chlorine_kg / made,
+        1e-4,
+        "chlorine",
+    );
+    near(
+        input_kg(&ledger, "chlorosilane", "silicon"),
+        silicon_kg / made,
+        1e-4,
+        "silicon",
+    );
+    check_works_day(&ledger, "chlorosilane", WorksKind::ChlorosilaneWorks, made);
+}

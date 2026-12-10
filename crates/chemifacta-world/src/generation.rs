@@ -230,6 +230,11 @@ enum Placement {
     ClearIfHidden,
     /// FIX6: always spaced, even when the snapped cell would be visible.
     Apart,
+    /// FIX9: moved only if the snapped cell is on a river channel (a river
+    /// through the centre hides it from the survey). The overlap rule of
+    /// `ClearIfHidden` is not applied, and the deposit counts as placed from
+    /// the start, so the deposits of FIX6 / FIX6b are settled as before.
+    ClearIfOnChannel,
 }
 
 /// FIX6 (provisional): least distance between the centre of a moved deposit and
@@ -249,6 +254,14 @@ const fn apart(rule: DepositRule) -> DepositRule {
 const fn clear_if_hidden(rule: DepositRule) -> DepositRule {
     DepositRule {
         placement: Placement::ClearIfHidden,
+        ..rule
+    }
+}
+
+/// FIX9 rule moved only when a river channel crosses its centre.
+const fn clear_if_on_channel(rule: DepositRule) -> DepositRule {
+    DepositRule {
+        placement: Placement::ClearIfOnChannel,
         ..rule
     }
 }
@@ -382,15 +395,17 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
         (500_000_000_000, 1_500_000_000_000),
         (800_000, 150_000),
     ),
-    deposit(
+    // FIX9: coal, hematite, pyrite and pyrolusite move only if a river channel
+    // crosses their centre (the other host rocks of FIX6b's note).
+    clear_if_on_channel(deposit(
         Mineral::Coal,
         10_000,
         15,
         (15000, 27000),
         (3_000_000_000_000, 5_000_000_000_000),
         (650_000, 200_000),
-    ),
-    with_clay(
+    )),
+    clear_if_on_channel(with_clay(
         deposit(
             Mineral::Hematite,
             5_000,
@@ -400,15 +415,15 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
             (350_000, 250_000),
         ),
         HEMATITE_CLAY_PPM_OF_GANGUE,
-    ),
-    deposit(
+    )),
+    clear_if_on_channel(deposit(
         Mineral::Pyrite,
         30_000,
         60,
         (11000, 22000),
         (200_000_000_000, 800_000_000_000),
         (150_000, 200_000),
-    ),
+    )),
     // MET3a-2 (provisional): galena of the carbonate hills, a trace of silver
     // sulfide (about 0.1 % Ag of the galena; the sources give 0.01-0.3 %),
     // drawn from its own stream after the four rules above.
@@ -441,7 +456,7 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
     // ADV1f (provisional): a bedded pyrolusite ore in the northern sandstones
     // (MnO2 60-80 %, 2 % hematite, 100-400 kt), drawn from the same own stream
     // after the uraninite so the six older deposits keep their values.
-    own_stream(with_companions(
+    clear_if_on_channel(own_stream(with_companions(
         deposit(
             Mineral::Pyrolusite,
             8_000,
@@ -451,7 +466,7 @@ const COAL_HILLS_DEPOSITS: [DepositRule; 9] = [
             (600_000, 200_000),
         ),
         &PYROLUSITE_COMPANIONS,
-    )),
+    ))),
     // ELEC4d (provisional): karst bauxite in the hollows of the carbonate
     // hills, near the surface, 0.2-2 Mt; the aluminium minerals are 70-80 % of
     // it. Drawn from the same own stream after the pyrolusite (ADV1f), so the
@@ -1578,21 +1593,31 @@ fn place_clear(
     };
     let channels: std::collections::BTreeSet<_> =
         rivers.iter().flat_map(|r| r.path.iter().copied()).collect();
+    // FIX9: a `ClearIfOnChannel` deposit counts as placed from the start, as the
+    // unmoved ones did before it was movable.
     let mut settled: Vec<bool> = (0..deposits.len())
-        .map(|i| movable.iter().all(|m| m.0 != i))
+        .map(|i| {
+            movable
+                .iter()
+                .all(|m| m.0 != i || m.2 == Placement::ClearIfOnChannel)
+        })
         .collect();
     for &(index, target, placement) in movable {
         let current = deposits[index].position;
         let radius = deposits[index].surface_radius_m;
-        let hidden = terrain
+        let on_channel = terrain
             .cell_at(current)
-            .is_some_and(|c| channels.contains(&c))
-            || deposits.iter().zip(&settled).any(|(other, &placed)| {
-                placed
-                    && distance2(current, other.position)
-                        <= u64::from(radius + other.surface_radius_m).pow(2)
-            });
+            .is_some_and(|c| channels.contains(&c));
+        let hidden = on_channel
+            || (placement != Placement::ClearIfOnChannel
+                && deposits.iter().zip(&settled).any(|(other, &placed)| {
+                    placed
+                        && distance2(current, other.position)
+                            <= u64::from(radius + other.surface_radius_m).pow(2)
+                }));
         if placement == Placement::Apart || hidden {
+            // Not compared with its own old cell.
+            settled[index] = false;
             let host = deposits[index].mineral.host_geology();
             deposits[index].position = terrain
                 .cells()

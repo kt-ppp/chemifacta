@@ -195,3 +195,19 @@ fn mined_ore_and_field_samples_are_used_on_the_benches() {
         assert!(region.conservation_audit().unwrap().is_balanced());
     }
 }
+
+/// FIX9: the mined manganese and nickel ores can be freighted to the central laboratory's
+/// warehouse (region 1), where the dry-cell and nickel benches take ore from; before FIX9 they
+/// had no cargo, so the ore of regions 3 and 6 never left its region.
+#[test]
+fn the_two_ores_are_cargo_that_the_laboratory_receives() {
+    use chemifacta_economy::regional::lot_cargo;
+    for (material, cargo) in [
+        ("material.manganese_ore", "manganese_ore"),
+        ("material.nickel_sulfide_ore", "nickel_sulfide_ore"),
+    ] {
+        assert_eq!(lot_cargo(material), Some(cargo));
+        // Carried as the other bulk ores (the coal's rules), a cargo the route catalogue knows.
+        assert_eq!(physical_cargo(cargo), "coal");
+    }
+}
