@@ -58,6 +58,9 @@ pub fn physical_cargo(cargo: &str) -> &str {
         | "rich_lead"
         | "wood"
         | "river_sand"
+        // FIX9: the ores of the dry-cell and nickel benches.
+        | "manganese_ore"
+        | "nickel_sulfide_ore"
         | "mud_scum"
         | "phosphate_rock"
         | "bone_ash"

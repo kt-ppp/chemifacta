@@ -2680,6 +2680,8 @@ location_study.build_ui.notice_lime,△ 価格と費用は、19 世紀の史料�
 location_study.glass.kiln_crucible,窯：るつぼ窯
 location_study.glass.kiln_regenerative,窯：蓄熱式
 RUST_PLANET_CARGO_RIVER_SAND,砂
+RUST_PLANET_CARGO_MANGANESE_ORE,軟マンガン鉱
+RUST_PLANET_CARGO_NICKEL_ORE,針ニッケル鉱
 ceramics_panel.title,窯業の実験
 ceramics_panel.tab.glass,ガラス
 ceramics_panel.tab.lime,石灰と結合材

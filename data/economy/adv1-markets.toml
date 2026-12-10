@@ -64,8 +64,10 @@ capacity_ratio = 2.0
 cost_low_ratio = 0.7
 cost_high_ratio = 1.3
 
+# FIX9: 47.43, the cost of a kilogram on the chlorine route with its works' day (price-eras.toml
+# [[costs]] chlorosilane); it was 45.0, below that cost.
 [chlorosilane]
-reference_price_per_kg = 45.0
+reference_price_per_kg = 47.43
 kg_per_person_year = 0.002
 elasticity = 1.0
 [[chlorosilane.bands]]
