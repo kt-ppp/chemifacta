@@ -1126,6 +1126,34 @@ impl CeramicsSession {
         })())
     }
 
+    /// RES2 「ほかの地域の試料を受け取る」: survey `survey_id` of region
+    /// `region` (2..) that has reached the central laboratory. Refusals as
+    /// `receive_survey_sample`'s plus `at_station` and `in_transit`.
+    #[func]
+    fn receive_remote_sample(
+        &mut self,
+        mut economy: Gd<crate::economy_session::EconomySession>,
+        region: i64,
+        survey_id: i64,
+        bench: GString,
+    ) -> VarDictionary {
+        respond((|| {
+            let side = Side::parse(&bench.to_string())?;
+            let lot = economy
+                .bind()
+                .remote_sample_lot(region, survey_id)
+                .map_err(|c| Fail::Code(side, c))?;
+            self.ensure()?;
+            let to = self.receive(side, "field", lot)?;
+            economy
+                .bind_mut()
+                .mark_remote_sample_transferred(region, survey_id)?;
+            let mut out = self.state_value()?;
+            out["lot"] = json!(to);
+            Ok(out)
+        })())
+    }
+
     /// `grams` of the warehouse lot `key` of region `region` onto the `bench`
     /// (they leave the regional account here). Returns the container (`lot`);
     /// weighing it into a batch or a charge is the following research work.

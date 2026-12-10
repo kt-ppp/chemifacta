@@ -44,6 +44,7 @@ pub(crate) mod research;
 pub(crate) mod resin_works;
 pub(crate) mod rubber_works;
 pub(crate) mod salt;
+pub(crate) mod samples;
 pub(crate) mod silver_works;
 pub(crate) mod transport;
 pub(crate) mod works;

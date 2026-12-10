@@ -3118,6 +3118,41 @@ impl MetallurgySession {
         })())
     }
 
+    /// RES2 「ほかの地域の試料を受け取る」: survey `survey_id` of region
+    /// `region` (2..) that has reached the central laboratory. Refusals as
+    /// `receive_survey_sample`'s plus `at_station` and `in_transit`.
+    #[func]
+    fn receive_remote_sample(
+        &mut self,
+        mut economy: Gd<crate::economy_session::EconomySession>,
+        region: i64,
+        survey_id: i64,
+    ) -> VarDictionary {
+        respond((|| {
+            let lot = economy
+                .bind()
+                .remote_sample_lot(region, survey_id)
+                .map_err(code)?;
+            self.ensure()?;
+            let to = new_id(&self.file, "field");
+            execute(
+                &mut self.file,
+                &mut self.live_lab,
+                Operation::ReceiveLot {
+                    to: to.clone(),
+                    lot,
+                },
+                None,
+            )?;
+            economy
+                .bind_mut()
+                .mark_remote_sample_transferred(region, survey_id)?;
+            let mut out = self.state_value();
+            out["lot"] = json!(to);
+            Ok(out)
+        })())
+    }
+
     /// 「試料を量り取る」 from the warehouse: `grams` of the warehouse lot `key`
     /// (`mine:<id>` or `cinder`) of region `region` go to the bench (they
     /// leave the regional account here). Returns the new lot container

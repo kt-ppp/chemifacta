@@ -46,7 +46,7 @@ VALID_SUITES=(
   process-shutdown-scene-switch process-shutdown-app-quit
   region location sandbox-1 sandbox-2 sandbox-3 m14 sx1 ops1 t1b
   r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
-  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 txt45 met3s met2s met2s2 met3s2 met4s met5s ferm2s adv1s nuc1s ferm3s fix9s
+  name1 ui1 proc4c proc5c guide1 ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 txt45 met3s met2s met2s2 met3s2 met4s met5s ferm2s adv1s nuc1s ferm3s fix9s res2s
 )
 
 if (( LIST_ONLY )); then
@@ -259,3 +259,4 @@ run_suite adv1s         'ADV1S PASS'        adv1s-data 900 res://tests/adv1s_smo
 run_suite ferm3s        'FERM3S PASS'       ferm3s-data 900 res://tests/ferm3s_smoke_test.gd
 run_suite nuc1s         'NUC1S PASS'        nuc1s-data 900 res://tests/nuc1s_smoke_test.gd
 run_suite fix9s         'FIX9S PASS'        fix9s-data 900 res://tests/fix9s_smoke_test.gd
+run_suite res2s         'RES2S PASS'        res2s-data 900 res://tests/res2s_smoke_test.gd

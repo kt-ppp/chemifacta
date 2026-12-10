@@ -90,11 +90,11 @@ fn node_arg(node: i64) -> Result<NodeId, String> {
 }
 
 /// A region other than 1, taken out of the planet for one command.
-struct Remote {
-    number: RegionNumber,
-    world: WorldState,
-    runtime: RegionalIndustry,
-    map: crate::regional_view::RegionalMap,
+pub(super) struct Remote {
+    pub(super) number: RegionNumber,
+    pub(super) world: WorldState,
+    pub(super) runtime: RegionalIndustry,
+    pub(super) map: crate::regional_view::RegionalMap,
 }
 
 pub(crate) fn check_remote_market_component(component: &str, exported: bool) -> Result<(), String> {
@@ -111,12 +111,12 @@ pub(crate) fn check_remote_market_component(component: &str, exported: bool) -> 
 }
 
 impl EconomySession {
-    fn planet_ref(&self) -> Result<&World, String> {
+    pub(super) fn planet_ref(&self) -> Result<&World, String> {
         self.planet
             .as_ref()
             .ok_or_else(|| crate::translation::source("RUST_COMMON_ERROR_SAVE_VERSION").into())
     }
-    fn remote(&self, n: RegionNumber) -> Result<Remote, String> {
+    pub(super) fn remote(&self, n: RegionNumber) -> Result<Remote, String> {
         let planet = self.planet_ref()?;
         let ledger = self
             .live()?
@@ -135,7 +135,7 @@ impl EconomySession {
         })
     }
     /// Commit a remote region, its samples and the economy document together.
-    fn commit_remote(&mut self, mut next: State, remote: Remote) -> Result<(), String> {
+    pub(super) fn commit_remote(&mut self, mut next: State, remote: Remote) -> Result<(), String> {
         remote.world.validate_samples()?;
         remote
             .runtime
@@ -1532,6 +1532,138 @@ mod tests {
             .region_samples
             .insert(1, restored.region_samples[&2].clone());
         assert!(wrong.validate().is_err());
+    }
+
+    /// RES2: take a 1 kg sample at a deposit of region 2 (no water) and
+    /// commit it to the planet; the ledger of the region's samples.
+    fn take_deposit_sample(planet: &mut World, ledger: SampleLedger) -> SampleLedger {
+        let mut world = region_world(planet, 2, ledger).unwrap();
+        let mut runtime = planet.region(2).unwrap().industry().clone();
+        let deposit = world
+            .region
+            .truth()
+            .deposits()
+            .iter()
+            .find(|d| {
+                let mut probe = world.clone();
+                probe
+                    .request_survey_with(
+                        i64::from(d.position.x_m),
+                        i64::from(d.position.z_m),
+                        true,
+                        |region, position, liters| {
+                            let parcel = runtime
+                                .clone()
+                                .extract_surface_water(region, position, liters)
+                                .map_err(regional_error)?;
+                            region.surface_water_sample(position, parcel).map_err(err)
+                        },
+                    )
+                    .is_ok()
+            })
+            .unwrap()
+            .position;
+        world
+            .request_survey_with(
+                i64::from(deposit.x_m),
+                i64::from(deposit.z_m),
+                true,
+                |region, position, liters| {
+                    let parcel = runtime
+                        .extract_surface_water(region, position, liters)
+                        .map_err(regional_error)?;
+                    region.surface_water_sample(position, parcel).map_err(err)
+                },
+            )
+            .unwrap();
+        if let Some(ore) = world.last_sample_ore().unwrap() {
+            runtime
+                .record_ore_survey(&ore)
+                .map_err(regional_error)
+                .unwrap();
+        }
+        let ledger = world.ledger();
+        let (region, industry) = (world.region, runtime);
+        planet
+            .with_region(2, |r, i, _| {
+                *r = region;
+                *i = industry;
+                Ok(())
+            })
+            .unwrap();
+        ledger
+    }
+
+    fn advance(planet: &mut World, ledger: &mut SampleLedger, days: u64) {
+        for _ in 0..days {
+            planet.advance_day().unwrap();
+            *ledger = publish_region_samples(planet, 2, ledger).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_sample_without_a_station_is_at_the_laboratory_when_its_travel_is_done() {
+        let (mut planet, _) = port_planet();
+        let mut ledger = take_deposit_sample(&mut planet, SampleLedger::default());
+        // Not sent by hand, never "at the station": it travels with its
+        // analysis (15 days of road), then waits for the 2 days of assay.
+        let at = |planet: &World, ledger: &SampleLedger| {
+            region_world(planet, 2, ledger.clone())
+                .unwrap()
+                .bench_sample_lot(1)
+        };
+        advance(&mut planet, &mut ledger, 14);
+        assert_eq!(at(&planet, &ledger).err(), Some("not_reported"));
+        let mut world = region_world(&planet, 2, ledger.clone()).unwrap();
+        assert_eq!(world.ship_sample(1, 15).err(), Some("not_reported"));
+        advance(&mut planet, &mut ledger, 3);
+        // Reported and arrived: the lot is the 1 kg that was taken.
+        let lot = at(&planet, &ledger).unwrap();
+        let e = chemifacta_core::element::ElementTable::builtin().unwrap();
+        assert!((lot.mass_kg(&e).unwrap() - 1.0).abs() < 1e-9);
+        // Never at a station, so it cannot be "sent".
+        world = region_world(&planet, 2, ledger.clone()).unwrap();
+        assert_eq!(world.ship_sample(1, 15).err(), Some("not_at_station"));
+        world.mark_sample_transferred(1).unwrap();
+        assert_eq!(world.bench_sample_lot(1).err(), Some("already_received"));
+        world.validate_samples().unwrap();
+    }
+
+    #[test]
+    fn a_station_sample_waits_there_until_it_is_sent_and_then_travels() {
+        let (mut planet, _) = port_planet();
+        planet.establish(2, BaseKind::ResearchStation).unwrap();
+        let mut ledger = take_deposit_sample(&mut planet, SampleLedger::default());
+        let before = serde_json::to_string(&ledger).unwrap();
+        assert!(
+            !before.contains("shipment"),
+            "earlier saves keep their bytes"
+        );
+        advance(&mut planet, &mut ledger, SURVEY_DAYS);
+        let mut world = region_world(&planet, 2, ledger.clone()).unwrap();
+        // The assay is done at the station; the sample is still there.
+        assert_eq!(world.bench_sample_lot(1).err(), Some("at_station"));
+        let arrive = world.ship_sample(1, 15).unwrap();
+        assert_eq!(arrive, planet.day() + 15);
+        assert_eq!(world.ship_sample(1, 15).err(), Some("not_at_station"));
+        assert_eq!(world.bench_sample_lot(1).err(), Some("in_transit"));
+        world.validate_samples().unwrap();
+        ledger = world.ledger();
+        assert!(serde_json::to_string(&ledger).unwrap().contains("shipment"));
+        // The sent sample survives the document and arrives on its day.
+        let restored: SampleLedger =
+            serde_json::from_str(&serde_json::to_string(&ledger).unwrap()).unwrap();
+        ledger = restored;
+        advance(&mut planet, &mut ledger, 14);
+        let world = region_world(&planet, 2, ledger.clone()).unwrap();
+        assert_eq!(world.bench_sample_lot(1).err(), Some("in_transit"));
+        advance(&mut planet, &mut ledger, 1);
+        assert!(
+            region_world(&planet, 2, ledger.clone())
+                .unwrap()
+                .bench_sample_lot(1)
+                .is_ok()
+        );
     }
 
     #[test]

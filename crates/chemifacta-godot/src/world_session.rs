@@ -37,6 +37,9 @@ pub(crate) struct WorldState {
     /// the central laboratory or a research station; more when the sample
     /// travels to the central laboratory. Not saved (set by the owner).
     pub(crate) analysis_days: u64,
+    /// RES2: a planet region other than region 1 (its samples are not at the
+    /// central laboratory unless they travelled). Not saved.
+    remote: bool,
 }
 
 /// W3: the held field samples of a region other than region 1, saved in the
@@ -83,6 +86,31 @@ struct HeldSample {
     /// record stays here as the ownership trail. Omitted when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     transferred: bool,
+    /// RES2: a sample kept at a research station, sent on to the central
+    /// laboratory. Omitted when never sent, so every earlier save keeps its
+    /// bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shipment: Option<Shipment>,
+}
+
+/// RES2: the journey of a station's sample to the central laboratory.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shipment {
+    sent_day: u64,
+    arrive_day: u64,
+}
+
+/// RES2: where a held sample is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Place {
+    /// At the central laboratory (every region 1 sample; a remote sample
+    /// that has arrived).
+    Center,
+    /// Kept at the region's research station, not sent.
+    Station,
+    /// On its way to the central laboratory; arrives on this day.
+    Transit(u64),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -241,6 +269,7 @@ impl WorldState {
             samples: Vec::new(),
             industrial_ore: MassInventory::default(),
             analysis_days: SURVEY_DAYS,
+            remote: false,
         })
     }
 
@@ -257,6 +286,7 @@ impl WorldState {
             samples: ledger.samples,
             industrial_ore,
             analysis_days,
+            remote: true,
         }
     }
 
@@ -343,6 +373,7 @@ impl WorldState {
             analysis_days: self.analysis_days,
             sample,
             transferred: false,
+            shipment: None,
         };
         held.report()?;
         self.region = region;
@@ -414,6 +445,7 @@ impl WorldState {
             samples: saved.samples,
             industrial_ore: saved.industrial_ore,
             analysis_days: SURVEY_DAYS,
+            remote: false,
         };
         state.validate_samples()?;
         // Reject values that Godot cannot represent before replacing any state.
@@ -455,7 +487,89 @@ impl WorldState {
         if !held.sample.is_land() {
             return Err("water");
         }
+        match self.place(held) {
+            Place::Center => {}
+            Place::Station => return Err("at_station"),
+            Place::Transit(_) => return Err("in_transit"),
+        }
         held.sample.lot(&self.region).map_err(|_| "unsupported")
+    }
+
+    /// RES2: where the sample is today. Region 1 is the central laboratory.
+    /// A remote sample taken without a research station travelled with its
+    /// analysis (`analysis_days − 2` days, W3); one kept at a station stays
+    /// until it is sent.
+    fn place(&self, held: &HeldSample) -> Place {
+        if !self.remote {
+            return Place::Center;
+        }
+        let today = self.region.truth().day();
+        let arrive = match held.shipment {
+            Some(s) => s.arrive_day,
+            None => {
+                let travel = held.analysis_days.saturating_sub(SURVEY_DAYS);
+                if travel == 0 {
+                    return Place::Station;
+                }
+                held.requested_day.saturating_add(travel)
+            }
+        };
+        if arrive <= today {
+            Place::Center
+        } else {
+            Place::Transit(arrive)
+        }
+    }
+
+    /// RES2: the remote region's samples not yet at a bench, with their
+    /// place. Nothing of the composition.
+    pub(crate) fn remote_bench_samples(&self) -> Vec<Value> {
+        self.samples
+            .iter()
+            .filter(|h| !h.transferred && h.sample.is_land())
+            .map(|h| {
+                let (place, arrive) = match self.place(h) {
+                    Place::Center => ("center", 0),
+                    Place::Station => ("station", 0),
+                    Place::Transit(day) => ("transit", day),
+                };
+                json!({"id": h.id.0, "day": h.requested_day, "reported": h.completed,
+                    "place": place, "arrive_day": arrive})
+            })
+            .collect()
+    }
+
+    /// RES2 「中央研究所へ送る」: a reported land sample kept at the station
+    /// starts its journey of `days` days. Refusals: `not_reported`,
+    /// `already_received`, `water`, `not_at_station`.
+    pub(crate) fn ship_sample(&mut self, id: u64, days: u64) -> Result<u64, &'static str> {
+        let today = self.region.truth().day();
+        let at = self
+            .samples
+            .iter()
+            .position(|h| h.id == SurveyId(id))
+            .ok_or("not_reported")?;
+        {
+            let held = &self.samples[at];
+            if held.transferred {
+                return Err("already_received");
+            }
+            if !held.completed {
+                return Err("not_reported");
+            }
+            if !held.sample.is_land() {
+                return Err("water");
+            }
+            if !self.remote || self.place(held) != Place::Station {
+                return Err("not_at_station");
+            }
+        }
+        let arrive_day = today.checked_add(days.max(1)).ok_or("not_at_station")?;
+        self.samples[at].shipment = Some(Shipment {
+            sent_day: today,
+            arrive_day,
+        });
+        Ok(arrive_day)
     }
 
     /// MET1c: the samples the metallurgy panel lists (not yet received):
@@ -526,6 +640,18 @@ impl WorldState {
                 terrain.cell_at(held.requested_position).is_some(),
                 crate::translation::source("RUST_WORLD_ERROR_SAMPLE_POSITION"),
             )?;
+            if let Some(s) = held.shipment {
+                ensure(
+                    self.remote
+                        && held.analysis_days == SURVEY_DAYS
+                        && held.completed
+                        && s.sent_day >= held.due_day
+                        && s.sent_day <= truth.day()
+                        && s.arrive_day > s.sent_day
+                        && s.arrive_day - s.sent_day <= MAX_ANALYSIS_DAYS,
+                    crate::translation::source("RUST_WORLD_ERROR_SURVEY_STATUS"),
+                )?;
+            }
             let data = held.data()?;
             ensure(
                 data.day == held.requested_day,
@@ -1881,6 +2007,7 @@ mod tests {
             analysis_days: SURVEY_DAYS,
             sample,
             transferred: false,
+            shipment: None,
         };
         let report = held.report().unwrap();
         let measured = report
