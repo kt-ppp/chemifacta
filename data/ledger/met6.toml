@@ -1,0 +1,66 @@
+# MET6 ledger records (2026-12-10, docs/process/MET6.md): calomel and the materials of the patio process (silver ore,
+# tailings, amalgam, retort silver). The patio core takes its other chemicals from earlier records (silver, silver sulfide,
+# chlorargyrite, quicksilver, black mercury sulfide, nantokite, covellite, chalcanthite, salt, sodium sulfate).
+schema_version = 1
+
+[[records]]
+id = "substance.calomel"
+name = "calomel"
+aliases = ["mercurous chloride"]
+kind = "crystal"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+formula = "Hg2Cl2"
+phase = "s"
+description = "Mercury(I) chloride Hg2Cl2 (calomel): what the patio process turns quicksilver into when copper chlorides or silver chloride take part (MET6; Schnabel 1898, Handbook of Metallurgy I, pp.637-642). No thermochemistry is used for it."
+components = []
+
+[[records]]
+id = "material.silver_ore"
+name = "silver ore"
+aliases = []
+kind = "natural_feed"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Silver ore of the volcanic field (MET6): silver sulfide (acanthite) with some silver chloride (chlorargyrite), pyrite and quartz. The lot carries its own component amounts."
+components = ["substance.silver_sulfide", "substance.chlorargyrite", "substance.silver", "species.legacy_071", "substance.quartz"]
+
+[[records]]
+id = "material.patio_tailings"
+name = "patio tailings"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Washed heap of the patio process (MET6): unreacted ore, calomel, black mercury sulfide, copper sulfide and chloride, sodium sulfate, salt and the floured mercury. The lot carries its own component amounts."
+components = ["substance.silver_sulfide", "substance.chlorargyrite", "substance.silver", "substance.mercury", "substance.calomel", "substance.metacinnabar", "species.legacy_071", "substance.quartz", "species.legacy_020", "species.legacy_036", "substance.chalcanthite", "substance.covellite", "substance.nantokite", "species.legacy_001"]
+
+[[records]]
+id = "material.silver_amalgam"
+name = "silver amalgam"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Silver amalgam drained to a paste, about 7 parts of mercury to 1 of silver (MET6; Schnabel 1898, p.667). The lot carries its own component amounts."
+components = ["substance.silver", "substance.mercury"]
+
+[[records]]
+id = "material.retort_silver"
+name = "retort silver"
+aliases = []
+kind = "material"
+priority = "one"
+domain = "l1"
+source = "project-candidates"
+[records.structure]
+description = "Silver left in the iron retort after the mercury of the amalgam is distilled off, holding a little mercury (MET6). The lot carries its own component amounts."
+components = ["substance.silver", "substance.mercury"]
