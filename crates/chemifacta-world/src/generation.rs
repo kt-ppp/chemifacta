@@ -547,7 +547,7 @@ const ACANTHITE_COMPANIONS: [(Substance, u64); 2] =
 
 /// W1 coastal port (provisional): limestone cliffs on the eastern coast and a
 /// small, thinner inland coal measure.
-const COAST_DEPOSITS: [DepositRule; 4] = [
+const COAST_DEPOSITS: [DepositRule; 5] = [
     deposit(
         Mineral::Limestone,
         0,
@@ -592,7 +592,27 @@ const COAST_DEPOSITS: [DepositRule; 4] = [
         ),
         &CASSITERITE_COMPANIONS,
     ))),
+    // GEO1c (provisional): stream tin, the lode's debris on the coastal plain below the massif,
+    // SnO2 0.3-1 % of the gravel (washed placers hold far less; this is scaled to the game's
+    // tonnages [simplification]), 0.1-0.5 Mt, quartz sand with a little iron oxide. The arsenopyrite
+    // of the lode is gone (weathered away, Louis 1911 p.12). Drawn from the own stream after the
+    // lode, so the older deposits keep their values.
+    apart(own_stream(with_companions(
+        deposit(
+            Mineral::CassiteriteSand,
+            0,
+            1,
+            (12000, 30000),
+            (100_000_000_000, 400_000_000_000),
+            (3_000, 7_000),
+        ),
+        &CASSITERITE_SAND_COMPANIONS,
+    ))),
 ];
+
+/// GEO1c (provisional): iron oxide of the stream tin (the black sand of the washings), ppm of the
+/// deposit mass.
+const CASSITERITE_SAND_COMPANIONS: [(Substance, u64); 1] = [(Substance::Fe2O3, 20_000)];
 
 /// NUC1d (provisional): the parts of the monazite, ppm of its mass. Thorium
 /// as ThSiO4 gives ThO2 7 wt% of the mineral (USGS Minerals Yearbook 2018 and
@@ -1047,7 +1067,10 @@ fn basin_lake(
     let weathering = BTreeMap::from([
         (
             Substance::NaCl,
-            20 + (geology_count(Geology::Evaporite) + geology_count(Geology::Sandstone)) * 120
+            20 + (geology_count(Geology::Evaporite)
+                + geology_count(Geology::Sandstone)
+                + geology_count(Geology::Granite))
+                * 120
                 / grid_count,
         ),
         (
@@ -1702,9 +1725,24 @@ fn coast_geology(
         Geology::CarbonateHills
     } else if x < 125 && z > 40 && z < 160 {
         Geology::CoalBearingSediments
+    } else if in_granite_massif(x, z) {
+        Geology::Granite
     } else {
         Geology::Sandstone
     }
+}
+
+/// GEO1 (provisional): the granite massif of the coast's north-western hinterland, an ellipse of
+/// 38 x 18 reference units (about 4.75 x 2.25 km) centred on x 12.75 km, z 24.6 km of the 40 km
+/// region. The tin lode of MET5 lay at x 9.5-15.75 km, z 23.5-25.5 km for planet seeds 0-299
+/// (it is pulled to the sandstone nearest its drawn target, at the edge of the coastal plain), so
+/// the massif covers the whole of that and the lode keeps its position. The sandstone around it
+/// stands for the altered country rock of the contact zone [simplification: no separate rock].
+/// `x` and `z` are in the 320-unit reference grid of `coast_geology`.
+fn in_granite_massif(x: u32, z: u32) -> bool {
+    let dx = i64::from(x) - 102;
+    let dz = i64::from(z) - 197;
+    dx * dx * 18 * 18 + dz * dz * 38 * 38 <= 38 * 38 * 18 * 18
 }
 
 /// W1.2 volcanic field (fictional lithology): lake-floor and fan sediments in
@@ -1880,7 +1918,9 @@ fn geology_index(geology: Geology) -> usize {
         Geology::Alluvium => 1,
         Geology::CarbonateHills => 2,
         Geology::CoalBearingSediments => 3,
-        Geology::Sandstone => 4,
+        // GEO1 [simplification]: granite weathers like sandstone in the river chemistry until
+        // the feldspars and micas have their own ledger rows (GEO1d).
+        Geology::Sandstone | Geology::Granite => 4,
         Geology::Volcanic => 5,
     }
 }

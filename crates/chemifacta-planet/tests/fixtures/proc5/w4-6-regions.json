@@ -3,8 +3,8 @@
   "economy": "legacy archive schema2",
   "parts": {
     "planet": [
-      25452286,
-      "a8cd33e683afd6c165d7355a01ff5406753146e1b216fd2ff9a5cd18ff7d909d"
+      25452414,
+      "2fddd0afffd6b95d3919c4f599978734bfb6911dc8dd3a23670b5fb723687817"
     ],
     "planet.config": [
       6422,
@@ -1655,8 +1655,8 @@
       "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
     ],
     "planet.regions": [
-      23704432,
-      "99f6d75edd131564902d7c3e599c7e1429db49e3cdbdee1ab68710af9c7aee5c"
+      23704560,
+      "fa0b9a35d99e877f47b17b0abf73c44105b29be27ef28c80710142abecfe9719"
     ],
     "planet.regions.1": [
       4147581,
@@ -2723,8 +2723,8 @@
       "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
     ],
     "planet.regions.2": [
-      3446016,
-      "2e5d792a10023458744f82fe5a11ee39ca022268fc3cb888865f7d4d8275eac5"
+      3446144,
+      "a3af53a72b16cdc6066f8552de026f55dc98da4cb3c586baf67f06ee154187ca"
     ],
     "planet.regions.2.number": [
       1,
@@ -2732,11 +2732,11 @@
     ],
     "planet.regions.2.runtime": [
       2310017,
-      "7b8024c1476af59c0ee345b0eba86afd5b40241144caa914b3b0549886ab3067"
+      "d453b8953d64c7b82f647824b2d4eae771eb275ed7a06a5db7572d10568536ae"
     ],
     "planet.regions.2.runtime.runtime": [
       2309993,
-      "8208c1443f161adeb334afb0954a78b5ae923dbeb386aeb216a9bfc5f4d9236d"
+      "577e4b2c2dd4aaa67fe8e0fec56ff5a5765706e7f7c63b418306be28200d2003"
     ],
     "planet.regions.2.runtime.runtime.basic_index": [
       37,
@@ -3480,7 +3480,7 @@
     ],
     "planet.regions.2.runtime.runtime.initial_mass": [
       25,
-      "980238b5a8904d2d29d97984e83d9eae73b5525abc45b0f3049b3b645f8ed80e"
+      "bc4f831146f691a723585bc567ae2cb5911c279c72c521247b2acf2a0c026b33"
     ],
     "planet.regions.2.runtime.runtime.internal_water": [
       1097,
@@ -3903,12 +3903,12 @@
       "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
     ],
     "planet.regions.2.world": [
-      1135967,
-      "f03d6625e159269bdb9ab584a7f4c5bb5a7c42a3388ebccb2b65a02a35f63bdb"
+      1136095,
+      "06a2be40702445a9345d732d5f8fb73214875ed0f32596e51d5b7dace1020e60"
     ],
     "planet.regions.2.world.region": [
-      1135944,
-      "063c5a9307e125f4638dc2ce52c3dd2a24fc4924bb64af7bfa056f1d6d03b1c9"
+      1136072,
+      "2059c27abcb1fd3d935bfe4258bbda57ac884bff98efa656776bd1266512dd05"
     ],
     "planet.regions.2.world.region.delegated_initial_water": [
       14,
@@ -3919,16 +3919,16 @@
       "9a46372acda9fa29491a084bb7cb19986f7333b82d3c93a7c2e3ef3100f2bb14"
     ],
     "planet.regions.2.world.region.knowledge": [
-      1303,
-      "d6d7d3e26660b263456de0f397df37c8a00bb864b48b04a99e6f49e2fd5a67d5"
+      1548,
+      "ce71295bc49435b45437abe5b31833bd00e88ddaaca52ec3e1d2251ff7ad6485"
     ],
     "planet.regions.2.world.region.knowledge.reports": [
-      1291,
-      "dc4c791e292e606045221e82479c74fd66316e2f14b8ea1e0f110c46f15ffc35"
+      1536,
+      "f9d9f1baa6b0dfef1e0665ebc33d0169fe9fe15b558ef600af9a447096364e6c"
     ],
     "planet.regions.2.world.region.truth": [
-      1134544,
-      "bc4d9fa8a0e0184813b06968c7cb0c6cab746cf7167359c64af1dd55bd8d359b"
+      1134427,
+      "49944d6205c245aa31308748c7c820110c8dd7afa257fc2430f2108db0078203"
     ],
     "planet.regions.2.world.region.truth.cities": [
       121,
@@ -3959,8 +3959,8 @@
       "c75de23d89df36ba921287616ee8edb4c986e328a78e033e57c1e5e2b59c838e"
     ],
     "planet.regions.2.world.region.truth.deposits": [
-      1252,
-      "4b07ddc0d26d1a348df90772eff6f6dfd5183e23f5082c77480c57f0b30d5b71"
+      1561,
+      "74beadd62f28d93d4f06afa49f9e9de2ec10f163dbd0591fa1c772cc23ad735b"
     ],
     "planet.regions.2.world.region.truth.facilities": [
       166,
@@ -4035,8 +4035,8 @@
       "c4732eb8b437f9418581d96d7a39d53e7f3a117afcdd2af584f5d32ef84d7459"
     ],
     "planet.regions.2.world.region.truth.terrain": [
-      957142,
-      "6fbc5e1e2a6664ab8c37f9c7cacc0f1df9ccbeb50abf78649509f505886cd5b9"
+      956716,
+      "4a8c297fcd5c5bf8a6d294e2bc26b1a03b030951ccb95d236b27231b3948fd2c"
     ],
     "planet.regions.2.world.region.truth.terrain.downstream": [
       431208,
@@ -4047,8 +4047,8 @@
       "71ec96d101544b1ce77d2dccbf50c83cc2fd11728e68f51c5f282dd57a6e071c"
     ],
     "planet.regions.2.world.region.truth.terrain.geology": [
-      353878,
-      "cbda860ce4b1c5785d1ef47eb90163ddd03b2aec7d8f50a0802c25390f96d4dc"
+      353452,
+      "0adaab4835b439ac58825c30fe3d497021a9cb79947cb8a51072dadd59952fb5"
     ],
     "planet.regions.2.world.region.truth.terrain.sea_level_mm": [
       6,
@@ -6427,6 +6427,6 @@
       "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
     ]
   },
-  "revision": "ECON4d re-pin (base main 34c6872d); MET6 re-pin: region 4 gained the silver vein (id 4, appended on the own random stream after the cinnabar); FIX10 re-pin (RES3b): a new planet carries [hard_water], so the rivers of every region start with Ca/Mg(HCO3)2 (environment chemicals, stocks, nodes, land, plumes, ledger, initial mass, internal water)",
+  "revision": "ECON4d re-pin (base main 34c6872d)",
   "scenario": "W4 six regions; same seed/config,33 measured days"
 }

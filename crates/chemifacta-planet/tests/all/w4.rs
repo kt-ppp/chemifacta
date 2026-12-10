@@ -95,6 +95,11 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // differ; an old save loads and runs byte for byte (docs/process/ECON4.md 10).
     // The deposits and knowledge of regions 2 and 4 (MET5) were not re-pinned then
     // and are re-pinned here.
+    // GEO1 re-pin (base main 6b1b7370): the coast (region 2) has a granite massif in its
+    // geology (the terrain's geology column), its tin lode lies in it at the same place (the
+    // older deposits, the cities, the other regions and the economy are byte-identical) and the
+    // stream tin is appended after the lode, so the deposits, the first survey reports and the
+    // initial mass inventory of region 2 changed (4 parts).
     // MET6 re-pin (base main f4203a6f): the volcanic field (region 4) gained a silver
     // vein (id 4, appended on the own random stream after the cinnabar), so every
     // older deposit, the cities, the other regions and the economy are byte-identical.

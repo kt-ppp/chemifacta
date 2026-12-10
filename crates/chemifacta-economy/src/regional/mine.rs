@@ -302,6 +302,7 @@ pub fn lot_supported(mineral: Mineral) -> bool {
             | Mineral::Bauxite
             | Mineral::Sphalerite
             | Mineral::Cassiterite
+            | Mineral::CassiteriteSand
             | Mineral::Cinnabar
             // MET6: silver ore for the patio works.
             | Mineral::Acanthite
@@ -365,7 +366,11 @@ pub fn ore_lot(
         Mineral::Sphalerite => chemifacta_core::metallurgy::zinc::BLENDE_RECORD,
         // MET5: the tin ore and the cinnabar ore as dug (the stamps and washing are the
         // smelter's step) [simplification].
-        Mineral::Cassiterite => chemifacta_core::metallurgy::tin::LODE_RECORD,
+        // GEO1c: the stream tin is dug as the same tin ore item [simplification: the smelter's
+        // dressing is the same].
+        Mineral::Cassiterite | Mineral::CassiteriteSand => {
+            chemifacta_core::metallurgy::tin::LODE_RECORD
+        }
         Mineral::Cinnabar => chemifacta_core::metallurgy::mercury::ORE_RECORD,
         // MET6: the silver ore as dug (the patio takes it ground; the stamps and arrastras are the
         // works' step) [simplification].
@@ -762,6 +767,7 @@ pub fn lots_only(mineral: Mineral) -> bool {
             | Mineral::Sphalerite
             // MET5: tin ore and cinnabar for their works.
             | Mineral::Cassiterite
+            | Mineral::CassiteriteSand
             | Mineral::Cinnabar
     )
 }
@@ -816,6 +822,8 @@ pub fn mining_method(mineral: Mineral) -> Option<MiningMethod> {
         | Mineral::Sphalerite
         // MET5: tin ore and cinnabar, quarried [provisional].
         | Mineral::Cassiterite
+        // GEO1c: the stream tin lies at the surface, dug open [provisional].
+        | Mineral::CassiteriteSand
         | Mineral::Cinnabar
         // MET6: the silver vein, quarried [provisional].
         | Mineral::Acanthite

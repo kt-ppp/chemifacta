@@ -4524,7 +4524,8 @@ fn geology_key(g: Geology) -> &'static str {
         Geology::Alluvium => "alluvium",
         Geology::CarbonateHills => "carbonate_hills",
         Geology::CoalBearingSediments => "coal_bearing_sediments",
-        Geology::Sandstone => "sandstone",
+        // GEO1 [simplification]: the soil of granite is counted as sandstone's.
+        Geology::Sandstone | Geology::Granite => "sandstone",
         Geology::Volcanic => "volcanic",
     }
 }

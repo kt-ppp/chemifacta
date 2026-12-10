@@ -245,6 +245,12 @@ fn background_composition(geology: Geology) -> Result<MassInventory, WorldError>
             (Substance::SiO2, Grams(980_000)),
             (Substance::S, Grams(20_000)),
         ],
+        // GEO1 [provisional bookkeeping proxy]: quartz and the clay of weathered feldspar; the
+        // feldspars and micas are not in the ledger yet (GEO1d).
+        Geology::Granite => vec![
+            (Substance::SiO2, Grams(700_000)),
+            (Substance::Kaolinite, Grams(300_000)),
+        ],
     };
     MassInventory::new(entries)
 }

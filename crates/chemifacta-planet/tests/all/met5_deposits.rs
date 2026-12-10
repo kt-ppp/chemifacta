@@ -11,8 +11,8 @@ use chemifacta_world::{
 };
 
 const PLACED: [(RegionNumber, Mineral, Geology); 2] = [
-    // [simplification] No granite among the geology kinds: the tin lies in sandstone.
-    (2, Mineral::Cassiterite, Geology::Sandstone),
+    // GEO1b: the tin lode lies in the granite massif (before GEO1 it lay in sandstone).
+    (2, Mineral::Cassiterite, Geology::Granite),
     (4, Mineral::Cinnabar, Geology::Volcanic),
 ];
 
@@ -29,11 +29,11 @@ fn the_new_deposits_are_clear_of_every_other_deposit() {
                 .iter()
                 .find(|d| d.mineral == mineral)
                 .unwrap();
-            // Appended: only the later silver vein (MET6) comes after it.
+            // Appended: only the later silver vein (MET6) and stream tin (GEO1c) come after it.
             let last = truth
                 .deposits()
                 .iter()
-                .rfind(|d| d.mineral != Mineral::Acanthite)
+                .rfind(|d| !matches!(d.mineral, Mineral::Acanthite | Mineral::CassiteriteSand))
                 .unwrap();
             assert_eq!(last.id, new.id, "appended");
             let cell = truth.terrain().cell_at(new.position).unwrap();
@@ -75,7 +75,10 @@ fn the_older_deposits_of_the_default_seed_stay_where_they_were() {
         for d in region.truth().deposits() {
             if matches!(
                 d.mineral,
-                Mineral::Cassiterite | Mineral::Cinnabar | Mineral::Acanthite
+                Mineral::Cassiterite
+                    | Mineral::CassiteriteSand
+                    | Mineral::Cinnabar
+                    | Mineral::Acanthite
             ) {
                 continue;
             }

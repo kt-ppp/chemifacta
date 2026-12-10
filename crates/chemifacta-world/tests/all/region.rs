@@ -101,14 +101,16 @@ fn deposits_follow_geology_and_have_finite_compositions() {
             Mineral::Pumice | Mineral::Atacamite | Mineral::Chalcopyrite | Mineral::Millerite => {
                 Geology::Volcanic
             }
-            Mineral::Clay | Mineral::RiverSand | Mineral::Nitratine | Mineral::Monazite => {
-                Geology::Alluvium
-            }
+            Mineral::Clay
+            | Mineral::RiverSand
+            | Mineral::Nitratine
+            | Mineral::Monazite
+            | Mineral::CassiteriteSand => Geology::Alluvium,
             Mineral::Borax => Geology::Evaporite,
             Mineral::Galena | Mineral::Uraninite | Mineral::Bauxite | Mineral::Sphalerite => {
                 Geology::CarbonateHills
             }
-            Mineral::Cassiterite => Geology::Sandstone,
+            Mineral::Cassiterite => Geology::Granite,
             Mineral::Cinnabar | Mineral::Acanthite => Geology::Volcanic,
         };
         assert_eq!(region.truth().terrain().geology_at(cell), Some(expected));

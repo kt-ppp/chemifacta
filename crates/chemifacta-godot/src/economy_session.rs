@@ -487,8 +487,7 @@ impl EconomySession {
             s.to = Some(to);
             s.validate()?;
             let mut candidate_world = world.bind().world_snapshot()?;
-            let runtime =
-                RegionalIndustry::new(&mut candidate_world.region).map_err(regional_error)?;
+            let runtime = new_game_runtime(&mut candidate_world.region)?;
             // W2: the new game is a planet whose region 1 is this region.
             let mut planet = single_region_planet(
                 candidate_world.region.clone(),
@@ -2820,6 +2819,13 @@ pub(crate) fn assemble_planet(
         .map_err(planet_error)?;
     Ok(planet)
 }
+/// Region 1's runtime of a new game: the rivers carry the bicarbonate hard
+/// water of the planet configuration (RES3b), like every region the new game
+/// establishes later. Games saved before RES3b never come through here: their
+/// runtime is loaded from the document, without bicarbonates (FIX11).
+fn new_game_runtime(region: &mut chemifacta_world::Region) -> Result<RegionalIndustry, String> {
+    RegionalIndustry::new_with(region, planet_config()?.hard_water.as_ref()).map_err(regional_error)
+}
 fn single_region_planet(
     region: chemifacta_world::Region,
     runtime: RegionalIndustry,
@@ -3761,14 +3767,57 @@ mod tests {
         let restored: State = serde_json::from_str(&document).unwrap();
         let planet = restore_planet(&restored, &region).unwrap().unwrap();
         assert!(single_region(&planet));
-        let expected =
-            single_region_planet(region.clone(), runtime.clone(), state.economy.clone()).unwrap();
+        // FIX11: a game from before RES3b has rivers without bicarbonates, in
+        // region 1 (its runtime is loaded) and in regions founded later (its
+        // configuration keeps no `hard_water`).
+        let mut legacy_config = planet_config().unwrap().clone();
+        legacy_config.hard_water = None;
+        let expected = World::from_single_region(
+            legacy_config,
+            region.clone(),
+            runtime.clone(),
+            state.economy.clone(),
+        )
+        .unwrap();
         assert_eq!(planet.save_json().unwrap(), expected.save_json().unwrap());
+        assert!(planet.config().hard_water.is_none());
+        assert!(!BICARBONATE_FORMULAS.iter().any(|f| {
+            String::from_utf8(planet.save_json().unwrap())
+                .unwrap()
+                .contains(f)
+        }));
         assert_eq!(planet.summaries().unwrap().len(), 6);
         assert!(planet.conservation_audit().unwrap().balanced);
         // A document with neither a runtime nor a planet has no planet.
         let (_, _, bare) = one_region_game();
         assert!(restore_planet(&bare, &region).unwrap().is_none());
+    }
+
+    /// Hill formulas of Ca(HCO3)2 and Mg(HCO3)2 in a saved runtime or planet.
+    const BICARBONATE_FORMULAS: [&str; 2] = ["C2H2CaO6", "C2H2MgO6"];
+
+    #[test]
+    fn a_new_game_starts_with_hard_water_in_region_one() {
+        // FIX11: the runtime `configure_transport` gives region 1 of a new
+        // game has the bicarbonates of the planet configuration, and the
+        // planet built around it saves them with `[hard_water]`.
+        let mut region = chemifacta_world::Region::generate(8141).unwrap();
+        let runtime = new_game_runtime(&mut region).unwrap();
+        let state = State::new(123).unwrap();
+        let planet = single_region_planet(region, runtime.clone(), state.economy).unwrap();
+        assert!(planet.config().hard_water.is_some());
+        let saved = String::from_utf8(runtime.save_json().unwrap()).unwrap();
+        for formula in BICARBONATE_FORMULAS {
+            assert!(saved.contains(formula), "{formula} in region 1's rivers");
+        }
+        // Region 1 of a pre-RES3b game (the runtime `RegionalIndustry::new`
+        // makes) has none, so the two starts differ.
+        let mut old_region = chemifacta_world::Region::generate(8141).unwrap();
+        let old = RegionalIndustry::new(&mut old_region).unwrap();
+        let old_saved = String::from_utf8(old.save_json().unwrap()).unwrap();
+        for formula in BICARBONATE_FORMULAS {
+            assert!(!old_saved.contains(formula));
+        }
     }
 
     #[test]

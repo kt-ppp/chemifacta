@@ -1246,6 +1246,10 @@ fn survey_summary(report: &SurveyReport) -> String {
                 chemifacta_world::Mineral::Cassiterite => {
                     crate::translation::source("RUST_WORLD_MINERAL_CASSITERITE")
                 }
+                // GEO1c: TODO text until the coordinator writes it.
+                chemifacta_world::Mineral::CassiteriteSand => {
+                    crate::translation::source("RUST_WORLD_MINERAL_CASSITERITE_SAND")
+                }
                 chemifacta_world::Mineral::Cinnabar => {
                     crate::translation::source("RUST_WORLD_MINERAL_CINNABAR")
                 }
@@ -1282,6 +1286,7 @@ fn survey_summary(report: &SurveyReport) -> String {
                 }
                 Geology::Sandstone => crate::translation::source("RUST_WORLD_GEOLOGY_SANDSTONE"),
                 Geology::Volcanic => crate::translation::source("RUST_WORLD_GEOLOGY_VOLCANIC"),
+                Geology::Granite => crate::translation::source("RUST_WORLD_GEOLOGY_GRANITE"),
             };
             let components = report
                 .measurements
@@ -1332,6 +1337,7 @@ fn geology_name(geology: Geology) -> &'static str {
         Geology::CoalBearingSediments => "CoalBearingSediments",
         Geology::Sandstone => "Sandstone",
         Geology::Volcanic => "Volcanic",
+        Geology::Granite => "Granite",
     }
 }
 
