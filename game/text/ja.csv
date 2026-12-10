@@ -7321,3 +7321,12 @@ saved_text.metallurgy.prediction_tin,予測するスズの割合 {value}%
 saved_text.metallurgy.prediction_mercury,予測する水銀の割合 {value}%
 metallurgy_panel.tin.predict,予測するスズの割合 %.1f%%
 metallurgy_panel.hg.predict,予測する水銀の割合 %.1f%%
+regional_inventory.market.new_method_note,硫酸・炭酸ソーダ・苛性ソーダは、新しい方法でつくった品が都市に出回るほど安くなります。売るのをやめると、ゆっくり元に戻ります。
+regional_inventory.market.origin_source,出どころ：史料
+regional_inventory.market.origin_estimate,出どころ：原料と手間からの見積もり
+regional_inventory.market.origin_provisional,出どころ：暫定
+regional_inventory.market.origin_daily,原料の薬品のその日の値段から計算しています。
+regional_inventory.market.new_method_drop,この都市には、新しい方法でつくった品が毎日およそ %s kg 出回っています。
+regional_inventory.market.merchant_left,商人から今年買える残り %s kg（1 年に %s kg まで）
+regional_inventory.market.merchant_sold_out,今年の分は売り切れました。
+location_study.aluminium.own_kg_per_year,商人の上限を超える分（自分で作る）%s kg/年

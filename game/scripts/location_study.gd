@@ -1655,6 +1655,8 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 			if code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"] and site.has("ammonia"): item["ammonia"] = site.ammonia
 			# HP1e-2: the nitric works' method, size and towers.
 			if code.begins_with("nitric_") and site.has("nitric"): item["nitric"] = site.nitric
+			# ECON4e: the aluminium works' kg a year beyond the city's merchants.
+			if code == "aluminium" and site.has("aluminium"): item["aluminium"] = site.aluminium
 			# PET1d: the compared works' size, and the well a refinery takes.
 			if code.begins_with("petroleum_"):
 				item["petroleum"] = site.get("petroleum")
@@ -2191,6 +2193,13 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 		# NUC1S / ELEC4S: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
 			recovery_note.text = tr(power_unestimated_key(item, "location_study.nuc.unestimated" if bool(stage.get("nuc", false)) else "location_study.al.unestimated"))
+		# ECON4e: what the player makes themselves past the merchants' yearly limit (none from an older save).
+		elif not item.is_empty() and bool(stage.get("aluminium", false)) and item.get("aluminium") is Dictionary:
+			var own: Dictionary = item.aluminium.get("own_kg_per_year", {})
+			var own_lines := PackedStringArray()
+			for ware: String in own:
+				own_lines.append("%s %s" % [WorksPanel.item_name(ware), tr("location_study.aluminium.own_kg_per_year") % Bar.mass_number(float(own[ware]))])
+			recovery_note.text = "\n".join(own_lines)
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("caustic", false)):

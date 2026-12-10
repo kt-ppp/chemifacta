@@ -780,6 +780,12 @@ impl EconomySession {
                     serde_json::to_value(state.economy.chemical_market_view(HOME_REGION))
                         .map_err(err)?;
                 view["region"] = json!(HOME_REGION);
+                econ4e_rows(
+                    &mut view,
+                    &state.economy,
+                    self.regional.as_ref(),
+                    HOME_REGION,
+                );
                 Ok(view)
             })());
         }
@@ -808,6 +814,7 @@ impl EconomySession {
             view["chemical_market"] =
                 serde_json::to_value(economy.chemical_market_view(n)).map_err(err)?;
             view["region"] = json!(n);
+            econ4e_rows(&mut view, economy, Some(&remote.runtime), n);
             Ok(view)
         })())
     }
@@ -1367,6 +1374,39 @@ impl EconomySession {
             value["region"] = json!(n);
             Ok(value)
         }))
+    }
+}
+
+/// ECON4e: the city's new methods (capacity M, the prices' origins) and the
+/// merchants' yearly limits and what is left, for the market screen. Keys and
+/// numbers only. A save without the new methods has no `new_methods`; a table
+/// without limits has no `merchant_limits`.
+fn econ4e_rows(
+    view: &mut Value,
+    economy: &Economy,
+    runtime: Option<&RegionalIndustry>,
+    region: u32,
+) {
+    if let Some(methods) = economy.new_method_view(region) {
+        view["new_methods"] = serde_json::to_value(methods).unwrap_or(Value::Null);
+    }
+    let Some(runtime) = runtime else {
+        return;
+    };
+    let Ok(prices) = runtime.input_prices() else {
+        return;
+    };
+    let day = runtime.day() + 1;
+    let limits: Vec<Value> = prices
+        .annual_cap_kg
+        .iter()
+        .filter_map(|(code, cap)| {
+            let left = runtime.merchant_left_kg(code, day).ok().flatten()?;
+            Some(json!({"code": code, "cap_kg": cap, "left_kg": left}))
+        })
+        .collect();
+    if !limits.is_empty() {
+        view["merchant_limits"] = Value::Array(limits);
     }
 }
 

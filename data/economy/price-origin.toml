@@ -1,0 +1,287 @@
+# ECON4e (docs/process/ECON4.md 11): where a market ware's reference price comes from, for the market screen's
+# "origin" line. `origin` is the ledger row's (price-eras.toml, row `ledger`) class by one rule, which a test
+# recomputes from the ledger:
+#   provisional: class provisional, or method wage_parity or pending   (no source: a placeholder)
+#   estimate:    class estimate, or method cost_formula / feed_cost / cost_model / ratio_parent, or tier 3 not from a source
+#   source:      the rest (a record of the base era or its direct conversion)
+# `link` (optional): the code in price-links.toml when the ware's price is computed every day from the basic
+# chemicals' prices of the day.
+schema_version = 1
+
+[[wares]]
+code = "sulfuric_acid"
+ledger = "h2so4_market"
+origin = "source"
+
+[[wares]]
+code = "soda_ash"
+ledger = "na2co3"
+origin = "source"
+
+[[wares]]
+code = "caustic_soda"
+ledger = "caustic"
+origin = "source"
+
+[[wares]]
+code = "ammonia"
+ledger = "nh3"
+origin = "source"
+
+[[wares]]
+code = "pig_iron"
+ledger = "pig_iron"
+origin = "source"
+
+[[wares]]
+code = "lime"
+ledger = "lime"
+origin = "source"
+
+[[wares]]
+code = "glass"
+ledger = "glass"
+origin = "source"
+
+[[wares]]
+code = "lead"
+ledger = "lead"
+origin = "source"
+
+[[wares]]
+code = "zinc"
+ledger = "zinc"
+origin = "estimate"
+
+[[wares]]
+code = "litharge"
+ledger = "litharge"
+origin = "source"
+
+[[wares]]
+code = "refined_copper"
+ledger = "copper_refined"
+origin = "source"
+
+[[wares]]
+code = "granulated_sugar"
+ledger = "sugar_raw"
+origin = "source"
+
+[[wares]]
+code = "ethanol"
+ledger = "ethanol"
+origin = "estimate"
+
+[[wares]]
+code = "lamp_oil"
+ledger = "lamp_oil"
+origin = "source"
+
+[[wares]]
+code = "bleaching_powder"
+ledger = "bleach"
+origin = "estimate"
+link = "bleaching_powder"
+
+[[wares]]
+code = "soap"
+ledger = "soap"
+origin = "provisional"
+
+[[wares]]
+code = "bluestone"
+ledger = "bluestone"
+origin = "estimate"
+
+[[wares]]
+code = "acetic_acid"
+ledger = "acetic"
+origin = "estimate"
+
+[[wares]]
+code = "pressed_yeast"
+ledger = "yeast"
+origin = "provisional"
+
+[[wares]]
+code = "glycerin"
+ledger = "glycerin"
+origin = "provisional"
+
+[[wares]]
+code = "paraffin_wax"
+ledger = "paraffin"
+origin = "estimate"
+
+[[wares]]
+code = "naphtha"
+ledger = "naphtha"
+origin = "estimate"
+
+[[wares]]
+code = "dye"
+ledger = "dye"
+origin = "provisional"
+
+[[wares]]
+code = "rubber_goods"
+ledger = "rubber_goods"
+origin = "provisional"
+
+[[wares]]
+code = "ebonite"
+ledger = "ebonite"
+origin = "provisional"
+
+[[wares]]
+code = "nitric_acid"
+ledger = "nitric"
+origin = "provisional"
+
+[[wares]]
+code = "aspirin"
+ledger = "aspirin"
+origin = "provisional"
+
+[[wares]]
+code = "acetanilide"
+ledger = "acetanilide"
+origin = "estimate"
+
+[[wares]]
+code = "phenolic_resin"
+ledger = "phenolic"
+origin = "provisional"
+
+[[wares]]
+code = "rayon_fiber"
+ledger = "rayon"
+origin = "estimate"
+link = "rayon"
+
+[[wares]]
+code = "salicylic_acid"
+ledger = "salicylic"
+origin = "provisional"
+
+[[wares]]
+code = "ether"
+ledger = "ether"
+origin = "provisional"
+
+[[wares]]
+code = "chloroform"
+ledger = "chloroform"
+origin = "provisional"
+
+[[wares]]
+code = "cellophane"
+ledger = "cellophane"
+origin = "provisional"
+
+[[wares]]
+code = "casein_plastic"
+ledger = "casein"
+origin = "provisional"
+
+[[wares]]
+code = "accumulator"
+ledger = "accumulator"
+origin = "provisional"
+
+[[wares]]
+code = "photo_paper"
+ledger = "photo_paper"
+origin = "provisional"
+
+[[wares]]
+code = "silicon_metal"
+ledger = "silicon"
+origin = "provisional"
+
+[[wares]]
+code = "silicon_carbide"
+ledger = "carbide"
+origin = "provisional"
+
+[[wares]]
+code = "chlorosilane"
+ledger = "chlorosilane"
+origin = "provisional"
+
+[[wares]]
+code = "uranium_yellow"
+ledger = "uranium_yellow"
+origin = "provisional"
+
+[[wares]]
+code = "thorium_nitrate"
+ledger = "thorium_nitrate"
+origin = "provisional"
+
+[[wares]]
+code = "rare_earth_oxalate"
+ledger = "rare_earth_oxalate"
+origin = "provisional"
+
+[[wares]]
+code = "radium_chloride"
+ledger = "radium_chloride"
+origin = "provisional"
+
+[[wares]]
+code = "aluminium"
+ledger = "aluminium"
+origin = "provisional"
+
+[[wares]]
+code = "animal_glue"
+ledger = "animal_glue"
+origin = "provisional"
+
+[[wares]]
+code = "edible_gelatin"
+ledger = "edible_gelatin"
+origin = "provisional"
+
+[[wares]]
+code = "starch"
+ledger = "tuber_starch"
+origin = "estimate"
+
+[[wares]]
+code = "preserved_food"
+ledger = "preserved_food"
+origin = "provisional"
+
+[[wares]]
+code = "tin"
+ledger = "tin"
+origin = "source"
+
+[[wares]]
+code = "mercury"
+ledger = "mercury"
+origin = "estimate"
+
+[[wares]]
+code = "tinplate"
+ledger = "tinplate"
+origin = "estimate"
+
+[[wares]]
+code = "bronze"
+ledger = "bronze"
+origin = "estimate"
+
+[[wares]]
+code = "vermilion"
+ledger = "vermilion"
+origin = "estimate"
+
+[[wares]]
+code = "cement_copper"
+ledger = "copper_cement"
+origin = "source"
+
