@@ -8,6 +8,15 @@ const RADIOACTIVE_TYPE_KEYS := {
 	"radioactive_spill": "incident_log.type.radioactive_spill",
 	"radioactive_dust": "incident_log.type.radioactive_dust",
 }
+# ENV2: leaks of the chlorosilane works and the fluoride works.
+const LEAK_TYPE_KEYS := {
+	"chlorosilane_leak": "incident_log.type.chlorosilane_leak",
+	"fluoride_leak": "incident_log.type.fluoride_leak",
+}
+const LEAK_NAME_KEYS := {
+	"chlorosilane_leak": "works.name.chlorosilane_works",
+	"fluoride_leak": "works.name.fluoride_works",
+}
 const CAUSE_KEYS := {
 	"equipment_failure": "incident.cause.equipment_failure",
 	"external_fire": "incident.cause.external_fire",
@@ -30,6 +39,8 @@ const ADVICE_KEYS := {
 	# NUC1f: a nuclear works'.
 	"drip_tray": "incident_log.advice.drip_tray",
 	"dust_enclosure": "incident_log.advice.dust_enclosure",
+	# ENV2: the leaking works'.
+	"seal_joints": "incident_log.advice.seal_joints",
 }
 
 
@@ -128,8 +139,12 @@ static func _facility_label(inc: Dictionary) -> String:
 		name_key = "works.name.carbon_disulfide_works"
 	elif RADIOACTIVE_TYPE_KEYS.has(fkind):
 		name_key = "works.name.nuclear_works"
+	elif LEAK_NAME_KEYS.has(fkind):
+		name_key = LEAK_NAME_KEYS[fkind]
 	var said := str(TranslationServer.translate("incident_log.facility")) % [reg, str(TranslationServer.translate(name_key))]
 	# NUC1S: which of the two accidents it was.
 	if RADIOACTIVE_TYPE_KEYS.has(fkind):
 		said += "\n" + str(TranslationServer.translate(RADIOACTIVE_TYPE_KEYS[fkind]))
+	if LEAK_TYPE_KEYS.has(fkind):
+		said += "\n" + str(TranslationServer.translate(LEAK_TYPE_KEYS[fkind]))
 	return said

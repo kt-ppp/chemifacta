@@ -583,6 +583,9 @@ pub enum IncidentKind {
     RadioactiveSpill,
     /// NUC1f: radioactive dust of the feed.
     RadioactiveDust,
+    /// ENV2: leaks of the chlorosilane works and the fluoride works.
+    ChlorosilaneLeak,
+    FluorideLeak,
 }
 
 impl IncidentKind {
@@ -596,6 +599,8 @@ impl IncidentKind {
             Self::Cs2Works => "cs2_works",
             Self::RadioactiveSpill => "radioactive_spill",
             Self::RadioactiveDust => "radioactive_dust",
+            Self::ChlorosilaneLeak => "chlorosilane_leak",
+            Self::FluorideLeak => "fluoride_leak",
         }
     }
 }
@@ -614,6 +619,8 @@ pub enum IncidentAdvice {
     /// NUC1f.
     FitDripTray,
     EnclosePowders,
+    /// ENV2.
+    SealJoints,
 }
 
 impl IncidentAdvice {
@@ -629,6 +636,7 @@ impl IncidentAdvice {
             Self::InstallVentilationIsolation => "ventilation_isolation",
             Self::FitDripTray => "drip_tray",
             Self::EnclosePowders => "dust_enclosure",
+            Self::SealJoints => "seal_joints",
         }
     }
 }
@@ -656,6 +664,10 @@ pub struct IncidentRecord {
     /// NUC1f: the activity left on the works' floor, Bq.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity_bq: Option<f64>,
+    /// ENV2: the daily-average concentration of the leaked gas in the city's air, µg/m³
+    /// (where the city lies downwind in the air model's range).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground_ug_m3: Option<f64>,
 }
 
 /// Pure SplitMix64 finalizer (same constants as chemifacta_world::generation::mix).
@@ -1032,6 +1044,7 @@ impl RegionalIndustry {
                         IncidentAdvice::InstallVentilationIsolation => false,
                         IncidentAdvice::FitDripTray => false,
                         IncidentAdvice::EnclosePowders => false,
+                        IncidentAdvice::SealJoints => false,
                     }
                 } else if let Some(r) = &w.refinery {
                     match a {
@@ -1051,6 +1064,10 @@ impl RegionalIndustry {
                         IncidentAdvice::ReduceStock => self
                             .strong_ethanol_kg()
                             .is_ok_and(|kg| kg > s.accidents.refinery_reference_stock_kg),
+                        IncidentAdvice::InstallVentilationIsolation => {
+                            f.leak.is_some_and(|l| !l.ventilation)
+                        }
+                        IncidentAdvice::SealJoints => f.leak.is_some_and(|l| !l.sealing),
                         _ => false,
                     }
                 } else if let Some(n) = &w.nuc {
@@ -1501,7 +1518,7 @@ impl RegionalIndustry {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn apply_spread_damage(
+    pub(super) fn apply_spread_damage(
         &mut self,
         source_works: Option<u64>,
         source_mine: Option<u64>,
@@ -1625,6 +1642,7 @@ impl RegionalIndustry {
                         IncidentAdvice::FitDripTray
                     }],
                     activity_bq: Some(a.floor_bq),
+                    ground_ug_m3: None,
                 });
             }
         }
@@ -1788,6 +1806,7 @@ impl RegionalIndustry {
                     river_emitted_kg: 0.0,
                     advice,
                     activity_bq: None,
+                    ground_ug_m3: None,
                 });
             } else if let Some(ref_state) = &w_snapshot.refinery {
                 let (naphtha_kg, lamp_kg, off_spec_kg) = self.refinery_stock_kgs()?;
@@ -1935,6 +1954,7 @@ impl RegionalIndustry {
                     river_emitted_kg: 0.0,
                     advice,
                     activity_bq: None,
+                    ground_ug_m3: None,
                 });
             } else if let Some(f_state) = w_snapshot
                 .ferm
@@ -2101,6 +2121,7 @@ impl RegionalIndustry {
                     river_emitted_kg: 0.0,
                     advice,
                     activity_bq: None,
+                    ground_ug_m3: None,
                 });
             } else if let Some(cs_state) = &w_snapshot.cs2_works {
                 let cs_set = super::cellulose::CelluloseWorksSettings::bundled()?;
@@ -2245,6 +2266,7 @@ impl RegionalIndustry {
                     river_emitted_kg: 0.0,
                     advice,
                     activity_bq: None,
+                    ground_ug_m3: None,
                 });
             }
         }
@@ -2311,6 +2333,7 @@ impl RegionalIndustry {
                 river_emitted_kg: 0.0,
                 advice: Vec::new(),
                 activity_bq: None,
+                ground_ug_m3: None,
             });
         }
         if !today.is_empty() {

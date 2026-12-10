@@ -391,6 +391,23 @@ pub struct FermState {
     /// (0: the chlorine of before FIX8, 1: the stoichiometric one).
     #[serde(default, skip_serializing_if = "is_first_practice")]
     pub practice: u8,
+    /// ENV2: a chlorosilane or fluoride works' safeguards against leaks. Absent
+    /// from the works of an older save, which have no leak accident; a works built
+    /// now has them (none installed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leak: Option<LeakSafety>,
+}
+
+/// ENV2: the safeguards of a chlorosilane or a fluoride works against a leak.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeakSafety {
+    /// Extraction hoods drawing the vents to a scrubber.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ventilation: bool,
+    /// Sealed joints and dry-gas purging (no moist air in the lines).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sealing: bool,
 }
 
 /// ELEC4-5: what the player sets of the anode works.
@@ -563,6 +580,7 @@ impl FermState {
             glue: None,
             preserving: None,
             practice: 0,
+            leak: None,
         }
     }
     pub fn distillery(setting: DistillSetting) -> Self {
@@ -582,6 +600,7 @@ impl FermState {
             glue: None,
             preserving: None,
             practice: 0,
+            leak: None,
         }
     }
     pub fn vinegar(setting: VinegarSetting) -> Self {
@@ -601,6 +620,7 @@ impl FermState {
             glue: None,
             preserving: None,
             practice: 0,
+            leak: None,
         }
     }
 }
@@ -632,6 +652,15 @@ pub(super) fn checked_ferm(kind: WorksKind, grams_per_day: u64, state: &FermStat
         if state.adv != Some(AdvMake::AluminiumFluoride) || model.check().is_err() {
             return Err(refusal(WorksRefusal::InvalidFermWorks));
         }
+    }
+    // ENV2: only the chlorosilane and fluoride works have leak safeguards.
+    if state.leak.is_some()
+        && !matches!(
+            kind,
+            WorksKind::ChlorosilaneWorks | WorksKind::FluorideWorks
+        )
+    {
+        return Err(refusal(WorksRefusal::InvalidFermWorks));
     }
     // Meat is salted, not pickled.
     if state.glue.is_some() != (kind == WorksKind::GlueWorks)
@@ -1615,6 +1644,15 @@ impl RegionalIndustry {
             || state.adv == Some(AdvMake::ChlorosilaneChlorine);
         quote.ferm = Some(FermState {
             practice: if changed { FERM_PRACTICE } else { 0 },
+            // ENV2: a chlorosilane or fluoride works built now can leak.
+            leak: if matches!(
+                kind,
+                WorksKind::ChlorosilaneWorks | WorksKind::FluorideWorks
+            ) {
+                Some(state.leak.unwrap_or_default())
+            } else {
+                None
+            },
             ..state
         });
         Ok(quote)
@@ -1647,6 +1685,7 @@ impl RegionalIndustry {
             bund: old.bund,
             lightning_conductor: old.lightning_conductor,
             practice: old.practice,
+            leak: old.leak,
             ..setting
         };
         checked_ferm(works.kind, works.grams_per_day, &next)?;

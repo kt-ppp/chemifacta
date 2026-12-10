@@ -903,6 +903,62 @@ impl Lot {
         Ok(change)
     }
 
+    /// ENV2: takes `fraction` (0 to 1) of the lot's Rn-222 out of it, in whole
+    /// atoms, from the nuclides and from the radon of the components together.
+    /// Returns the atoms taken (0 when the lot holds no radon). The caller puts
+    /// the atoms where they go; the lot's other nuclides and the Rn-220 stay.
+    pub fn take_radon(
+        &mut self,
+        table: &crate::nuclear::NuclideTable,
+        fraction: f64,
+    ) -> Result<u128, Error> {
+        const AVOGADRO: f64 = 6.022_140_76e23;
+        if !(fraction.is_finite() && (0.0..=1.0).contains(&fraction)) {
+            return Err(Error::Input("radon share outside 0 to 1"));
+        }
+        let Some(inv) = self.nuclides.as_ref() else {
+            return Ok(0);
+        };
+        let have = inv.amount("Rn-222");
+        let carried: f64 = self
+            .components
+            .iter()
+            .filter_map(|c| match c {
+                Component::Chemical { formula, mol, .. } if formula == "Rn" => Some(*mol),
+                _ => None,
+            })
+            .sum();
+        // The nuclides are the account of the radon-222; the components hold the
+        // element (all its isotopes) and may differ from them by a few atoms, so
+        // the atoms come from the nuclides and the components lose what they have.
+        let atoms = (have * fraction * AVOGADRO).floor();
+        if atoms < 1.0 {
+            return Ok(0);
+        }
+        let mol = (atoms / AVOGADRO).min(have);
+        // The components lose in proportion where they hold less than the nuclides.
+        let mut left = mol * (carried / have).min(1.0);
+        let mut inventory = inv.clone();
+        inventory
+            .take(table, "Rn-222", mol)
+            .map_err(|e| Error::Data(e.to_string()))?;
+        for c in &mut self.components {
+            if let Component::Chemical { formula, mol, .. } = c
+                && formula == "Rn"
+                && left > 0.0
+            {
+                let t = mol.min(left);
+                *mol -= t;
+                left -= t;
+            }
+        }
+        self.components.retain(|c| {
+            !matches!(c, Component::Chemical { formula, mol, .. } if formula == "Rn" && *mol <= 0.0)
+        });
+        self.nuclides = Some(inventory);
+        Ok(atoms as u128)
+    }
+
     /// Amount of one metallurgy species in the lot (mol).
     pub fn phase_mol(&self, species: Species) -> f64 {
         self.components

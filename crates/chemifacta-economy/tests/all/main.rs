@@ -20,6 +20,8 @@ mod elec3d_refineries;
 mod elec4c_works;
 mod elec4d_works;
 mod elec4e_works;
+mod env2_leaks;
+mod env2_radon;
 mod exports;
 mod fat1d_soapworks;
 mod fat1e_recovery;

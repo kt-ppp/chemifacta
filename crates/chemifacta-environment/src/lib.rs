@@ -6,6 +6,7 @@ mod air;
 mod indicators;
 mod material;
 mod process;
+mod radon;
 mod save;
 mod shared;
 mod world;
@@ -13,6 +14,7 @@ mod world;
 pub use air::*;
 pub use indicators::*;
 pub use material::*;
+pub use radon::*;
 pub use world::WorldGrid;
 
 use serde::{Deserialize, Serialize};
@@ -230,6 +232,8 @@ pub struct Environment {
     initial: Stock,
     ledger: BoundaryLedger,
     last_plumes: Vec<Plume>,
+    radon: RadonLedger,
+    last_radon: Vec<RadonEmission>,
     world_grid: Option<WorldGrid>,
     order: Arc<Vec<u32>>,
     routing: Arc<Routing>,
@@ -252,6 +256,8 @@ impl PartialEq for Environment {
             && self.initial == other.initial
             && self.ledger == other.ledger
             && self.last_plumes == other.last_plumes
+            && self.radon == other.radon
+            && self.last_radon == other.last_radon
             && self.world_grid == other.world_grid
     }
 }
@@ -272,6 +278,10 @@ struct EnvironmentWire {
     initial: Stock,
     ledger: BoundaryLedger,
     last_plumes: Vec<Plume>,
+    #[serde(default, skip_serializing_if = "RadonLedger::is_empty")]
+    radon: RadonLedger,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    last_radon: Vec<RadonEmission>,
     world_grid: Option<WorldGrid>,
 }
 
@@ -313,6 +323,8 @@ impl Serialize for Environment {
             initial: self.initial.clone(),
             ledger: self.ledger.clone(),
             last_plumes: self.last_plumes.clone(),
+            radon: self.radon.clone(),
+            last_radon: self.last_radon.clone(),
             world_grid: self.world_grid.clone(),
         }
         .serialize(s)
@@ -322,7 +334,8 @@ impl Serialize for Environment {
 impl<'de> Deserialize<'de> for Environment {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
         let w = EnvironmentWire::deserialize(d)?;
-        Self::from_parts(
+        let radon = (w.radon, w.last_radon);
+        let mut state = Self::from_parts(
             w.day,
             Arc::unwrap_or_clone(w.nodes),
             Arc::unwrap_or_clone(w.land),
@@ -334,7 +347,11 @@ impl<'de> Deserialize<'de> for Environment {
             w.last_plumes,
             w.world_grid,
         )
-        .map_err(serde::de::Error::custom)
+        .map_err(serde::de::Error::custom)?;
+        state
+            .set_radon(radon.0, radon.1)
+            .map_err(serde::de::Error::custom)?;
+        Ok(state)
     }
 }
 
@@ -437,6 +454,8 @@ impl Environment {
             initial,
             ledger,
             last_plumes,
+            radon: RadonLedger::default(),
+            last_radon: Vec::new(),
             world_grid,
             order: Arc::default(),
             routing: Arc::default(),
@@ -679,6 +698,65 @@ impl Environment {
     pub fn last_plumes(&self) -> &[Plume] {
         &self.last_plumes
     }
+    /// ENV2: the radon the region has received, in atoms.
+    pub fn radon_ledger(&self) -> &RadonLedger {
+        &self.radon
+    }
+    /// ENV2: the last day's radon sources.
+    pub fn last_radon(&self) -> &[RadonEmission] {
+        &self.last_radon
+    }
+    /// ENV2: radon in the air at the ground of `receptor`, Bq/m³ (a daily-rate
+    /// diagnostic of the last day's sources; None: no source in range).
+    pub fn radon_ground_bq_m3(&self, receptor: Point) -> Result<Option<f64>> {
+        self.air.radon_ground_bq_m3(&self.last_radon, receptor)
+    }
+    /// ENV2: the radon of the day just advanced (`day` is the environment's
+    /// day). Each source is split into the atoms that decay within the range
+    /// and those that leave; the ledger stays balanced. Nothing changes on an
+    /// error.
+    pub fn receive_radon(&mut self, day: u64, mut radon: Vec<RadonEmission>) -> Result<()> {
+        ensure(day == self.day, "radon of another day")?;
+        radon.sort_by(|a, b| (a.facility_id, &a.port).cmp(&(b.facility_id, &b.port)));
+        let mut keys = BTreeSet::new();
+        let mut ledger = self.radon.clone();
+        for r in &radon {
+            ensure(
+                r.day == day
+                    && !r.port.trim().is_empty()
+                    && r.atoms > 0
+                    && keys.insert((r.facility_id, r.port.clone())),
+                "duplicate/undated/empty radon emission",
+            )?;
+            let (decayed, exported) = self.air.radon_split(r.atoms)?;
+            ledger.received = ledger
+                .received
+                .checked_add(r.atoms)
+                .ok_or(Error::Overflow)?;
+            ledger.decayed = ledger.decayed.checked_add(decayed).ok_or(Error::Overflow)?;
+            ledger.exported = ledger
+                .exported
+                .checked_add(exported)
+                .ok_or(Error::Overflow)?;
+        }
+        ensure(
+            self.last_radon.is_empty(),
+            "radon of this day already received",
+        )?;
+        self.radon = ledger;
+        self.last_radon = radon;
+        Ok(())
+    }
+    pub(crate) fn set_radon(
+        &mut self,
+        ledger: RadonLedger,
+        last: Vec<RadonEmission>,
+    ) -> Result<()> {
+        ensure(ledger.balanced(), "radon ledger balance")?;
+        self.radon = ledger;
+        self.last_radon = last;
+        Ok(())
+    }
     pub fn world_grid(&self) -> Option<&WorldGrid> {
         self.world_grid.as_ref()
     }
@@ -888,6 +966,7 @@ impl Environment {
     }
     pub fn validate(&self) -> Result<()> {
         self.air.validate()?;
+        ensure(self.radon.balanced(), "radon ledger balance")?;
         if let Some(grid) = &self.world_grid {
             grid.validate(self)?;
         }
@@ -1043,6 +1122,7 @@ impl Environment {
         let mut deposits_today: Vec<DepositMemo> = Vec::new();
         let mut incoming = vec![Stock::default(); self.order.len()];
         self.last_plumes.clear();
+        self.last_radon.clear();
         for e in forcing.emissions {
             self.ledger.emissions.add(&e.stock)?;
             match e.release {

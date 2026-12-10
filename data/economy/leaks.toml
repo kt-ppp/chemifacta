@@ -1,0 +1,48 @@
+# ENV2 (docs/process/ENV2.md): leaks of the chlorosilane works and the fluoride works.
+# [provisional] Every figure is a game setting with no printed source. They are not
+# real frequencies and are not calibrated as a prediction (as data/economy/explosives.toml).
+# What is printed and was read: trichlorosilane and silicon tetrachloride react with water
+# or moist air to give hydrochloric acid gas (and hydrogen from the trichlorosilane): NOAA
+# CAMEO Chemicals (the datasheets CH1638, CH1649), read as search-result summaries [unconfirmed].
+schema_version = 1
+classification = "provisional"
+source = "NOAA CAMEO Chemicals data sheets for trichlorosilane and silicon tetrachloride (reaction with moisture to HCl; summary only); the stoichiometry SiHCl3 + 2 H2O = SiO2 + 3 HCl + H2 and SiCl4 + 2 H2O = SiO2 + 4 HCl is computed"
+limitations = "Frequencies, shares and distances are game settings, not real risk. No fire, explosion or injury is modelled; the hydrolysis goes to silica (the real hydrolysate can be a polysiloxane gel), the water is taken from the air without a humidity."
+
+[safeguards]
+# Extraction hoods drawing the vents to a scrubber (silver, booked as construction).
+ventilation_silver = 3000
+# Sealed joints and dry-gas purging (silver, booked as construction).
+sealing_silver = 2000
+# The factor of the chance of an equipment failure or a handling accident when sealed.
+sealing_prob_factor = 0.5
+
+[chlorosilane]
+# The daily chance with a stock of the reference size (as the carbon disulfide works: 0.00015).
+base_daily_probability = 0.00015
+reference_stock_kg = 5000.0
+max_stock_factor = 5.0
+# The share of the stock that leaks.
+loss_share_plain = 0.30
+loss_share_ventilated = 0.12
+# The share of the leaked liquid that meets the moist air and hydrolyses; the rest lies on the ground.
+hydrolysed_share = 0.8
+minor_share_plain = 0.50
+minor_share_ventilated = 0.80
+# The neighbours of a major leak within this distance are damaged; the city within the radius is paid.
+spread_m_plain = 500
+spread_m_ventilated = 250
+city_radius_m = 500
+city_compensation_base_silver = 2000
+
+[fluoride]
+base_daily_probability = 0.0002
+# The share of the retort's gas that leaks before the absorber.
+gas_share_plain = 0.25
+gas_share_ventilated = 0.10
+minor_share_plain = 0.45
+minor_share_ventilated = 0.80
+spread_m_plain = 500
+spread_m_ventilated = 250
+city_radius_m = 500
+city_compensation_base_silver = 2000

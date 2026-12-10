@@ -329,6 +329,7 @@ fn fluoride_batch(
     spar_kg: f64,
     setting: fluoride_works::Setting,
     own: &FluorideOwn,
+    leak: f64,
 ) -> Result<AdvBatch> {
     let e = elements()?;
     let needs = fluoride_works::needs(spar_kg, setting, e).map_err(error)?;
@@ -385,8 +386,9 @@ fn fluoride_batch(
     } else {
         None
     };
-    let day = fluoride_works::run_day(spar_kg, &acid, &alumina, soda.as_ref(), setting, e)
-        .map_err(error)?;
+    let day =
+        fluoride_works::run_day_leaking(spar_kg, &acid, &alumina, soda.as_ref(), setting, leak, e)
+            .map_err(error)?;
     let item = if day.item == fluoride_works::CRYOLITE_ITEM {
         CRYOLITE
     } else {
@@ -924,7 +926,7 @@ impl RegionalIndustry {
                 soda: soda.as_ref().and_then(|d| d.lot.as_ref()),
                 alumina: alumina.as_ref(),
             };
-            let batch = fluoride_batch(kg, setting, &own)?;
+            let batch = fluoride_batch(kg, setting, &own, 0.0)?;
             return Ok(Ok((
                 Need {
                     feeds,
@@ -1233,6 +1235,13 @@ impl RegionalIndustry {
                 }
             }
             let spar_kg = plan.grams as f64 / 1000.0;
+            // ENV2: the day's roll of a leak of the retort's gas (a works without
+            // safeguards fitted, of an older save, has none).
+            let leak = match state.leak {
+                Some(safety) => super::leaks::fluoride_leak_roll(self.seed, day, works.id, safety)?
+                    .map_or(0.0, |l| l.gas_share),
+                None => 0.0,
+            };
             let batch = fluoride_batch(
                 spar_kg,
                 fluoride_setting(make, state.fluoride)?,
@@ -1241,6 +1250,7 @@ impl RegionalIndustry {
                     soda: soda.as_ref(),
                     alumina: alumina.as_ref(),
                 },
+                leak,
             )?;
             let feed_lots = [acid, soda, alumina].into_iter().flatten().collect();
             (batch, feed_lots, spar_kg)

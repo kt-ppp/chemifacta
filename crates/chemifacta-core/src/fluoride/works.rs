@@ -24,6 +24,8 @@ pub const RESIDUE_PORT: &str = "fluoride-residue";
 pub const LIQUOR_PORT: &str = "fluoride-liquor";
 pub const VENT_PORT: &str = "fluoride-vent";
 pub const VAPOUR_PORT: &str = "fluoride-vapour";
+/// ENV2: the retort gas that leaked before the absorber.
+pub const LEAK_PORT: &str = "fluoride-leak";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Product {
@@ -152,6 +154,25 @@ pub fn run_day(
     setting: Setting,
     e: &ElementTable,
 ) -> Result<Day, Error> {
+    run_day_leaking(spar_kg, acid, alumina, soda, setting, 0.0, e)
+}
+
+/// ENV2: a day in which the retort's gas leaks before the absorber: `leak` (0 to 1) of
+/// the generator's gas goes to the air at the `LEAK_PORT` as it is (the hydrogen
+/// fluoride, the silicon tetrafluoride, the steam), and the rest goes on to the absorber
+/// or the tubes. Nothing is made or lost: the day's elements are those of `run_day`.
+pub fn run_day_leaking(
+    spar_kg: f64,
+    acid: &Lot,
+    alumina: &Lot,
+    soda: Option<&Lot>,
+    setting: Setting,
+    leak: f64,
+    e: &ElementTable,
+) -> Result<Day, Error> {
+    if !(leak.is_finite() && (0.0..1.0).contains(&leak)) {
+        return Err(Error::Input("the leak is a share of the gas below 1"));
+    }
     setting.check()?;
     let p = params()?;
     let w = &p.works;
@@ -176,8 +197,15 @@ pub fn run_day(
     let mut vapour = Inv::default();
     vapour.add(Sp::Steam, surplus_kg / Sp::Water.kg_per_mol(e)?);
 
-    let g = generate(&spar, &strong, w.generator_k, w.generator_s, e)?;
+    let mut g = generate(&spar, &strong, w.generator_k, w.generator_s, e)?;
     fuel_j += g.report.fuel_j;
+    let leaked = if leak > 0.0 {
+        let (gone, rest) = g.gas.split(leak).map_err(|_| Error::Input("the leak"))?;
+        g.gas = rest;
+        Some(gone)
+    } else {
+        None
+    };
     let mut water_kg = w.absorber_water_per_kg_spar * spar_kg;
     let (item, product, liquor, vent, purity) = match setting.product {
         Product::Cryolite => {
@@ -211,6 +239,11 @@ pub fn run_day(
         (LIQUOR_PORT, Waste::River, liquor),
         (VENT_PORT, Waste::Air, vent),
         (VAPOUR_PORT, Waste::Air, vapour.lot(GAS, "")),
+        (
+            LEAK_PORT,
+            Waste::Air,
+            leaked.unwrap_or_else(|| Inv::default().lot(GAS, "")),
+        ),
     ]
     .into_iter()
     .filter(|(_, _, lot)| !lot.components.is_empty())

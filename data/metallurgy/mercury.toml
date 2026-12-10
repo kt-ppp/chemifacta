@@ -20,6 +20,11 @@ air_ratio_max = 1.5
 # soot ("stupp"), of which the working of the soot recovers 80 %.
 residue = 0.01
 walls = 0.05
+# ENV2 [provisional, no printed figure]: of the walls-and-joints loss, the share that leaves as
+# vapour into the air; the rest soaks into the brickwork and the ground. S pp.262-263 print both
+# ("the penetration of the mercurial vapours into the brickwork"; the gases "which formerly
+# escaped from the furnaces and condensers" are now drawn off by fans into stacks) and no split.
+walls_to_air = 0.4
 soot = 0.10
 soot_recovered = 0.80
 

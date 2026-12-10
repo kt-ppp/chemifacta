@@ -405,6 +405,53 @@ fn a_day_of_the_fluoride_works_balances_and_repeats() {
     }
 }
 
+/// ENV2: a day in which part of the retort's gas leaks before the absorber loses
+/// nothing and makes nothing: the elements of the day are those of the day without it, the
+/// leak goes to the air as a port of its own, and the product is made of what the absorber
+/// (or the tubes) got.
+#[test]
+fn a_leaking_day_of_the_fluoride_works_balances_and_sends_the_gas_to_the_air() {
+    use fluoride::works::{LEAK_PORT, Product, Setting, needs, run_day, run_day_leaking};
+    let e = elements();
+    for product in [Product::Cryolite, Product::AluminiumFluoride] {
+        let setting = Setting::standard(product).unwrap();
+        let n = needs(100.0, setting, &e).unwrap();
+        let acid = fluoride::sulfuric_acid(n.sulfuric_acid_kg / 0.78, 0.78, &e).unwrap();
+        let alumina = of(Sp::Alumina, n.alumina_kg, &e);
+        let soda = (n.soda_kg > 0.0).then(|| of(Sp::SodaAsh, n.soda_kg, &e));
+        let whole = run_day(100.0, &acid, &alumina, soda.as_ref(), setting, &e).unwrap();
+        assert!(whole.wastes.iter().all(|w| w.port != LEAK_PORT));
+        let same_as_whole =
+            run_day_leaking(100.0, &acid, &alumina, soda.as_ref(), setting, 0.0, &e).unwrap();
+        assert_eq!(same_as_whole.product, whole.product);
+        let leaked =
+            run_day_leaking(100.0, &acid, &alumina, soda.as_ref(), setting, 0.25, &e).unwrap();
+        let spar = fluoride::fluorspar(100.0, &e).unwrap();
+        let fresh = water(leaked.water_kg, &e);
+        let mut inputs = vec![&spar, &acid, &alumina, &fresh];
+        inputs.extend(soda.as_ref());
+        let mut outputs = vec![&leaked.product];
+        outputs.extend(leaked.wastes.iter().map(|w| &w.lot));
+        same(&sum(&inputs, &e), &sum(&outputs, &e));
+        let leak = leaked
+            .wastes
+            .iter()
+            .find(|w| w.port == LEAK_PORT)
+            .expect("the leak port");
+        assert_eq!(leak.to, chemifacta_core::works_bridge::Waste::Air);
+        // A quarter of the retort's gas is a good part of the fluorine.
+        assert!(leak.lot.mass_kg(&e).unwrap() > 1.0);
+        assert!(leaked.product.mass_kg(&e).unwrap() < whole.product.mass_kg(&e).unwrap());
+    }
+    let setting = Setting::standard(Product::Cryolite).unwrap();
+    let acid = fluoride::sulfuric_acid(10.0, 0.78, &e).unwrap();
+    let alumina = of(Sp::Alumina, 1.0, &e);
+    let soda = of(Sp::SodaAsh, 1.0, &e);
+    for bad in [-0.1, 1.0, f64::NAN] {
+        assert!(run_day_leaking(100.0, &acid, &alumina, Some(&soda), setting, bad, &e).is_err());
+    }
+}
+
 #[test]
 fn the_potline_takes_its_own_goods_and_the_ash_ends_in_the_metal() {
     use chemifacta_core::electro::aluminium::works::{
