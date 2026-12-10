@@ -579,6 +579,25 @@ func works_flow() -> void:
 		if kind == "silicon_furnace_works":
 			await bring(inventory.find_child("WorksFermCoal_%d" % built[kind], true, false) if inventory.find_child("WorksFermCoal_%d" % built[kind], true, false) != null else inventory)
 			await shot("works-details")
+	# ENV2S 「漏れへの備え」: only the chlorosilane works has the section.
+	var all_works: Array = sandbox.session.works_in(regions.session, HOME).get("works", [])
+	for w: Dictionary in all_works:
+		var wid := int(w.works_id)
+		if not built.values().has(wid): continue
+		check(w.has("leak_safety") == (str(w.kind) == "chlorosilane_works"), "ENV2S the safeguards of %s: %s" % [w.kind, JSON.stringify(w.get("leak_safety"))])
+		if str(w.kind) != "chlorosilane_works": continue
+		inventory.select_factory(wid)
+		await frames()
+		for node: String in ["WorksLeakVentilationBtn", "WorksLeakSealingBtn", "WorksLeakNote"]:
+			check(inventory.find_child("%s_%d" % [node, wid], true, false) != null, "ENV2S the chlorosilane works shows " + node)
+		var heading_found := false
+		for label: Label in inventory.find_children("*", "Label", true, false):
+			if label.text == tr("works.leak.heading"): heading_found = true
+		check(heading_found, "ENV2S the heading of the safeguards")
+		var bought: Dictionary = sandbox.session.call("add_leak_safeguard_in", regions.session, HOME, wid, "sealing")
+		check(bought.get("ok", false) and int(bought.silver) == int(w.leak_safety.sealing_silver), "ENV2S sealing bought: " + JSON.stringify(bought))
+		var again: Dictionary = sandbox.session.call("add_leak_safeguard_in", regions.session, HOME, wid, "sealing")
+		check(not again.get("ok", false), "ENV2S sealing twice is refused")
 	# The markets' titles, and a sale with nothing in the warehouse.
 	var read: Dictionary = sandbox.session.works_in(regions.session, HOME)
 	for ware: String in WARES:

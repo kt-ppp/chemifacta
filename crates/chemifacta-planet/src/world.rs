@@ -1931,6 +1931,17 @@ impl World {
             Ok(industry.add_distillery_lightning(works, economy, ledger_region(number))?)
         })
     }
+    /// ENV2S: fit ventilation or sealing to a chlorosilane or fluoride works (silver paid).
+    pub fn add_leak_safeguard(
+        &mut self,
+        number: RegionNumber,
+        works: u64,
+        safeguard: chemifacta_economy::regional::works::LeakSafeguard,
+    ) -> Result<u64> {
+        self.with_region(number, |_, industry, economy| {
+            Ok(industry.add_leak_safeguard(works, safeguard, economy, ledger_region(number))?)
+        })
+    }
     /// POLY1c-2: the estimate of a resin works.
     pub fn quote_resin_works(
         &self,

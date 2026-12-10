@@ -150,7 +150,7 @@ func select_position(pos: Vector2) -> void:
 func legend_text() -> String:
 	match mode:
 		"environment":
-			return (tr("region_map.legend_text.text") if environment_mode == "land" else "") + ENVIRONMENT_NOTE
+			return (tr("region_map.legend_text.text") if environment_mode == "land" else "") + ENVIRONMENT_NOTE + radon_legend()
 		"geology":
 			return tr("region_map.legend_text.text_2")
 		"water":
@@ -1387,6 +1387,18 @@ func factory_method_name(factory: Dictionary) -> String:
 	var inventory := load("res://scripts/regional_inventory.gd")
 	return inventory.method_name(str(factory.get("method_code", factory.get("method"))))
 
+## ENV2S 「ラドン」: the radon ledger of the region (empty where there is none).
+func radon_legend() -> String:
+	var radon: Variant = environment_data.get("radon")
+	if environment_mode != "radon" or not radon is Dictionary: return ""
+	return "\n\n" + "\n".join([
+		tr("region_map.radon.heading"),
+		tr("region_map.radon.received") % _number(float(radon.get("received_bq", 0.0))),
+		tr("region_map.radon.decayed") % _number(float(radon.get("decayed_bq", 0.0))),
+		tr("region_map.radon.exported") % _number(float(radon.get("exported_bq", 0.0))),
+		tr("region_map.radon.note"),
+	])
+
 func environment_text(point: Dictionary) -> String:
 	var lines := PackedStringArray()
 	if environment_mode == "water":
@@ -1414,6 +1426,9 @@ func environment_text(point: Dictionary) -> String:
 		var guide := "%s µg/m³" % _number(float(reference)) if reference != null else "？"
 		lines.append(tr(keys[0]) % [_number(float(value)), guide] if value != null else tr(keys[1]))
 		if value != null and reference != null and float(value) > float(reference): lines.append(tr("region_map.environment_text.text_6"))
+	elif environment_mode == "radon":
+		var bq: Variant = point.get("bq_m3")
+		lines.append(tr("region_map.radon.ground") % _number(float(bq)) if bq != null else tr("region_map.radon.unavailable"))
 	else:
 		lines.append(tr("region_map.environment_text.text_9") % Bar.mass_number(float(point.get("mass_kg", 0))))
 	return "\n".join(lines)
@@ -1431,7 +1446,9 @@ func _draw_environment() -> void:
 			value = point.get("ug_m3")
 			threshold = float(point.get("reference_ug_m3", 0.0)) if point.get("reference_ug_m3") != null else INF
 		var color := UNKNOWN
-		if environment_mode == "land":
+		if environment_mode == "radon":
+			color = ACCENT if point.get("bq_m3") != null else UNKNOWN
+		elif environment_mode == "land":
 			if float(point.get("mass_kg", 0)) <= 0: continue
 			color = WARNING
 		elif value != null:

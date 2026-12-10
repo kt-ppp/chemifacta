@@ -109,11 +109,16 @@ func _ready() -> void:
 		grid.add_child(View.label(str(nearby) if nearby > 0 else "0", "MonoLabel"))
 		var comp := int(inc.get("city_compensation_silver", 0))
 		grid.add_child(View.label(Bar.money(comp) if comp > 0 else "—", "MonoLabel"))
-		grid.add_child(View.label(tr("incident_log.release") % [
+		var release_text: String = tr("incident_log.release") % [
 			Bar.mass_number(float(inc.get("air_emitted_kg", 0.0))),
 			Bar.mass_number(float(inc.get("land_emitted_kg", 0.0))),
 			Bar.mass_number(float(inc.get("river_emitted_kg", 0.0))),
-		], "MonoLabel", true))
+		]
+		# ENV2S: a leak's downwind city (only a leak record has the field; null: no city downwind).
+		if inc.has("ground_ug_m3"):
+			var ground: Variant = inc.get("ground_ug_m3")
+			release_text += "\n" + (tr("incident_log.ground") % _ug_number(float(ground)) if ground != null else tr("incident_log.ground_none"))
+		grid.add_child(View.label(release_text, "MonoLabel", true))
 		var advice_codes: Array = inc.get("advice", [])
 		var advice_lines: Array[String] = []
 		for code in advice_codes:
@@ -121,6 +126,10 @@ func _ready() -> void:
 			if not akey.is_empty():
 				advice_lines.append(tr(akey))
 		grid.add_child(View.label("\n".join(advice_lines) if not advice_lines.is_empty() else "—", "NoteLabel", true))
+
+
+static func _ug_number(value: float) -> String:
+	return Bar.grouped(str(roundi(value))) if absf(value) >= 10.0 else "%.2f" % value
 
 
 static func _facility_label(inc: Dictionary) -> String:

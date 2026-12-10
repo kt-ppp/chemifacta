@@ -60,7 +60,7 @@ func shot(name: String) -> void:
 	if capture_dir.is_empty() or DisplayServer.get_name() == "headless": return
 	for index in range(6): await process_frame
 	await RenderingServer.frame_post_draw
-	check(root.get_texture().get_image().save_png(capture_dir.path_join(("" if name.begins_with("elec45s-") else "nuc1s-") + name + ".png")) == OK, "NUC1S capture " + name)
+	check(root.get_texture().get_image().save_png(capture_dir.path_join(("" if name.begins_with("elec45s-") or name.begins_with("env2s-") else "nuc1s-") + name + ".png")) == OK, "NUC1S capture " + name)
 
 
 func clean(node: Node, where: String) -> void:
@@ -507,6 +507,8 @@ func works_flow() -> void:
 	if ids.has("anode_works"): await anode_details(map_view, int(ids.anode_works))
 	if ids.has("fluoride_works"): await fluoride_details(map_view, int(ids.fluoride_works))
 	if ids.has("uranium_works"): await uranium_details(map_view, int(ids.uranium_works))
+	if ids.has("uranium_works"): await radon_view(map_view)
+	leak_incident_rows()
 	if ids.has("aluminium_works"):
 		var id := int(ids.aluminium_works)
 		check(regions.set_region(COAST).get("ok", false), "NUC1S the coast for the aluminium")
@@ -561,9 +563,80 @@ func fluoride_details(map_view: Control, id: int) -> void:
 	check(int(works_of(id).pot_setting.tube_c) == 650, "ELEC4-5S the tubes are set")
 	inventory.select_factory(id)
 	await frames()
+	await leak_safeguards(inventory, id)
 	clean(inventory, "the fluoride works")
 	await bring(inventory, "WorksPot_%dMake" % id)
 	await shot("elec45s-works-fluoride")
+
+
+## ENV2S 「漏れへの備え」 of the fluoride works: the two buys and what is shown after.
+func leak_safeguards(inventory: Control, id: int) -> void:
+	var Bar: GDScript = load("res://scripts/sandbox_bar.gd")
+	var leak: Dictionary = works_of(id).get("leak_safety", {})
+	check(not leak.is_empty() and not bool(leak.ventilation) and not bool(leak.sealing), "ENV2S a new fluoride works has none fitted: " + JSON.stringify(leak))
+	if leak.is_empty(): return
+	check(inventory.find_child("WorksLeakNote_%d" % id, true, false) != null, "ENV2S the note of the safeguards")
+	await bring(inventory, "WorksLeakVentilationBtn_%d" % id)
+	await shot("env2s-leak-before")
+	for entry: Array in [["ventilation", "WorksLeakVentilation"], ["sealing", "WorksLeakSealing"]]:
+		var button: Button = inventory.find_child("%sBtn_%d" % [entry[1], id], true, false)
+		check(button != null and button.text == tr("works.leak.%s_button" % entry[0]) % Bar.grouped(str(int(leak[entry[0] + "_silver"]))), "ENV2S the button of " + entry[0])
+		if button == null: continue
+		button.pressed.emit()
+		await frames()
+		var dialog: ConfirmationDialog = inventory.find_child("WorksSafeguardConfirmation", true, false)
+		check(dialog != null, "ENV2S the confirmation of " + entry[0])
+		if dialog == null: continue
+		dialog.confirmed.emit()
+		await frames()
+		check(bool(works_of(id).leak_safety[entry[0]]), "ENV2S %s is fitted" % entry[0])
+		inventory.select_factory(id)
+		await frames()
+		var status: Label = inventory.find_child("%sStatus_%d" % [entry[1], id], true, false)
+		check(status != null and status.text == tr("works.leak.%s_yes" % entry[0]), "ENV2S the status of " + entry[0])
+		check(inventory.find_child("%sBtn_%d" % [entry[1], id], true, false) == null, "ENV2S the button of %s is gone" % entry[0])
+	await bring(inventory, "WorksLeakVentilationStatus_%d" % id)
+	await shot("env2s-leak-after")
+
+
+## ENV2S 「ラドン」: the ledger and the cities' ground concentration of the hills, and none at home.
+func radon_view(map_view: Control) -> void:
+	var env: Dictionary = sandbox.session.call("environment_view_in", HILLS, "radon")
+	check(env.get("ok", false) and bool(env.get("has_radon", false)), "ENV2S the hills have radon: " + JSON.stringify(env).left(200))
+	var radon: Dictionary = env.get("radon", {}) if env.get("radon") is Dictionary else {}
+	var received := float(radon.get("received_bq", 0.0))
+	check(received > 0.0 and is_equal_approx(received, float(radon.get("decayed_bq", 0.0)) + float(radon.get("exported_bq", 0.0))), "ENV2S the ledger closes: " + JSON.stringify(radon))
+	check(not (env.points as Array).is_empty() and (env.points[0] as Dictionary).has("bq_m3"), "ENV2S a point per city")
+	map_view.set_mode("environment")
+	map_view.set_environment_mode("radon")
+	check(map_view.map.environment_mode == "radon" and (map_view.environment_buttons["radon"] as Button).visible, "ENV2S the radon mode is offered")
+	var legend: String = map_view.map.legend_text()
+	for key in ["region_map.radon.heading", "region_map.radon.note", "region_map.radon.received", "region_map.radon.decayed", "region_map.radon.exported"]:
+		check(legend.contains(tr(key).split("%s")[0]), "ENV2S the legend has " + key)
+	var shown: String = map_view.map.environment_text({"bq_m3": 12.5})
+	check(shown == tr("region_map.radon.ground") % "12.5", "ENV2S the ground line: " + shown)
+	map_view.select_position(HILLS_CITY)
+	await frames()
+	var details_text: String = map_view.details.text
+	check(details_text.contains(tr("region_map.radon.ground").split("%s")[0]) or details_text.contains(tr("region_map.radon.unavailable")), "ENV2S the point's radon line: " + details_text)
+	var legend_label: Control = map_view.legend
+	var column: Node = legend_label.get_parent()
+	while column != null and not column is ScrollContainer: column = column.get_parent()
+	if column != null and not capture_dir.is_empty():
+		for index in range(4): await process_frame
+		(column as ScrollContainer).scroll_vertical += int(legend_label.global_position.y - (column as Control).global_position.y) - 8
+	await shot("env2s-radon")
+	map_view.set_mode("resources")
+	map_view.set_environment_mode("water")
+	var home: Dictionary = sandbox.session.call("environment_view_in", 1, "radon")
+	check(home.get("ok", false) and not bool(home.get("has_radon", true)) and home.get("radon") == null, "ENV2S no radon rows where none was received")
+
+
+func leak_incident_rows() -> void:
+	var incidents: GDScript = load("res://scripts/incident_panel.gd")
+	check(incidents._ug_number(12.34) == "12" and incidents._ug_number(0.5) == "0.50", "ENV2S the concentration's digits")
+	for key in ["incident_log.ground", "incident_log.ground_none"]:
+		check(not tr(key).is_empty() and tr(key) != key, "ENV2S the text " + key)
 
 
 func uranium_details(map_view: Control, id: int) -> void:
