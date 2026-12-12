@@ -1,0 +1,48 @@
+# TUT1a: tutorials that start when a screen is opened for the first time, after
+# the first steps. Two short ones to try the mechanism (TUT1b writes the rest).
+# `dot`       : the button that gets the green dot until the screen is opened
+# `available` : "check:<name>"; before it holds the tutorial is not offered
+#               (once it held it stays offered)
+
+[[tutorial]]
+id = "notebook"
+list = "screen"
+group = "notebook"
+title = "tutorial.notebook.title"
+screen = "research_notebook"
+dot = "SandboxNav_research_notebook"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.notebook.detail.title"
+body = "tutorial.notebook.detail.body"
+target = "RecordDetailScroll"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.notebook.graph.title"
+body = "tutorial.notebook.graph.body"
+target = "ComparisonGraph"
+advance = "next"
+
+[[tutorial]]
+id = "orders"
+list = "screen"
+group = "market"
+title = "tutorial.orders.title"
+screen = "orders"
+dot = "SandboxNav_orders"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.orders.list.title"
+body = "tutorial.orders.list.body"
+target = "OrderListScroll"
+advance = "next"
+
+[[tutorial.step]]
+kind = "center"
+title = "tutorial.orders.free.title"
+body = "tutorial.orders.free.body"
+advance = "next"

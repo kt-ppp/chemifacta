@@ -1,0 +1,95 @@
+# TUT1a: the first steps (the list on the left), in order. Only the first three
+# are here, to try the mechanism; docs/process/TUT1.md lists the proposal and
+# TUT1b writes the rest. Every text is a key of game/text/ja.csv (仮 for now).
+#
+# Step kinds: "bubble" (green frame and balloon on `target`), "task" (the card
+# on the right with a checklist), "center" (the card in the middle).
+# `advance` / `done`: "next" (◀ ▶ only), "press" (the target is pressed),
+# "screen:<id>", "check:<name>", "camera_rotate", "camera_zoom", "camera_pan".
+
+[[tutorial]]
+id = "first_camera"
+list = "first"
+group = "screen"
+title = "tutorial.first_camera.title"
+screen = "region"
+
+[[tutorial.step]]
+kind = "center"
+title = "tutorial.first_camera.welcome.title"
+body = "tutorial.first_camera.welcome.body"
+advance = "next"
+
+[[tutorial.step]]
+kind = "task"
+title = "tutorial.first_camera.move.title"
+body = "tutorial.first_camera.move.body"
+
+[[tutorial.step.task]]
+text = "tutorial.first_camera.move.pan"
+done = "camera_pan"
+
+[[tutorial.step.task]]
+text = "tutorial.first_camera.move.rotate"
+done = "camera_rotate"
+
+[[tutorial.step.task]]
+text = "tutorial.first_camera.move.zoom"
+done = "camera_zoom"
+
+[[tutorial]]
+id = "first_lab"
+list = "first"
+group = "lab"
+title = "tutorial.first_lab.title"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_lab.open.title"
+body = "tutorial.first_lab.open.body"
+target = "SandboxNav_lab_bench"
+advance = "screen:lab_bench"
+
+[[tutorial]]
+id = "first_experiment"
+list = "first"
+group = "lab"
+title = "tutorial.first_experiment.title"
+screen = "lab_bench"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_experiment.sample.title"
+body = "tutorial.first_experiment.sample.body"
+target = "Reagent_unknown-a"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_experiment.observe.title"
+body = "tutorial.first_experiment.observe.body"
+target = "ObserveButton"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_experiment.request.title"
+body = "tutorial.first_experiment.request.body"
+target = "ResearchRequest"
+advance = "check:research_requested"
+
+[[tutorial.step]]
+kind = "task"
+title = "tutorial.first_experiment.result.title"
+body = "tutorial.first_experiment.result.body"
+screen = ""
+
+[[tutorial.step.task]]
+text = "tutorial.first_experiment.result.wait"
+done = "check:research_finished"
+target = "SandboxSpeed4"
+
+[[tutorial.step.task]]
+text = "tutorial.first_experiment.result.notebook"
+done = "screen:research_notebook"
+target = "SandboxNav_research_notebook"

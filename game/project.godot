@@ -11,6 +11,7 @@ NotebookWorkspace="*res://scripts/notebook_workspace.gd"
 FacilityWorkspace="*res://scripts/facility_workspace.gd"
 RegionWorkspace="*res://scripts/region_workspace.gd"
 SandboxWorkspace="*res://scripts/sandbox_workspace.gd"
+Tutorial="*res://scripts/tutorial_manager.gd"
 
 [display]
 window/size/viewport_width=1280

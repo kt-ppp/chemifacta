@@ -1,0 +1,265 @@
+//! TUT1: the tutorial definitions of `data/tutorial/*.toml`, embedded at build
+//! time, checked and handed to Godot as JSON (Godot has no TOML reader). Only
+//! keys of the text catalog are here; the display is `tutorial_manager.gd`.
+
+use godot::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+const SCREENS: &str = include_str!("../../../data/tutorial/screens.toml");
+const FIRST: &str = include_str!("../../../data/tutorial/first.toml");
+const SCREEN_TUTORIALS: &str = include_str!("../../../data/tutorial/screen_tutorials.toml");
+
+/// Named game-state conditions `tutorial_manager.gd` evaluates.
+const CHECKS: [&str; 4] = [
+    "research_requested",
+    "research_finished",
+    "notebook_record",
+    "has_record",
+];
+/// The advisor's groups, in the design's order.
+const GROUPS: [&str; 6] = ["lab", "notebook", "works", "map", "market", "screen"];
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Screen {
+    id: String,
+    scene: Vec<String>,
+    #[serde(default)]
+    visible: String,
+    #[serde(default)]
+    hidden: Vec<String>,
+    #[serde(default)]
+    openers: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Task {
+    text: String,
+    done: String,
+    #[serde(default)]
+    target: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Step {
+    kind: String,
+    title: String,
+    body: String,
+    #[serde(default)]
+    target: String,
+    #[serde(default)]
+    advance: String,
+    /// Absent: the tutorial's screen. Empty: any screen.
+    screen: Option<String>,
+    #[serde(default, rename(deserialize = "task"))]
+    tasks: Vec<Task>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Tutorial {
+    id: String,
+    list: String,
+    group: String,
+    title: String,
+    #[serde(default)]
+    screen: String,
+    #[serde(default)]
+    dot: String,
+    #[serde(default)]
+    available: String,
+    #[serde(rename(deserialize = "step"))]
+    steps: Vec<Step>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScreenFile {
+    screen: Vec<Screen>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TutorialFile {
+    tutorial: Vec<Tutorial>,
+}
+
+#[derive(Serialize)]
+struct Definitions {
+    screens: Vec<Screen>,
+    tutorials: Vec<Tutorial>,
+}
+
+fn check(condition: bool, message: impl FnOnce() -> String) -> Result<(), String> {
+    if condition { Ok(()) } else { Err(message()) }
+}
+
+fn condition(text: &str, screens: &BTreeSet<&str>) -> bool {
+    match text.split_once(':') {
+        Some(("screen", id)) => screens.contains(id),
+        Some(("check", name)) => CHECKS.contains(&name),
+        Some(_) => false,
+        None => [
+            "next",
+            "press",
+            "camera_rotate",
+            "camera_zoom",
+            "camera_pan",
+        ]
+        .contains(&text),
+    }
+}
+
+fn key(text: &str) -> bool {
+    text.starts_with("tutorial.")
+}
+
+fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
+    let screens = toml::from_str::<ScreenFile>(screens)
+        .map_err(|e| e.to_string())?
+        .screen;
+    let mut all = Vec::new();
+    for text in tutorials {
+        all.extend(
+            toml::from_str::<TutorialFile>(text)
+                .map_err(|e| e.to_string())?
+                .tutorial,
+        );
+    }
+    let ids: BTreeSet<&str> = screens.iter().map(|s| s.id.as_str()).collect();
+    check(ids.len() == screens.len(), || "duplicate screen id".into())?;
+    let mut seen = BTreeSet::new();
+    for t in &all {
+        let at = &t.id;
+        check(seen.insert(at.as_str()), || format!("{at}: duplicate id"))?;
+        check(["first", "screen"].contains(&t.list.as_str()), || {
+            format!("{at}: unknown list")
+        })?;
+        check(GROUPS.contains(&t.group.as_str()), || {
+            format!("{at}: unknown group")
+        })?;
+        check(key(&t.title), || format!("{at}: title is not a key"))?;
+        check(
+            t.screen.is_empty() || ids.contains(t.screen.as_str()),
+            || format!("{at}: unknown screen"),
+        )?;
+        // A screen tutorial starts when its screen is opened.
+        check(t.list != "screen" || !t.screen.is_empty(), || {
+            format!("{at}: a screen tutorial needs a screen")
+        })?;
+        check(
+            t.available.is_empty()
+                || (t.available.starts_with("check:") && condition(&t.available, &ids)),
+            || format!("{at}: unknown availability"),
+        )?;
+        check(!t.steps.is_empty(), || format!("{at}: no steps"))?;
+        for step in &t.steps {
+            check(key(&step.title) && key(&step.body), || {
+                format!("{at}: step text is not a key")
+            })?;
+            check(
+                step.screen
+                    .as_deref()
+                    .is_none_or(|s| s.is_empty() || ids.contains(s)),
+                || format!("{at}: unknown step screen"),
+            )?;
+            match step.kind.as_str() {
+                "bubble" => check(!step.target.is_empty(), || {
+                    format!("{at}: a bubble needs a target")
+                })?,
+                "center" => check(step.advance == "next", || {
+                    format!("{at}: a center card advances with next")
+                })?,
+                "task" => check(!step.tasks.is_empty() && step.advance.is_empty(), || {
+                    format!("{at}: a task card needs tasks and no advance")
+                })?,
+                _ => return Err(format!("{at}: unknown step kind")),
+            }
+            if step.kind != "task" {
+                check(step.tasks.is_empty(), || {
+                    format!("{at}: tasks outside a task card")
+                })?;
+                check(condition(&step.advance, &ids), || {
+                    format!("{at}: unknown advance")
+                })?;
+            }
+            for task in &step.tasks {
+                check(key(&task.text), || format!("{at}: task text is not a key"))?;
+                check(task.done != "next" && condition(&task.done, &ids), || {
+                    format!("{at}: unknown task condition")
+                })?;
+                check(task.done != "press" || !task.target.is_empty(), || {
+                    format!("{at}: a press task needs a target")
+                })?;
+            }
+        }
+    }
+    Ok(Definitions {
+        screens,
+        tutorials: all,
+    })
+}
+
+#[derive(GodotClass)]
+#[class(init, base=RefCounted)]
+pub struct TutorialData {}
+
+#[godot_api]
+impl TutorialData {
+    /// `{"screens": […], "tutorials": […]}`, or `{"error": "…"}`.
+    #[func]
+    fn json(&self) -> GString {
+        let text = load(SCREENS, &[FIRST, SCREEN_TUTORIALS])
+            .and_then(|d| serde_json::to_string(&d).map_err(|e| e.to_string()))
+            .unwrap_or_else(|e| serde_json::json!({ "error": e }).to_string());
+        GString::from(text.as_str())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bundled_tutorials_are_valid() {
+        let data = load(SCREENS, &[FIRST, SCREEN_TUTORIALS]).unwrap();
+        let first: Vec<&str> = data
+            .tutorials
+            .iter()
+            .filter(|t| t.list == "first")
+            .map(|t| t.id.as_str())
+            .collect();
+        assert_eq!(first, ["first_camera", "first_lab", "first_experiment"]);
+        let json = serde_json::to_value(&data).unwrap();
+        assert_eq!(
+            json["tutorials"][0]["steps"][1]["tasks"][0]["done"],
+            "camera_pan"
+        );
+    }
+
+    #[test]
+    fn unknown_references_are_refused() {
+        let tutorial = |step: &str| {
+            format!(
+                "[[tutorial]]\nid = \"a\"\nlist = \"first\"\ngroup = \"lab\"\n\
+                 title = \"tutorial.a\"\n[[tutorial.step]]\ntitle = \"tutorial.a\"\n\
+                 body = \"tutorial.a\"\n{step}\n"
+            )
+        };
+        for step in [
+            "kind = \"bubble\"\nadvance = \"press\"",
+            "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"screen:nowhere\"",
+            "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"check:nothing\"",
+            "kind = \"center\"\nadvance = \"press\"",
+            "kind = \"task\"",
+        ] {
+            assert!(load(SCREENS, &[&tutorial(step)]).is_err(), "{step}");
+        }
+        let fine = tutorial("kind = \"center\"\nadvance = \"next\"");
+        assert!(load(SCREENS, &[&fine]).is_ok());
+        assert!(load(SCREENS, &[&fine, &fine]).is_err(), "duplicate id");
+    }
+}

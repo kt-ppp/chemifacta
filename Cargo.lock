@@ -75,6 +75,7 @@ dependencies = [
  "godot",
  "serde",
  "serde_json",
+ "toml",
 ]
 
 [[package]]

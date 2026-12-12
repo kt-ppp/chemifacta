@@ -15,6 +15,8 @@ const SPEED_LABELS := ["‖", "▶", "▶▶", "▶▶▶"]
 var current_screen := ""
 var navigation_buttons: Dictionary = {}
 var guide_button: Button
+## TUT1: 「？」, the advisor, at the right end.
+var advisor_button: Button
 var _day: Label
 var _funds: Label
 var _arrears: Label
@@ -201,6 +203,13 @@ func _ready() -> void:
 		button.toggle_mode = true
 		button.set_pressed_no_signal(destination == current_screen)
 		navigation_buttons[destination] = button
+	advisor_button = _button(navigation, tr("tutorial.ui.advisor_button"), open_advisor)
+	advisor_button.name = "SandboxAdvisor"
+	advisor_button.tooltip_text = tr("tutorial.ui.advisor")
+	advisor_button.custom_minimum_size.x = 28
+	var tutorial := get_node_or_null("/root/Tutorial")
+	if tutorial != null:
+		tutorial.state_changed.connect(_refresh_advisor)
 	var source := workspace(self)
 	if source != null and source.has_signal("changed"):
 		source.connect("changed", refresh)
@@ -236,6 +245,23 @@ func refresh() -> void:
 	_refresh_regions()
 	_refresh_research()
 	_refresh_advancing()
+	_refresh_advisor()
+
+
+## TUT1: shown once the first steps are done, or with the tutorial off.
+func _refresh_advisor() -> void:
+	if advisor_button == null:
+		return
+	var tutorial := get_node_or_null("/root/Tutorial")
+	var source := workspace(self)
+	advisor_button.visible = tutorial != null and source != null and bool(source.get("active")) \
+		and current_screen != "title" and tutorial.advisor_available()
+
+
+func open_advisor() -> void:
+	var tutorial := get_node_or_null("/root/Tutorial")
+	if tutorial != null:
+		tutorial.toggle_advisor()
 
 
 ## UI3: shown only when a day takes longer than 0.3 s (the workspace's
