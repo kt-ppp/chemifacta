@@ -85,9 +85,12 @@ func arrive(view: Control, response: Dictionary, what: String, key: String) -> b
 	check(response.get("ok", false), "FERM2S %s is requested: %s" % [what, view.status.text])
 	if not response.get("ok", false): return false
 	var job: Dictionary = PanelWork.pending(key)
-	check(not job.is_empty() and job.get("expected_day") != null, "FERM2S %s is pending" % what)
-	if job.is_empty(): return false
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "FERM2S days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "FERM2S %s is done today" % what)
+	else:
+		check(job.get("expected_day") != null, "FERM2S %s is pending" % what)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "FERM2S days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(key).is_empty(), "FERM2S %s has arrived" % what)

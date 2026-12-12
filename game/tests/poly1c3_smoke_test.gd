@@ -63,9 +63,12 @@ func p3_work(view: Control, what: String) -> void:
 		view.clear_draft()
 		return
 	var job: Dictionary = PanelWork.pending(KEY)
-	check(not job.is_empty() and job.get("expected_day") != null, "POLY1c-3 " + what + " is pending with its day")
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "POLY1c-3 days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "POLY1c-3 " + what + " is done today")
+	else:
+		check(job.get("expected_day") != null, "POLY1c-3 " + what + " is pending with its day")
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "POLY1c-3 days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(KEY).is_empty(), "POLY1c-3 " + what + " has arrived")

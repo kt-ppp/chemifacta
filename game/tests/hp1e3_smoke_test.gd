@@ -59,9 +59,12 @@ func hp1e3_work(view: Control, what: String) -> void:
 	check(response.get("ok", false), "HP1e-3 " + what + " is requested " + view.status.text)
 	if not response.get("ok", false): return
 	var job: Dictionary = PanelWork.pending("nitric")
-	check(not job.is_empty() and job.get("expected_day") != null, "HP1e-3 " + what + " is pending with its day")
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "HP1e-3 days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "HP1e-3 " + what + " is done today")
+	else:
+		check(job.get("expected_day") != null, "HP1e-3 " + what + " is pending with its day")
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "HP1e-3 days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending("nitric").is_empty(), "HP1e-3 " + what + " has arrived")
@@ -184,6 +187,7 @@ func nitric() -> void:
 	view.pot_c.value = 250.0
 
 	# 1. A small retort; its distillate alone is too little for the hydrometer.
+	check(RT2.queue_everything(sandbox), "RT2 every request waits for this part")
 	view.retort_nitre_g.value = 120.0
 	view.retort_acid_g.value = 124.0
 	hp1e3_press(view, "NitricRetort")
@@ -206,6 +210,7 @@ func nitric() -> void:
 	view.refresh()
 	await frames()
 	check(PanelWork.pending("nitric").is_empty(), "HP1e-3 the retort has arrived")
+	check(RT2.usual_day(sandbox), "RT2 the usual working day again")
 	check(hp1e3_batch(view).contains(work_name), "HP1e-3 the work's name: " + hp1e3_batch(view))
 	check(hp1e3_batch(view).contains(tr("nitric_panel.place.retort_pot")) and hp1e3_batch(view).contains(hp1e3_acid(1)), "HP1e-3 the pot and the distillate: " + hp1e3_batch(view))
 	check(met1c_text(view.records).contains(tr("saved_text.nitric.retort").format({"temperature": "250"})), "HP1e-3 the retort record: " + met1c_text(view.records))

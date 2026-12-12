@@ -1606,7 +1606,9 @@ func refresh() -> void:
 func _scroll_to_results() -> void:
 	# The rows have their size after the next layout: the results are the
 	# column's end, so it is scrolled to its end then.
-	for index in range(2): await get_tree().process_frame
+	for index in range(2):
+		if not is_inside_tree(): return
+		await get_tree().process_frame
 	if is_instance_valid(_operations_scroll):
 		_operations_scroll.scroll_vertical = int(_operations_scroll.get_v_scroll_bar().max_value)
 

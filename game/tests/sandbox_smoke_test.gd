@@ -1,4 +1,6 @@
 extends SceneTree
+
+const RT2 = preload("res://tests/rt2_done.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const SavedText = preload("res://scripts/saved_text.gd")
 const T = preload("res://tests/text_check.gd")
@@ -74,6 +76,28 @@ func navigate(scene: String) -> void:
 	if bar != null:
 		for button: Control in bar.navigation_buttons.values():
 			check(button.get_global_rect().end.x <= 1281, scene + " navigation within viewport")
+
+## RT2: the sandbox suites check RT1's queue screens, so their requests wait
+## (no working day); the suites that extend them run with the usual day.
+func waits_for_everything() -> bool:
+	return (get_script() as Script).resource_path.get_file().begins_with("sandbox")
+
+
+## RT2 (rt2-bench-time.md): hand work is done on the spot, and the draft's
+## button says so.
+func on_the_spot() -> void:
+	check(RT2.usual_day(sandbox), "RT2 the usual working day")
+	await navigate("lab_bench")
+	var bench: Control = current_scene
+	check(bench.perform({"Observe": {"vessel": "unknown-a"}}).get("draft", false), "RT2 a draft")
+	check(bench._request.text == tr("research_work.draft.execute"), "RT2 the button carries it out: " + bench._request.text)
+	var day := int(sandbox.state().day)
+	# The second bench's earlier work may still be running.
+	var running := int(sandbox.research_state().running_count)
+	check(bench.request_draft().get("ok", false) and bench.draft.is_empty(), "RT2 the hand work is carried out")
+	check(RT2.today(sandbox) and int(sandbox.state().day) == day and int(sandbox.research_state().running_count) == running, "RT2 it ends without a day passing")
+	check(RT2.queue_everything(sandbox), "RT2 back to the queue screens' setting")
+
 
 ## NOTE2d: the n2d suite adds its flows after the common start.
 func extra_parts() -> void:
@@ -286,6 +310,7 @@ func run() -> void:
 	# parts after the common start, for screenshots; the suite runs them all.
 	print("S common start: %d checks, %.1f s" % [checks, (Time.get_ticks_msec() - started) / 1000.0])
 	if not counts_common_start(): checks = 0
+	if waits_for_everything(): check(RT2.queue_everything(sandbox), "RT2 the queue screens' setting")
 	for entry: Array in all_parts():
 		if not part(str(entry[0])): continue
 		var part_started := Time.get_ticks_msec()
@@ -399,6 +424,7 @@ func research_work() -> void:
 	check(current_scene.find_child("ResearchRecordDates", true, false) != null, "RT1 notebook shows start and finish days")
 	check(str(current_scene.find_child("Record_%d" % record_id, true, false).text).contains(tr("saved_text.research.specimen") % 1), "RT1 notebook names the specimen")
 	await capture("notebook-record")
+	await on_the_spot()
 
 
 ## RT1b-1: the researchers' wages of every laboratory for one day.
@@ -622,10 +648,13 @@ func met1c_clean(panel: Node, where: String) -> void:
 ## Days until the panel's work has arrived (its pending line is gone).
 func met1c_deliver(panel: Control) -> void:
 	var job: Dictionary = PanelWork.pending("metallurgy")
-	check(not job.is_empty() and job.get("expected_day") != null, "MET1c the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "MET1c days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "MET1c the work is done today")
+	else:
+		check(job.get("expected_day") != null, "MET1c the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "MET1c days pass")
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("metallurgy").is_empty(), "MET1c the work has arrived")
@@ -887,10 +916,13 @@ func cer1c_clean(panel: Node, where: String) -> void:
 
 func cer1c_deliver(panel: Control) -> void:
 	var job: Dictionary = PanelWork.pending("ceramics")
-	check(not job.is_empty() and job.get("expected_day") != null, "CER1c the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "CER1c days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "CER1c the work is done today")
+	else:
+		check(job.get("expected_day") != null, "CER1c the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "CER1c days pass")
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("ceramics").is_empty(), "CER1c the work has arrived")
@@ -1241,10 +1273,13 @@ func acid2c_clean(panel: Node, where: String) -> void:
 
 func acid2c_deliver(panel: Control) -> void:
 	var job: Dictionary = PanelWork.pending("fertilizer")
-	check(not job.is_empty() and job.get("expected_day") != null, "ACID2c the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ACID2c days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "ACID2c the work is done today")
+	else:
+		check(job.get("expected_day") != null, "ACID2c the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ACID2c days pass")
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("fertilizer").is_empty(), "ACID2c the work has arrived")
@@ -1429,10 +1464,13 @@ func fat1c_clean(panel: Node, where: String) -> void:
 
 func fat1c_deliver(panel: Control) -> void:
 	var job: Dictionary = PanelWork.pending("soap")
-	check(not job.is_empty() and job.get("expected_day") != null, "FAT1c the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "FAT1c days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "FAT1c the work is done today")
+	else:
+		check(job.get("expected_day") != null, "FAT1c the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "FAT1c days pass")
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("soap").is_empty(), "FAT1c the work has arrived")
@@ -1659,10 +1697,13 @@ func org1e_clean(panel: Node, where: String) -> void:
 
 func org1e_deliver(panel: Control) -> void:
 	var job: Dictionary = PanelWork.pending("organic")
-	check(not job.is_empty() and job.get("expected_day") != null, "ORG1e the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ORG1e days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "ORG1e the work is done today")
+	else:
+		check(job.get("expected_day") != null, "ORG1e the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ORG1e days pass")
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("organic").is_empty(), "ORG1e the work has arrived")
@@ -1903,10 +1944,13 @@ func org1d2_clean(view: Node, where: String) -> void:
 
 func org1d2_deliver(view: Control) -> void:
 	var job: Dictionary = PanelWork.pending("dyeing")
-	check(not job.is_empty() and job.get("expected_day") != null, "ORG1d-2 the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ORG1d-2 days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "ORG1d-2 the work is done today")
+	else:
+		check(job.get("expected_day") != null, "ORG1d-2 the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ORG1d-2 days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending("dyeing").is_empty(), "ORG1d-2 the work has arrived")
@@ -2259,10 +2303,13 @@ func elec2c_clean(view: Node, where: String) -> void:
 
 func elec2c_deliver(view: Control) -> void:
 	var job: Dictionary = PanelWork.pending("chlor-alkali")
-	check(not job.is_empty() and job.get("expected_day") != null, "ELEC2c the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ELEC2c days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "ELEC2c the work is done today")
+	else:
+		check(job.get("expected_day") != null, "ELEC2c the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ELEC2c days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending("chlor-alkali").is_empty(), "ELEC2c the work has arrived")
@@ -2576,9 +2623,12 @@ func hp1c_work(view: Control, what: String) -> void:
 	check(response.get("ok", false), "HP1c " + what + " is requested " + view.status.text)
 	if not response.get("ok", false): return
 	var job: Dictionary = PanelWork.pending("high-pressure")
-	check(not job.is_empty() and job.get("expected_day") != null, "HP1c " + what + " is pending with its day")
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "HP1c days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "HP1c " + what + " is done today")
+	else:
+		check(job.get("expected_day") != null, "HP1c " + what + " is pending with its day")
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "HP1c days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending("high-pressure").is_empty(), "HP1c " + what + " has arrived")
@@ -2838,9 +2888,12 @@ func poly1b2_work(view: Control, what: String) -> void:
 	check(response.get("ok", false), "POLY1b-2 " + what + " is requested " + view.status.text)
 	if not response.get("ok", false): return
 	var job: Dictionary = PanelWork.pending("rubber")
-	check(not job.is_empty() and job.get("expected_day") != null, "POLY1b-2 " + what + " is pending with its day")
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "POLY1b-2 days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "POLY1b-2 " + what + " is done today")
+	else:
+		check(job.get("expected_day") != null, "POLY1b-2 " + what + " is pending with its day")
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "POLY1b-2 days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending("rubber").is_empty(), "POLY1b-2 " + what + " has arrived")
@@ -3319,10 +3372,13 @@ func elec1c_clean(panel: Node, where: String) -> void:
 
 func elec1c_deliver(panel: Control) -> void:
 	var job: Dictionary = PanelWork.pending("elec")
-	check(not job.is_empty() and job.get("expected_day") != null, "ELEC1c the work is pending with its day")
-	if job.is_empty(): return
-	var day := int(sandbox.state().day)
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ELEC1c days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "ELEC1c the work is done today")
+	else:
+		check(job.get("expected_day") != null, "ELEC1c the work is pending with its day")
+		var day := int(sandbox.state().day)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - day)).get("ok", false), "ELEC1c days pass")
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("elec").is_empty(), "ELEC1c the work has arrived")

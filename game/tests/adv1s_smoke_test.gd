@@ -133,9 +133,12 @@ func work(view: Control, what: String, steps: int) -> bool:
 		view.clear_draft()
 		return false
 	var job: Dictionary = PanelWork.pending(view.key)
-	check(not job.is_empty() and job.get("expected_day") != null, "ADV1S %s is pending" % what)
-	if job.is_empty(): return false
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "ADV1S days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "ADV1S %s is done today" % what)
+	else:
+		check(job.get("expected_day") != null, "ADV1S %s is pending" % what)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "ADV1S days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(view.key).is_empty(), "ADV1S %s has arrived" % what)

@@ -48,7 +48,7 @@ impl ResearchRuntime {
     pub fn enqueue(&mut self, draft: JobDraft, economy: &mut Economy) -> Result<JobId> {
         self.transaction(economy, |work, account| {
             let id = work.enqueue(draft)?;
-            work.start_ready(account)?;
+            work.start_ready_with(Some(id), account)?;
             Ok(id)
         })
     }
@@ -61,6 +61,17 @@ impl ResearchRuntime {
     }
     pub fn start_ready(&mut self, economy: &mut Economy) -> Result<()> {
         self.transaction(economy, |work, account| work.start_ready(account))
+    }
+    /// RT2: end today the running work of an older save that is now done on
+    /// the spot (nothing is bought or paid: that was done at its start).
+    pub fn finish_same_day(&mut self) -> Result<usize> {
+        let mut work = self.work.clone();
+        let finished = work.finish_same_day()?;
+        if finished > 0 {
+            work.validate()?;
+            self.work = work;
+        }
+        Ok(finished)
     }
     pub fn expand(&mut self, lab: LaboratoryId, economy: &mut Economy) -> Result<u32> {
         self.transaction(economy, |work, account| work.expand(lab, account))
@@ -88,7 +99,7 @@ impl ResearchRuntime {
     ) -> Result<JobId> {
         self.transaction(economy, |state, account| {
             let id = state.enqueue_panel(laboratory, work, String::new())?;
-            state.start_ready(account)?;
+            state.start_ready_with(Some(id), account)?;
             Ok(id)
         })
     }
@@ -102,7 +113,7 @@ impl ResearchRuntime {
     ) -> Result<JobId> {
         self.transaction(economy, |state, account| {
             let id = state.enqueue_analysis(laboratory, work, String::new())?;
-            state.start_ready(account)?;
+            state.start_ready_with(Some(id), account)?;
             Ok(id)
         })
     }
@@ -117,7 +128,7 @@ impl ResearchRuntime {
     ) -> Result<JobId> {
         self.transaction(economy, |state, account| {
             let id = state.enqueue_transfer(laboratory, work, peer, String::new())?;
-            state.start_ready(account)?;
+            state.start_ready_with(Some(id), account)?;
             Ok(id)
         })
     }

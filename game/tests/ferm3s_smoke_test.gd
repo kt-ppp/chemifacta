@@ -102,9 +102,12 @@ func work(view: Control, what: String) -> bool:
 		view.clear_draft()
 		return false
 	var job: Dictionary = PanelWork.pending(view.key)
-	check(not job.is_empty() and job.get("expected_day") != null, "FERM3S %s is pending" % what)
-	if job.is_empty(): return false
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "FERM3S days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "FERM3S %s is done today" % what)
+	else:
+		check(job.get("expected_day") != null, "FERM3S %s is pending" % what)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "FERM3S days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(view.key).is_empty(), "FERM3S %s has arrived" % what)
@@ -213,6 +216,7 @@ func bench_flow() -> void:
 func transfer_flow() -> void:
 	var view := bench_view
 	if view == null: return
+	check(RT2.queue_everything(sandbox), "RT2 every request waits for this part")
 	var sheets := newest(view, "AdvPvSample", "-m-liquor-")
 	choose(view, "AdvPvLiquor", sheets)
 	press(view, "Adv_pv_pack")
@@ -276,6 +280,7 @@ func newest(view: Control, node_name: String, tag: String) -> String:
 		var id := str(control.get_item_metadata(index))
 		if tag.is_empty() or (id.contains(tag) and id.get_slice(tag, 1).is_valid_int()): found = id
 	return found
+	check(RT2.usual_day(sandbox), "RT2 the usual working day again")
 
 
 func save_flow() -> void:

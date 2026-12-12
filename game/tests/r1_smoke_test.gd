@@ -1,4 +1,6 @@
 extends SceneTree
+
+const RT2 = preload("res://tests/rt2_done.gd")
 const SavedTextScript = preload("res://scripts/saved_text.gd")
 const T = preload("res://tests/text_check.gd")
 const Fixture = preload("res://tests/m14_fixture.gd")
@@ -181,6 +183,7 @@ func run() -> void:
 	check(notes.ensure_recovery().study_state(notes.notebook).stage == "IndustrialEstablished", "restored factory still refers to established study")
 		# RT1b-2 (rt1c-screens.md): the distillation as research work.
 	sandbox.research_time = true
+	check(RT2.queue_everything(sandbox), "RT2 every request waits for this part")
 	await screen("lab_bench", "lab")
 	var before_work: String = notes.ensure_recovery().export_json()
 	var records_before: int = notes.notebook.get_state().records.size()
