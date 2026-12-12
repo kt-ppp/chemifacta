@@ -38,6 +38,8 @@ pub use chemical_market::{
 };
 mod copper_market;
 mod copper_trade;
+mod raw_sale;
+pub use raw_sale::{RawGood, RawOffer, RawSaleState, RawSalesData, RawTerms, raw_sales_data};
 mod precious_metals;
 mod silver_trade;
 pub use precious_metals::silver_parity_per_kg;
@@ -781,6 +783,17 @@ enum Command {
         /// W3: a city market of another region (absent: the founding region).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         region: Option<u32>,
+    },
+    /// ECON5: sell a raw good of the regional warehouse to the city's
+    /// merchant: `counted_kg` of what the price counts in a lot of `lot_kg`.
+    /// Appended after the older variants.
+    SellRaw {
+        region: u32,
+        code: String,
+        lot_kg: f64,
+        counted_kg: f64,
+        transport_days: u64,
+        terms: RawTerms,
     },
 }
 
@@ -1693,6 +1706,62 @@ impl Economy {
             gold_kg,
             transport_days,
             settings,
+        })? {
+            ResultData::Sale(v) => Ok(v),
+            _ => unreachable!(),
+        }
+    }
+
+    /// ECON5: the terms today at which a region's merchant buys a raw good.
+    pub fn raw_terms_in(&self, region: u32, code: &str) -> Result<RawTerms, EconomyError> {
+        raw_sale::terms(&self.data, region, code)
+    }
+
+    /// ECON5: the counted kg a region's merchant still takes this year.
+    pub fn raw_room_kg(&self, region: u32, terms: &RawTerms) -> f64 {
+        raw_sale::room_kg(&self.data, region, terms)
+    }
+
+    /// ECON5: the offer today for a lot of `lot_kg` holding `counted_kg`
+    /// (within the room).
+    pub fn raw_offer_in(
+        &self,
+        region: u32,
+        terms: &RawTerms,
+        lot_kg: f64,
+        counted_kg: f64,
+    ) -> Result<RawOffer, EconomyError> {
+        raw_sale::offer(&self.data, region, terms, lot_kg, counted_kg)
+    }
+
+    /// ECON5: what the merchants of a region bought of a good's pool.
+    pub fn raw_sold_in(&self, region: u32, pool: &str) -> Option<RawSaleState> {
+        self.data
+            .state
+            .market
+            .as_ref()?
+            .raw_sales
+            .get(&format!("{region}/{pool}"))
+            .cloned()
+    }
+
+    /// ECON5: sell a raw good to a region's merchant; paid on arrival.
+    pub fn sell_raw_in(
+        &mut self,
+        region: u32,
+        code: &str,
+        lot_kg: f64,
+        counted_kg: f64,
+        transport_days: u64,
+    ) -> Result<MarketSaleReport, EconomyError> {
+        let terms = self.raw_terms_in(region, code)?;
+        match self.commit(Command::SellRaw {
+            region,
+            code: code.into(),
+            lot_kg,
+            counted_kg,
+            transport_days,
+            terms,
         })? {
             ResultData::Sale(v) => Ok(v),
             _ => unreachable!(),
@@ -3081,6 +3150,34 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
             equipment_count,
             reserved_silver,
         } => apply_advance_day(data, *equipment_count, *reserved_silver),
+        Command::SellRaw {
+            region,
+            code,
+            lot_kg,
+            counted_kg,
+            transport_days,
+            terms,
+        } => {
+            let offer = raw_sale::offer(data, *region, terms, *lot_kg, *counted_kg)?;
+            raw_sale::record(data, *region, terms, *counted_kg)?;
+            let exact = |value: f64| InspectionValue {
+                value,
+                resolution: 0.0,
+                standard_uncertainty: 0.0,
+                maximum_error: 0.0,
+            };
+            let quote = MarketQuote {
+                component: format!("raw:{code}"),
+                mass_kg: exact(*lot_kg),
+                purity: exact(1.0),
+                quality_coefficient: 1.0,
+                base_price_per_kg: terms.price_per_kg,
+                demand_price_coefficient: offer.coefficient,
+                amount: offer.amount,
+                transport_days: *transport_days,
+            };
+            settle_sale(data, quote, LedgerCategory::Sale)
+        }
         Command::Sell {
             component,
             inventory,

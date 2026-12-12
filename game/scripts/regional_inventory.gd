@@ -95,6 +95,9 @@ const ContactorPicker = preload("res://scripts/contactor_picker.gd")
 const MinePanel = preload("res://scripts/mine_panel.gd")
 const MetallurgyPanel = preload("res://scripts/metallurgy_panel.gd")
 const WorksPanel = preload("res://scripts/works_panel.gd")
+## ECON5: the works' wood items the city's merchant buys as raw goods (the
+## mines' cargos and ore lots carry `raw_sale` in their views).
+const RAW_ITEMS := ["wood", "wood_broadleaf", "wood_conifer"]
 ## Factory status codes from the regional view -> catalog keys (OPS1:
 ## "stopped" is a stop for lack of silver; paused/reassembling are the
 ## player's 「休止」 and the crew reassembled after 「再開」).
@@ -380,6 +383,8 @@ func refresh() -> void:
 		var ore_row := View.label("%s  %s" % [MinePanel.item_name(str(item.cargo)), quantity(float(item.kg))], "MonoLabel", true)
 		ore_row.name = "WarehouseOre_" + str(item.cargo)
 		warehouse_rows.add_child(ore_row)
+		if bool(item.get("raw_sale", false)):
+			add_raw_sale_button("WarehouseSell_ore_" + str(item.cargo), "depot:" + str(item.cargo), MinePanel.item_name(str(item.cargo)))
 	# MET1c: whole-ore lots moved from a mine's yard (the cinder is above).
 	var ore_lot_rows := ore_lots(SandboxWorkspace.session.call("mines_in", RegionWorkspace.session, shown_region()) if SandboxWorkspace.active and SandboxWorkspace.session != null else {})
 	var lot_names := lot_names_with_places(ore_lot_rows)
@@ -388,11 +393,16 @@ func refresh() -> void:
 		var lot_row := View.label("%s  %s" % [lot_names[index], quantity(float(lot.kg))], "MonoLabel", true)
 		lot_row.name = "WarehouseLot_" + str(lot.key).replace(":", "_")
 		warehouse_rows.add_child(lot_row)
+		if bool(lot.get("raw_sale", false)):
+			add_raw_sale_button("WarehouseSellLot_" + str(lot.key).replace(":", "_"), "lot:" + str(lot.key), str(lot_names[index]))
 	# MET1d-1: wood, charcoal, coke, tar and ammonia liquor of the works.
 	for item: Dictionary in works_store:
 		var item_row := View.label("%s  %s" % [WorksPanel.item_name(str(item.item)), quantity(float(item.kg))], "MonoLabel", true)
 		item_row.name = "WarehouseWorks_" + str(item.item)
 		warehouse_rows.add_child(item_row)
+		# ECON5: the wood sells to the city's merchant as a raw good.
+		if str(item.item) in RAW_ITEMS:
+			add_raw_sale_button("WarehouseSell_" + str(item.item), "item:" + str(item.item), WorksPanel.item_name(str(item.item)))
 		# HP1e-2: nitric acid sells on the city's nitric acid market (by its
 		# HNO3), its incumbent producers under the row.
 		if str(item.item) == "nitric_acid":
@@ -1734,6 +1744,67 @@ func sell_pig_iron() -> Dictionary:
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(640, 200))
 	return quote
+
+
+## ECON5 「売る」 under a raw good's row (`source` as `quote_raw_in` takes it).
+func add_raw_sale_button(node_name: String, source: String, good_name: String) -> void:
+	var button := View.button(warehouse_rows, tr("regional_inventory.raw_sale.button"), sell_raw.bind(source, good_name))
+	button.name = node_name
+
+
+## ECON5: the merchant's offer for a raw good (all of it, or what they still
+## take this year), in a confirmation.
+func sell_raw(source: String, good_name: String) -> Dictionary:
+	var quote: Dictionary = SandboxWorkspace.session.call("quote_raw_in", RegionWorkspace.session, shown_region(), source)
+	if not quote.get("ok", false):
+		status.text = WorksPanel.error_text(quote)
+		return quote
+	raw_sale_dialog(source, good_name, quote)
+	return quote
+
+
+func raw_sale_dialog(source: String, good_name: String, quote: Dictionary) -> ConfirmationDialog:
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "RawSaleConfirmation"
+	dialog.title = tr("regional_inventory.raw_sale.button")
+	dialog.max_size = Vector2i(760, 480)
+	var content := VBoxContainer.new()
+	content.name = "RawSaleContent"
+	content.add_theme_constant_override("separation", 8)
+	dialog.add_child(content)
+	var lot_kg := float(quote.lot_kg)
+	var lines: Array = [["RawSaleText", "", tr("regional_inventory.raw_sale.dialog") % [good_name, quantity(lot_kg), RegionWorkspace.city_name(shown_region()), Bar.grouped(str(int(quote.amount))), export_price_text(float(quote.amount) / maxf(lot_kg, 1e-9))]]]
+	if int(quote.freight) > 0:
+		lines.append(["RawSaleFreight", "MutedLabel", tr("works.pig_iron.sell_freight") % Bar.grouped(str(int(quote.freight)))])
+	var element: Variant = quote.get("element")
+	if element != null:
+		lines.append(["RawSaleElement", "MutedLabel", tr("regional_inventory.raw_sale.element") % [str(element), quantity(float(quote.counted_kg))]])
+	var down := roundi((1.0 - float(quote.coefficient)) * 100.0)
+	if down > 0:
+		lines.append(["RawSalePriceDown", "MutedLabel", tr("regional_inventory.raw_sale.price_down") % down])
+	lines.append(["RawSaleRoom", "MutedLabel", tr("regional_inventory.raw_sale.room") % [quantity(float(quote.room_kg)), quantity(float(quote.cap_kg))]])
+	if float(quote.left_kg) >= 0.005:
+		lines.append(["RawSaleLeft", "MutedLabel", tr("regional_inventory.raw_sale.left") % quantity(float(quote.left_kg))])
+	for line: Array in lines:
+		var label := View.label(str(line[2]), str(line[1]), true)
+		label.name = str(line[0])
+		label.custom_minimum_size.x = 600
+		content.add_child(label)
+	dialog.get_ok_button().text = tr("regional_inventory.raw_sale.button")
+	dialog.get_cancel_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(func():
+		var sale: Dictionary = SandboxWorkspace.session.call("sell_raw_in", RegionWorkspace.session, shown_region(), source)
+		if sale.get("ok", false):
+			status.text = tr("regional_inventory.raw_sale.status") % [good_name, quantity(float(sale.lot_kg)), Bar.grouped(str(int(sale.amount)))]
+		else:
+			status.text = WorksPanel.error_text(sale)
+		SandboxWorkspace.changed.emit()
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(640, 200))
+	return dialog
 
 
 ## MET1d-2b 「スラグを処分する」: the warehouse's slag is dumped (paid at the

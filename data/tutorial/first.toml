@@ -254,8 +254,8 @@ target = "SandboxSpeed4"
 
 [[tutorial.step.task]]
 text = "tutorial.first_warehouse.wood.task2"
-done = "seen"
-target = "WarehouseWorks_wood_*|WarehouseRows|SandboxNav_region_map"
+done = "check:wood_sold"
+target = "WarehouseSell_wood*|WarehouseWorks_wood_*|WarehouseRows|SandboxNav_region_map"
 
 [[tutorial]]
 id = "first_ledger"

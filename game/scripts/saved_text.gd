@@ -1031,6 +1031,20 @@ const LEDGER_EXACT := {
 	"ダイナマイト": "works.item.dynamite",
 	"修理": "saved_text.ledger.repair",
 	"事故の補償": "saved_text.ledger.compensation",
+	# ECON5: the sales of raw goods, by their codes (data/economy/raw-sales.toml).
+	"raw:wood": "works.item.wood",
+	"raw:coal": "planet.resource.coal",
+	"raw:coal_carbon": "planet.resource.coal",
+	"raw:limestone": "planet.resource.limestone",
+	"raw:sulfur": "saved_text.ledger.material_sulfur",
+	"raw:pyrite": "planet.resource.pyrite",
+	"raw:nitre": "sulfuric_panel.reagent_nitre",
+	"raw:copper_ore": "planet.resource.copper_ore",
+	"raw:lead_ore": "planet.resource.lead_ore",
+	"raw:zinc_ore": "planet.resource.zinc_ore",
+	"raw:tin_ore": "planet.resource.tin_ore",
+	"raw:mercury_ore": "planet.resource.mercury_ore",
+	"raw:iron_ore": "planet.resource.hematite",
 }
 
 ## Clients of the founding region's orders (generated, data/economy/orders.toml

@@ -8,6 +8,7 @@
 //! survey does not tell it, AGENTS.md 3.3): only the ore dug so far.
 use super::*;
 use crate::planet_view::Refusal;
+use chemifacta_economy::raw_sales_data;
 use chemifacta_economy::regional::{
     FeedSupply, Mine, MineQuote, MineSettings, OperationSettings, RegionalError, RegionalIndustry,
     mineral_material, mining_method,
@@ -222,6 +223,14 @@ fn warehouse_lots_view(
             LotKey::Mine(_) => None,
         };
         let mut row = json!({"key": key.code(), "material": held.lot.material, "kg": kg(held)});
+        // ECON5: whether the city's merchant buys it.
+        if raw_sales_data()
+            .map_err(err)?
+            .for_material(&held.lot.material)
+            .is_some()
+        {
+            row["raw_sale"] = json!(true);
+        }
         if let Some(at) = held.place.or(city) {
             row["x_m"] = json!(at.x_m);
             row["z_m"] = json!(at.z_m);
@@ -255,21 +264,27 @@ fn warehouse_lots_view(
     }
     Ok(Value::Array(out))
 }
-fn warehouse_view(industry: &RegionalIndustry) -> Value {
-    Value::Array(
+fn warehouse_view(industry: &RegionalIndustry) -> Result<Value, String> {
+    // ECON5: whether the city's merchant buys a cargo.
+    let raw = raw_sales_data().map_err(err)?;
+    Ok(Value::Array(
         industry
             .depot()
             .iter()
             .map(|(cargo, stock)| {
-                json!({
+                let mut row = json!({
                     "cargo": cargo,
                     "kg": stock.entries().values().map(|m| m.0 as f64 / 1e9).sum::<f64>(),
                     "components": stock.entries().iter().map(|(c, m)| json!({
                         "formula": c.formula(), "kg": m.0 as f64 / 1e9})).collect::<Vec<_>>(),
-                })
+                });
+                if raw.for_cargo(cargo).is_some() {
+                    row["raw_sale"] = json!(true);
+                }
+                row
             })
             .collect(),
-    )
+    ))
 }
 /// The supply of each feed (port order) for the screen's procurement line.
 pub(crate) fn supplies_view(
@@ -523,7 +538,7 @@ impl EconomySession {
                 "mines": industry.mines().values()
                     .map(|m| mine_view(m, industry, settings)).collect::<Vec<_>>(),
                 "reassembly_days": OperationSettings::bundled().map_err(err)?.crew_reassembly_days,
-                "warehouse": warehouse_view(industry),
+                "warehouse": warehouse_view(industry)?,
                 "warehouse_lots": warehouse_lots_view(industry, state.region(), false)?,
             }))
         })())

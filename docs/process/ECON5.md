@@ -71,10 +71,47 @@
 ### Q6 チュートリアル
 手順 7・8（木材を確かめる）に「売る」の手順を足すかは、文が要るので今回は変えない。★ コーディネーターが文を決める段階で。
 
+### 回答（コーディネーター、2026-12-12）
+Q1〜Q5 は推奨どおり（値は暫定と台帳に明記）。**Q6 は変更**：この段階で手順 8 を「木材を売る」に変え、判定は売ったことで進む形にする（文は [tut1-texts.md](../design/tut1-texts.md) の末尾）。
+
 ## 3. 実装の範囲
 - `data/economy/raw-sales.toml`（値・取り分・上限・下がり方）。台帳との一致は試験で固定。
 - `chemifacta-economy`：`raw_sale.rs`（見積り・値下がり・記録）、命令 `SellRaw`、地域の品の取り出し。
 - `chemifacta-planet`・`chemifacta-godot`：見積りと販売。`regional_inventory.gd`：ボタンと確認の窓。
 
 ## 4. 新しい文の鍵（仮）
-（実装の後に記入）
+
+`game/text/ja.csv`。すべて「（仮）」で、コーディネーターが確定する。
+
+| 鍵 | 場所 | 仮の文 |
+|---|---|---|
+| `regional_inventory.raw_sale.button` | 行の下のボタンと確認の窓 | 売る（今ある語なので（仮）なし） |
+| `regional_inventory.raw_sale.dialog` | 確認の窓 | （仮）%s %s を %s の商人に売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。 |
+| `regional_inventory.raw_sale.element` | 同（元素で数える鉱石） | （仮）値段は、中に含まれる %s の量（%s）で決まります。 |
+| `regional_inventory.raw_sale.price_down` | 同（値が下がっているとき） | （仮）最近の売りが多いので、値は %d %% 下がっています。 |
+| `regional_inventory.raw_sale.room` | 同 | （仮）この商人は今年あと %s 買います（1 年に %s まで）。 |
+| `regional_inventory.raw_sale.left` | 同（残るとき） | （仮）残りの %s は倉庫に残ります。 |
+| `regional_inventory.raw_sale.status` | 売った後の表示 | （仮）%s %s を商人に %s 銀で売りました。 |
+| `works.error.no_raw_goods` | 断り | （仮）売る品がありません。 |
+| `works.error.raw_sold_out` | 断り | （仮）商人は今年、この品をこれ以上は買いません。 |
+| `works.error.raw_no_value` | 断り | （仮）中身が少なく、商人は買いません。 |
+| `works.error.raw_freight` | 断り | （仮）都市までの運賃が代金を上回るので、商人は買いません。 |
+
+- 運賃の行は今の `works.pig_iron.sell_freight`、閉じるは `regional_inventory.sell_export.button`。
+- 帳簿の説明は `raw:<品の符号>` で保存し、`saved_text.gd` で今ある品の名前の鍵に対応させた（新しい鍵なし）。
+- チュートリアル `tutorial.first_warehouse.wood.title`・`.body`・`.task2` は tut1-texts.md の確定した文に差し替えた。
+
+## 5. 実装して分かったこと
+
+- **荷車の道では遠い石炭は売れない**。地域 3 の石炭の鉱山（都市から直線で約 7 km）の原炭は、運賃（約 0.016 銀/kg・km）が買い取り値 0.147 銀/kg を超えるので商人が断る。安い輸送路（馬車軌道・水路）があれば売れる。当時の石炭の陸送と同じ形なので、値は変えていない。鉛の鉱石は鉛の値が高いので同じ地域から売れる。
+- 木材も同じで、荷車で約 8 km より遠い森の伐採所の木材は売れない。チュートリアルの伐採の点（都市から 1 km）では、6 t で代金 799 銀、運賃 105 銀。**遠い森を選んだプレイヤーは手順 8 で断りが出て進めない**（手順を飛ばすことはできる）。
+- 鉱山の倉庫（`depot`）の品は都市にある扱いなので、運賃は 0。
+- 商人の売りの帳簿の行は売上、運賃は「輸送」。銑鉄と同じく、着くまでの日数は数えない [簡略化]。
+- 手順の一覧の題 `tutorial.first_warehouse.title` は「倉庫を見る」のまま（tut1-texts.md の追記は手順の中の題・本文・項目だけなので変えていない）。「木材を売る」にそろえるかはコーディネーターが決める。
+
+## 6. 確認
+
+- 物と銀の収支・値下がり・年の上限・運賃の断り：`chemifacta-planet` の `econ5_raw_sale`、`chemifacta-economy` の `raw_sale`。再生（決定論）は読み込みで命令を流し直して確かめた。
+- 古いセーブ：基準 02fd5e67 で作ったセーブ（伐採所と地域 3 の鉱山 3 つ）を今の版で読み直して同じバイト、40 日進めても同じバイト（/dev/shm の一時の作業ツリー、確認後に削除）。
+- Godot：w3・txt2・tut1s。tut1s の手順 8 は「木材を売って進む」に書き換え、窓を出して撮った画面で確認の窓を確かめた。
+- clippy、fmt、`check-ui-text.py`、`check-ledger.py`。

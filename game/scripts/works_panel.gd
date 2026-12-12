@@ -1502,6 +1502,11 @@ static func error_text(refused: Dictionary, temperatures: Array = []) -> String:
 	var error: Dictionary = refused.get("error", {})
 	match str(error.get("code", "")) if str(error.get("kind", "")) == "works" else "":
 		"no_forest": return str(TranslationServer.translate("works.error.no_forest"))
+		# ECON5: the raw goods the merchant buys.
+		"no_raw_goods": return str(TranslationServer.translate("works.error.no_raw_goods"))
+		"raw_sold_out": return str(TranslationServer.translate("works.error.raw_sold_out"))
+		"raw_no_value": return str(TranslationServer.translate("works.error.raw_no_value"))
+		"raw_freight": return str(TranslationServer.translate("works.error.raw_freight"))
 		"not_land": return str(TranslationServer.translate("works.error.not_land"))
 		"not_river": return str(TranslationServer.translate("works.power.error.not_river"))
 		# ELEC2d.1: a flat reach and the forms' ranges.
