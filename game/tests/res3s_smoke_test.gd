@@ -95,6 +95,12 @@ func water_bench() -> void:
 	# economy, the aliquot leaves the lot now, and the result is told when the work ends.
 	var day := int(sandbox.state().day)
 	var lot_id := int(state.lots[0].id)
+	# RT2: a titration is told the same day, a standing precipitate the next.
+	var today: Dictionary = panel.session.estimate(sandbox.session, lot_id, "chloride", 10.0, day)
+	var tomorrow: Dictionary = panel.session.estimate(sandbox.session, lot_id, "sulfate", 200.0, day)
+	check(today.get("ok", false) and int(today.result_day) == day and tomorrow.get("ok", false) and int(tomorrow.result_day) == day + 1, "RT2 the water analyses' days " + JSON.stringify([today, tomorrow]))
+	# The rest is the waiting screen's: no working day, so every request waits.
+	check(RT2.queue_everything(sandbox), "RT2 every request waits for this part")
 	var quote: Dictionary = panel.session.estimate(sandbox.session, lot_id, "chloride", 10.0, day)
 	check(quote.get("ok", false) and int(quote.result_day) > day and int(quote.cost) > 0, "RES3b the analysis is quoted " + JSON.stringify(quote))
 	var first: Dictionary = panel.session.analyze(sandbox.session, lot_id, "chloride", 10.0, day)

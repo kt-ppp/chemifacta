@@ -54,6 +54,10 @@ pub mod refusal {
     pub const DESCRIPTION: &str = "work description";
     pub const PANEL_BUSY: &str = "panel has unfinished work";
     pub const SPECIMEN_BUSY: &str = "specimen is in use";
+    /// RT2: work done on the spot that cannot be paid for.
+    pub const MATERIAL_FUNDS: &str = "insufficient funds for the materials";
+    /// RT2: work that would be done now but cannot be carried out.
+    pub const CONDITIONS: &str = "procedure cannot be carried out";
 }
 
 /// The code of a refusal the player can act on (`None`: a data error).
@@ -79,6 +83,8 @@ pub fn refusal_code(e: &ResearchError) -> Option<&'static str> {
         DESCRIPTION => "description",
         PANEL_BUSY => "panel_busy",
         SPECIMEN_BUSY => "specimen_busy",
+        MATERIAL_FUNDS => "material_funds",
+        CONDITIONS => "conditions",
         _ => return None,
     })
 }
@@ -117,6 +123,15 @@ pub struct WorkConfig {
     /// the notebook).
     pub maximum_history: usize,
     pub maximum_operations: usize,
+    /// RT2: work whose whole time fits in the laboratory's working day (and
+    /// needs no pilot start-up) is done on the spot; longer work goes through
+    /// the queue. 0: everything goes through the queue. A save from before
+    /// RT2 has no field and takes the default.
+    #[serde(
+        default = "laboratory_day_seconds",
+        skip_serializing_if = "is_laboratory_day"
+    )]
+    pub same_day_seconds: f64,
     pub materials: MaterialConfig,
     pub time: TimeConfig,
 }
@@ -130,6 +145,15 @@ pub struct MaterialConfig {
     /// Silver per mol of reagents the economy has no price for.
     pub reagent_prices: BTreeMap<String, f64>,
     pub reagent_price_source: String,
+}
+
+/// The laboratory's working day [暫定]: the value of the water bench (RES3b).
+fn laboratory_day_seconds() -> f64 {
+    chemifacta_core::water_analysis::LAB_DAY_SECONDS as f64
+}
+
+fn is_laboratory_day(seconds: &f64) -> bool {
+    *seconds == laboratory_day_seconds()
 }
 
 impl WorkConfig {
@@ -164,7 +188,8 @@ impl WorkConfig {
                 && (1..=65_536).contains(&self.maximum_specimens)
                 && (1..=10_000).contains(&self.maximum_jobs)
                 && (1..=10_000).contains(&self.maximum_history)
-                && (1..=5000).contains(&self.maximum_operations),
+                && (1..=5000).contains(&self.maximum_operations)
+                && (0.0..=DAY_SECONDS).contains(&self.same_day_seconds),
             "work configuration bounds",
         )?;
         let m = &self.materials;
@@ -462,6 +487,9 @@ pub struct Estimate {
     /// Computed from the specimens as they are now, while an earlier job
     /// still uses one of them: the actual start may differ.
     pub after_pending_work: bool,
+    /// RT2: the specimens can be taken up now (with `days` 0, the work is
+    /// done on the spot).
+    pub at_hand: bool,
     /// Drying, evaporating, bath heating or filtering is left out: the
     /// time and the fuel are at least these (RT1c 追加).
     pub minimum: bool,
@@ -1233,9 +1261,24 @@ impl WorkState {
     }
     /// Start every waiting job that can start, in queue order. Each bench
     /// takes its jobs in FIFO order: a later job never passes an earlier one
-    /// for the same bench.
+    /// for the same bench. RT2: a job that fits in the working day is done at
+    /// once.
     pub fn start_ready<A: WorkAccount>(&mut self, account: &mut A) -> Result<()> {
+        self.start_ready_with(None, account)
+    }
+    /// `start_ready` in the command that queued `new`. RT2: if `new` fits in
+    /// the working day it is done on the spot, needing no free bench,
+    /// researcher or wages, only its specimens; a new job that could be done
+    /// now but cannot be carried out or paid for is refused instead of left
+    /// waiting.
+    pub fn start_ready_with<A: WorkAccount>(
+        &mut self,
+        new: Option<JobId>,
+        account: &mut A,
+    ) -> Result<()> {
         let mut seen = BTreeSet::new();
+        // Specimens of earlier jobs still waiting.
+        let mut held = BTreeSet::new();
         for id in self.queue.clone() {
             let mut draft = self.jobs[&id].draft.clone();
             let panel = self.jobs[&id].panel.clone();
@@ -1248,6 +1291,7 @@ impl WorkState {
                     .find(|b| b.running.is_none() && !seen.contains(&(l.id, b.id)))
                     .map_or(0, |b| b.id);
             }
+            let mut queued_bench = false;
             let reason = if panel.is_some() {
                 let l = &self.laboratories[&draft.laboratory];
                 if draft.bench == 0 {
@@ -1260,23 +1304,37 @@ impl WorkState {
                     None
                 }
             } else if seen.insert((draft.laboratory, draft.bench)) {
+                queued_bench = true;
                 self.blocking(&draft)
             } else {
                 Some(WaitReason::Bench)
             };
-            if reason.is_some() {
+            let at_hand = new == Some(id)
+                && self.config.same_day_seconds > 0.0
+                && (panel.is_some() || self.at_hand(&draft, &held));
+            if reason.is_some() && !at_hand {
+                held.extend(draft.specimens.iter().copied());
                 self.wait(id, reason)?;
                 continue;
             }
             // The protocol on the specimens as they are now (D4). A procedure
             // that cannot be carried out waits; it never rolls back the day.
+            let planned = self.plan(&draft, panel.as_ref());
             let Ok(Planned {
                 plan, timing, need, ..
-            }) = self.plan(&draft, panel.as_ref())
+            }) = planned
             else {
+                require(!at_hand, refusal::CONDITIONS)?;
+                held.extend(draft.specimens.iter().copied());
                 self.wait(id, Some(WaitReason::Conditions))?;
                 continue;
             };
+            let same_day = self.same_day(&timing);
+            if reason.is_some() && !same_day {
+                held.extend(draft.specimens.iter().copied());
+                self.wait(id, reason)?;
+                continue;
+            }
             let l = &self.laboratories[&draft.laboratory];
             let drawn: Materials = need
                 .iter()
@@ -1292,9 +1350,21 @@ impl WorkState {
                 account.purchase(id, l.region, &purchase)?
             };
             let Some(paid) = paid else {
+                require(!(at_hand && same_day), refusal::MATERIAL_FUNDS)?;
+                held.extend(draft.specimens.iter().copied());
                 self.wait(id, Some(WaitReason::Funds))?;
                 continue;
             };
+            // Work done on the spot may find every bench busy: its specimens
+            // then stay where they are and no bench is taken.
+            if draft.bench == 0 {
+                draft.bench = self.laboratories[&draft.laboratory]
+                    .benches
+                    .keys()
+                    .next()
+                    .copied()
+                    .ok_or_else(|| error("bench"))?;
+            }
             let key = (draft.laboratory, draft.bench);
             let l = self.laboratory_mut(draft.laboratory)?;
             l.store = materials::subtract(&l.store, &drawn);
@@ -1302,20 +1372,27 @@ impl WorkState {
                 .benches
                 .get_mut(&draft.bench)
                 .ok_or_else(|| error("bench"))?;
-            let mut on_bench: BTreeSet<_> = b.specimens.iter().copied().collect();
-            on_bench.extend(draft.specimens.iter().copied());
-            b.specimens = on_bench.into_iter().collect();
-            b.running = Some(id);
-            for s in &draft.specimens {
-                self.specimens
-                    .get_mut(s)
-                    .ok_or_else(|| error("specimen"))?
-                    .bench = Some(key);
+            if b.running.is_none() {
+                let mut on_bench: BTreeSet<_> = b.specimens.iter().copied().collect();
+                on_bench.extend(draft.specimens.iter().copied());
+                b.specimens = on_bench.into_iter().collect();
+                if !same_day {
+                    b.running = Some(id);
+                }
+                for s in &draft.specimens {
+                    self.specimens
+                        .get_mut(s)
+                        .ok_or_else(|| error("specimen"))?
+                        .bench = Some(key);
+                }
             }
             let day = self.day;
             let expected = day
-                .checked_add(timing.days())
+                .checked_add(if same_day { 0 } else { timing.days() })
                 .ok_or_else(|| error("work end day"))?;
+            let total = timing.total_seconds();
+            let operations = plan.ends.len();
+            self.queue.retain(|&x| x != id);
             let j = self.job_mut(id)?;
             j.draft.bench = draft.bench;
             j.status = JobStatus::Running;
@@ -1326,9 +1403,98 @@ impl WorkState {
             j.plan = Some(plan);
             j.reserved.record(&need)?;
             j.paid_silver = paid;
-            self.queue.retain(|&x| x != id);
+            if same_day {
+                j.elapsed_seconds = total;
+                // Done today: the bench is free for the next job.
+                if queued_bench {
+                    seen.remove(&key);
+                }
+                self.settle(id, operations, JobStatus::Completed)?;
+                // Work the player was waiting for is announced.
+                if new != Some(id) {
+                    self.notices.push(WorkNotice::Finished {
+                        job: id,
+                        laboratory: draft.laboratory,
+                        bench: draft.bench,
+                        cancelled: false,
+                    });
+                }
+            }
         }
         Ok(())
+    }
+    /// RT2: done on the spot (the whole time fits in the working day and no
+    /// pilot has to reach its steady state).
+    fn same_day(&self, timing: &TimeBreakdown) -> bool {
+        self.config.same_day_seconds > 0.0
+            && timing.startup_seconds == 0.0
+            && timing.total_seconds() <= self.config.same_day_seconds
+    }
+    /// RT2: the bench draft's specimens can be taken up now: here, not
+    /// travelling, in no running job or earlier waiting one, and (on a free
+    /// bench) within its glassware.
+    fn at_hand(&self, draft: &JobDraft, held: &BTreeSet<SpecimenId>) -> bool {
+        let l = &self.laboratories[&draft.laboratory];
+        let Some(b) = l.benches.get(&draft.bench) else {
+            return false;
+        };
+        let here = draft.specimens.iter().all(|id| {
+            !held.contains(id)
+                && self.specimens.get(id).is_some_and(|s| {
+                    s.transit.is_none()
+                        && match s.bench {
+                            Some(at) => at == (draft.laboratory, draft.bench),
+                            None => s.region == l.region,
+                        }
+                })
+                && !self
+                    .jobs
+                    .values()
+                    .any(|j| j.status == JobStatus::Running && j.draft.specimens.contains(id))
+        });
+        let occupied: BTreeSet<_> = b.specimens.iter().chain(&draft.specimens).collect();
+        here && (b.running.is_some()
+            || occupied.len() <= self.config.instruments_per_bench as usize)
+    }
+    /// Change the working day; 0 puts every request in the queue (the tests
+    /// of the waiting screens use this).
+    pub fn set_same_day_seconds(&mut self, seconds: f64) -> Result<()> {
+        let mut config = self.config.clone();
+        config.same_day_seconds = seconds;
+        config.validate()?;
+        self.config = config;
+        Ok(())
+    }
+
+    /// RT2: a save from before it may hold running work that is now done on
+    /// the spot: it ends today. Returns how many jobs ended.
+    pub fn finish_same_day(&mut self) -> Result<usize> {
+        let ready: Vec<_> = self
+            .jobs
+            .values()
+            .filter(|j| {
+                j.status == JobStatus::Running
+                    && j.cancel_at_seconds.is_none()
+                    && j.timing.as_ref().is_some_and(|t| self.same_day(t))
+            })
+            .map(|j| j.id)
+            .collect();
+        for &id in &ready {
+            let day = self.day;
+            let j = self.job_mut(id)?;
+            let operations = j.plan.as_ref().ok_or_else(|| error("plan"))?.ends.len();
+            j.elapsed_seconds = j.timing.as_ref().map_or(0.0, TimeBreakdown::total_seconds);
+            j.expected_day = Some(day);
+            let (laboratory, bench) = (j.draft.laboratory, j.draft.bench);
+            self.settle(id, operations, JobStatus::Completed)?;
+            self.notices.push(WorkNotice::Finished {
+                job: id,
+                laboratory,
+                bench,
+                cancelled: false,
+            });
+        }
+        Ok(ready.len())
     }
     fn wait(&mut self, id: JobId, reason: Option<WaitReason>) -> Result<()> {
         let j = self.job_mut(id)?;
@@ -1375,8 +1541,23 @@ impl WorkState {
                     .iter()
                     .any(|q| self.jobs[q].draft.specimens.contains(s))
         });
+        // Panel work has no specimens here; it waits for no one.
+        let at_hand = panel.is_some() || {
+            let held = self
+                .queue
+                .iter()
+                .flat_map(|q| self.jobs[q].draft.specimens.iter().copied())
+                .collect();
+            self.at_hand(draft, &held)
+        };
         Ok(Estimate {
-            days: planned.known.days(),
+            at_hand,
+            // RT2: 0 when it would be done on the spot.
+            days: if at_hand && self.same_day(&planned.known) {
+                0
+            } else {
+                planned.known.days()
+            },
             timing: planned.known,
             purchase: materials::subtract(&planned.known_need, store),
             after_pending_work,
@@ -1623,10 +1804,14 @@ impl WorkState {
         }
         let l = self.laboratory_mut(draft.laboratory)?;
         materials::add_into(&mut l.store, &returned);
-        l.benches
+        let b = l
+            .benches
             .get_mut(&draft.bench)
-            .ok_or_else(|| error("bench"))?
-            .running = None;
+            .ok_or_else(|| error("bench"))?;
+        // RT2: work done on the spot holds no bench.
+        if b.running == Some(id) {
+            b.running = None;
+        }
         let j = self.job_mut(id)?;
         j.status = status;
         j.completed_day = Some(day);
@@ -1768,7 +1953,9 @@ impl WorkState {
         });
         let l = self.laboratory_mut(lab)?;
         materials::add_into(&mut l.store, &returned);
-        if let Some(b) = l.benches.get_mut(&bench) {
+        if let Some(b) = l.benches.get_mut(&bench)
+            && b.running == Some(id)
+        {
             b.running = None;
         }
         let j = self.job_mut(id)?;
@@ -1832,7 +2019,9 @@ impl WorkState {
         });
         let l = self.laboratory_mut(lab)?;
         materials::add_into(&mut l.store, &returned);
-        if let Some(b) = l.benches.get_mut(&bench) {
+        if let Some(b) = l.benches.get_mut(&bench)
+            && b.running == Some(id)
+        {
             b.running = None;
         }
         let j = self.job_mut(id)?;

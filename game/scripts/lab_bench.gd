@@ -1608,6 +1608,8 @@ func _update_estimate() -> void:
 	_estimate_total.text = ""
 	_estimate_materials.text = ""
 	_estimate_note.visible = false
+	if _request != null:
+		_request.text = tr("research_work.draft.request")
 	if draft.is_empty() or not research_mode():
 		_estimating = false
 		return
@@ -1641,6 +1643,19 @@ func _show_estimate(estimate: Dictionary) -> void:
 	_estimate_total.text = tr(key) % [ResearchJobs.time_text(total), int(estimate.result_day)]
 	_estimate_materials.text = tr("research_work.estimate.materials") % SandboxBar.grouped(str(int(estimate.cost)))
 	_estimate_note.visible = bool(estimate.get("minimum", false))
+	_request.text = _request_text(estimate)
+
+
+## RT2 (docs/design/rt2-bench-time.md): 「実行する」 when the draft is done on
+## the spot, 「依頼する」 with the days when it goes into the queue.
+func _request_text(estimate: Dictionary) -> String:
+	if not bool(estimate.get("at_hand", false)):
+		return tr("research_work.draft.request")
+	var days := int(estimate.get("days", 0))
+	if days == 0:
+		return tr("research_work.draft.execute")
+	var key := "research_work.draft.request_days_minimum" if bool(estimate.get("minimum", false)) else "research_work.draft.request_days"
+	return tr(key) % days
 
 
 func request_draft() -> Dictionary:

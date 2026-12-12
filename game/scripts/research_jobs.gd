@@ -34,6 +34,9 @@ const REFUSALS := {
 	"funds": "research_work.refusal.funds",
 	"panel_busy": "research_work.refusal.panel_busy",
 	"specimen_busy": "research_work.refusal.specimen_busy",
+	# RT2: work done on the spot that is refused instead of waiting.
+	"material_funds": "research_work.notice.no_funds",
+	"conditions": "research_work.wait.conditions",
 }
 const STATUSES := {
 	"queued": "research_work.status.queued",

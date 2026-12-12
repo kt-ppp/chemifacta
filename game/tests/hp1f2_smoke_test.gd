@@ -63,9 +63,12 @@ func hp1f2_work(view: Control, what: String) -> void:
 		view.clear_draft()
 		return
 	var job: Dictionary = PanelWork.pending(KEY)
-	check(not job.is_empty() and job.get("expected_day") != null, "HP1f-1.2 " + what + " is pending with its day")
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "HP1f-1.2 days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "HP1f-1.2 " + what + " is done today")
+	else:
+		check(job.get("expected_day") != null, "HP1f-1.2 " + what + " is pending with its day")
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "HP1f-1.2 days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(KEY).is_empty(), "HP1f-1.2 " + what + " has arrived")

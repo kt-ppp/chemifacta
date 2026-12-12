@@ -112,9 +112,12 @@ func work(panel: Control, what: String) -> void:
 	check(response.get("ok", false), "PET1C2 %s is requested %s" % [what, panel.status.text])
 	if not response.get("ok", false): return
 	var job: Dictionary = PanelWork.pending("petroleum")
-	check(not job.is_empty() and job.get("expected_day") != null, "PET1C2 %s is pending" % what)
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "PET1C2 days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "PET1C2 %s is done today" % what)
+	else:
+		check(job.get("expected_day") != null, "PET1C2 %s is pending" % what)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "PET1C2 days pass")
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("petroleum").is_empty(), "PET1C2 %s has arrived" % what)
@@ -499,6 +502,7 @@ func send_flow() -> void:
 	check(regions.session.save_json() == world_before and workspace.ensure_petroleum().export_json() == bench_before, "PET1C2 the refused send changed nothing")
 
 	# While the petroleum bench works, it takes nothing.
+	check(RT2.queue_everything(sandbox), "RT2 every request waits for this part")
 	var panel := await open_lab()
 	if panel == null: return
 	var crude_id := str(crude.get("id", ""))
@@ -520,6 +524,7 @@ func send_flow() -> void:
 	panel.refresh()
 	await frames()
 	check(PanelWork.pending("petroleum").is_empty(), "PET1C2 the distillation arrives")
+	check(RT2.usual_day(sandbox), "RT2 the usual working day again")
 	check(sandbox.planet_audit().get("balanced", false), "PET1C2 planet balance")
 	clean(panel, "the field work")
 

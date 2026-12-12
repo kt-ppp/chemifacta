@@ -72,9 +72,12 @@ func f_work(view: Control, what: String) -> void:
 		view.clear_draft()
 		return
 	var job: Dictionary = PanelWork.pending(KEY)
-	check(not job.is_empty() and job.get("expected_day") != null, "FERM1-3 " + what + " is pending")
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "FERM1-3 days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "FERM1-3 " + what + " is done today")
+	else:
+		check(job.get("expected_day") != null, "FERM1-3 " + what + " is pending")
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "FERM1-3 days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(KEY).is_empty(), "FERM1-3 " + what + " has finished")

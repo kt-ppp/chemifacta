@@ -139,14 +139,22 @@ fn draft(lab: LaboratoryId, bench: u32, specimens: Vec<u64>, ops: Vec<Operation>
     }
 }
 
+/// These tests are about the queue: nothing is done on the spot (RT2 is
+/// tested in `rt2_same_day`).
+fn queued_config() -> WorkConfig {
+    let mut config = WorkConfig::bundled().unwrap();
+    config.same_day_seconds = 0.0;
+    config
+}
+
 fn state() -> WorkState {
-    WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap()
+    WorkState::new(1, queued_config()).unwrap()
 }
 
 /// A 1 W burner: heat-limited steps last days without stepping the lab
 /// clock through them (cheap multi-day jobs for these tests).
 fn slow() -> WorkState {
-    let mut config = WorkConfig::bundled().unwrap();
+    let mut config = queued_config();
     config.time.effective_power_w = 1.0;
     WorkState::new(1, config).unwrap()
 }
@@ -627,7 +635,7 @@ fn a_station_out_of_view_works_and_receives_transported_specimens() {
 
 #[test]
 fn settled_history_is_bounded_and_published_dates_remain() {
-    let mut config = WorkConfig::bundled().unwrap();
+    let mut config = queued_config();
     config.maximum_history = 2;
     let mut s = WorkState::new(1, config).unwrap();
     let mut purse = Purse::new(1_000_000);
@@ -1351,7 +1359,7 @@ fn metallurgy_panel_work_names_its_record_by_the_run() {
     let export = |record: &ExperimentRecord| {
         serde_json::json!({"serial": 1, "experiment": record}).to_string()
     };
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut lab = met::metallurgy_panel_lab(1).unwrap();
     let before = export(&lab.record());
@@ -1491,7 +1499,7 @@ fn ceramics_panel_work_names_its_records_by_the_run() {
     let export = |g: &ExperimentRecord, l: &ExperimentRecord| {
         serde_json::json!({"serial": 2, "glass": g, "lime": l}).to_string()
     };
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut g = glass::glass_lab(1).unwrap();
     let mut l = lime::lime_lab(2).unwrap();
@@ -1645,7 +1653,7 @@ fn a_predicted_strength_reading_validates_the_claim() {
         KnowledgeStage, PlayerOperation, Prediction, PredictionId, Quantity, QuantityUnit, Stance,
     };
     let export = |l: &ExperimentRecord| serde_json::json!({"serial": 1, "lime": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = lime::lime_lab(3).unwrap();
@@ -1828,7 +1836,7 @@ fn fertilizer_panel_work_names_its_records_and_validates_p2o5_prediction() {
     };
     let export =
         |f: &ExperimentRecord| serde_json::json!({"serial": 1, "fertilizer": f}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut f = fertilizer::fertilizer_lab(7).unwrap();
@@ -2171,7 +2179,7 @@ fn soap_panel_work_and_saponification_validation() {
     };
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = soap::soap_lab(11).unwrap();
@@ -2477,7 +2485,7 @@ fn elec_panel_work_names_its_records_and_validates_emf_prediction() {
     };
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = electro::panel_lab(7).unwrap();
@@ -2770,7 +2778,7 @@ fn organic_panel_work_names_records_charges_fuel_and_verifies_stages() {
     };
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = organic::organic_lab(5).unwrap();
@@ -3082,7 +3090,7 @@ fn salt_panel_work_names_records_and_verifies_the_current_efficiency() {
     };
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = chlor_alkali::chlor_alkali_lab(5).unwrap();
@@ -3357,7 +3365,7 @@ fn dyeing_panel_work_names_records_from_the_dyed_cloth() {
     use chemifacta_research::PlayerOperation;
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = dyeing::dyeing_lab(5).unwrap();
@@ -3501,7 +3509,7 @@ fn high_pressure_panel_work_names_records() {
     use chemifacta_research::PlayerOperation;
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = high_pressure::high_pressure_lab(4).unwrap();
@@ -3671,7 +3679,7 @@ fn coal_gas_panel_work_names_records() {
     use chemifacta_research::PlayerOperation;
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = coal_gas_lab(4).unwrap();
@@ -3867,7 +3875,7 @@ fn air_and_coke_panel_work_names_records() {
     use chemifacta_research::PlayerOperation;
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let work = |s: &mut WorkState,
@@ -4040,7 +4048,7 @@ fn rubber_panel_work_names_records() {
     use chemifacta_research::PlayerOperation;
     let export =
         |l: &ExperimentRecord| serde_json::json!({"serial": 1, "experiment": l}).to_string();
-    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut s = WorkState::new(1, queued_config()).unwrap();
     let mut purse = Purse::new(1_000_000);
     let mut notebook = Notebook::default();
     let mut l = rubber::rubber_lab(4).unwrap();
@@ -4339,4 +4347,273 @@ fn a_lot_is_carried_to_another_bench_or_not_at_all() {
     assert!(delivery.after.is_none());
     assert!(delivery.peer.as_ref().unwrap().after.is_none());
     s.validate_deep().unwrap();
+}
+
+// ----- RT2: work that fits in the working day is done on the spot -----
+
+/// The game's configuration (an 8 h working day).
+fn instant() -> WorkState {
+    WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap()
+}
+
+/// The command a host runs: queue, then start with the new job at hand.
+fn request(s: &mut WorkState, purse: &mut Purse, d: JobDraft) -> Result<JobId> {
+    let mut next = s.clone();
+    let mut paid = purse.clone();
+    let id = next.enqueue(d)?;
+    next.start_ready_with(Some(id), &mut paid)?;
+    next.validate()?;
+    (*s, *purse) = (next, paid);
+    Ok(id)
+}
+
+/// `seconds` of standing: the job takes them and 50 minutes around them.
+fn stand(seconds: f64) -> Operation {
+    Operation::Advance { seconds }
+}
+
+fn standing_specimen(s: &mut WorkState, seed: u64) -> u64 {
+    s.deposit(1, specimen(seed)).unwrap()
+}
+
+#[test]
+fn hand_work_is_done_on_the_spot_without_bench_researcher_or_wages() {
+    let mut s = instant();
+    let mut purse = Purse::new(1_000);
+    let a = standing_specimen(&mut s, 1);
+    // Nobody is employed: the player's own hands do it.
+    s.dismiss(1).unwrap();
+    s.dismiss(1).unwrap();
+    let before = hydrogen(s.specimen_record(a).unwrap());
+    let draft = draft(1, 1, vec![a], vec![transfer(0.1), weigh()]);
+    assert_eq!(s.estimate(&draft).unwrap().days, 0);
+    let job = request(&mut s, &mut purse, draft.clone()).unwrap();
+    let j = &s.jobs()[&job];
+    assert_eq!(j.status, JobStatus::Completed);
+    assert_eq!((j.started_day, j.completed_day), (Some(1), Some(1)));
+    assert_eq!(j.completed_operations, 2);
+    assert!(s.queue().is_empty());
+    assert_eq!(s.laboratories()[&1].benches[&1].running, None);
+    assert_eq!(s.laboratories()[&1].benches[&1].specimens, vec![a]);
+    // The record is there the same day, and the matter is conserved.
+    assert_eq!(s.outbox().len(), 1);
+    let after = s.specimen_record(a).unwrap().clone();
+    assert!((hydrogen(&after) - before).abs() < 1e-9);
+    // Materials are paid as before (the water poured from the stock).
+    assert_eq!(purse.silver, 1_000 - s.jobs()[&job].paid_silver);
+    assert!(purse.silver < 1_000);
+    // Nothing is announced: the result is in front of the player.
+    assert!(s.take_notices().is_empty());
+    // The same state gives the same result, and it survives saving.
+    let mut again = instant();
+    let b = standing_specimen(&mut again, 1);
+    let mut paid = Purse::new(1_000);
+    again.dismiss(1).unwrap();
+    again.dismiss(1).unwrap();
+    assert_eq!(b, a);
+    request(&mut again, &mut paid, draft).unwrap();
+    assert_eq!(again, s);
+    let saved = serde_json::to_vec(&s).unwrap();
+    let restored: WorkState = serde_json::from_slice(&saved).unwrap();
+    restored.validate_deep().unwrap();
+    assert_eq!(serde_json::to_vec(&restored).unwrap(), saved);
+}
+
+#[test]
+fn the_working_day_divides_what_is_done_today_from_what_waits() {
+    let mut s = instant();
+    let mut purse = Purse::new(1_000);
+    let a = standing_specimen(&mut s, 1);
+    let b = standing_specimen(&mut s, 2);
+    // Preparing 30 min + standing + cleaning 20 min = 8 h exactly.
+    let fits = request(
+        &mut s,
+        &mut purse,
+        draft(1, 1, vec![a], vec![stand(25_800.0)]),
+    )
+    .unwrap();
+    assert_eq!(s.jobs()[&fits].status, JobStatus::Completed);
+    let over = request(
+        &mut s,
+        &mut purse,
+        draft(1, 2, vec![b], vec![stand(25_801.0)]),
+    )
+    .unwrap();
+    let j = &s.jobs()[&over];
+    assert_eq!(j.status, JobStatus::Running);
+    assert_eq!((j.started_day, j.expected_day), (Some(1), Some(2)));
+    day(&mut s, &mut purse);
+    assert_eq!(s.jobs()[&over].status, JobStatus::Completed);
+}
+
+#[test]
+fn a_busy_bench_does_not_stop_hand_work_but_a_busy_specimen_does() {
+    let mut s = instant();
+    let mut purse = Purse::new(1_000);
+    let a = standing_specimen(&mut s, 1);
+    let b = standing_specimen(&mut s, 2);
+    let long = request(
+        &mut s,
+        &mut purse,
+        draft(1, 1, vec![a], vec![stand(86_400.0)]),
+    )
+    .unwrap();
+    assert_eq!(s.jobs()[&long].status, JobStatus::Running);
+    // Another specimen on the busy bench's draft: done, the bench untouched.
+    let other = request(&mut s, &mut purse, draft(1, 1, vec![b], vec![weigh()])).unwrap();
+    assert_eq!(s.jobs()[&other].status, JobStatus::Completed);
+    assert_eq!(s.laboratories()[&1].benches[&1].running, Some(long));
+    assert_eq!(s.specimen_view(b).unwrap().bench, None);
+    // The specimen that is standing waits its turn, and so does a second
+    // request behind it.
+    let next = request(&mut s, &mut purse, draft(1, 1, vec![a], vec![weigh()])).unwrap();
+    let last = request(
+        &mut s,
+        &mut purse,
+        draft(1, 1, vec![a], vec![transfer(0.1)]),
+    )
+    .unwrap();
+    assert_eq!(s.jobs()[&next].status, JobStatus::Queued);
+    assert_eq!(s.jobs()[&last].status, JobStatus::Queued);
+    assert_eq!(s.jobs()[&next].waiting, Some(WaitReason::Bench));
+    s.take_notices();
+    day(&mut s, &mut purse);
+    assert_eq!(s.jobs()[&long].status, JobStatus::Running);
+    day(&mut s, &mut purse);
+    // When the bench is free both are done that day, and announced.
+    for job in [long, next, last] {
+        assert_eq!(s.jobs()[&job].status, JobStatus::Completed, "job {job}");
+    }
+    assert_eq!(s.jobs()[&next].completed_day, Some(3));
+    assert_eq!(s.jobs()[&last].completed_day, Some(3));
+    assert_eq!(s.take_notices().len(), 3);
+}
+
+#[test]
+fn work_that_cannot_be_done_or_paid_for_now_is_refused() {
+    let mut s = instant();
+    let mut purse = Purse::new(0);
+    let a = standing_specimen(&mut s, 1);
+    let before = s.clone();
+    let code = |r: Result<JobId>| chemifacta_research::work::refusal_code(&r.unwrap_err());
+    // Drying off water needs fuel, and there is no money.
+    let boil_off = draft(1, 1, vec![a], vec![transfer(0.1), boil(0.01)]);
+    assert_eq!(
+        code(request(&mut s, &mut purse, boil_off)),
+        Some("material_funds")
+    );
+    let broken = draft(
+        1,
+        1,
+        vec![a],
+        vec![Operation::Transfer {
+            from: "no such vessel".into(),
+            to: "beaker".into(),
+            fraction: 0.5,
+            selection: Selection::Liquid,
+        }],
+    );
+    assert_eq!(
+        code(request(&mut s, &mut purse, broken)),
+        Some("conditions")
+    );
+    assert_eq!(s, before);
+}
+
+#[test]
+fn panel_work_is_delivered_on_the_spot_and_a_pilot_is_not() {
+    let mut lab = Lab::replay(&specimen(3)).unwrap();
+    let before = panel_export(&lab.record());
+    lab.execute(weigh()).unwrap();
+    let after = panel_export(&lab.record());
+    let work = chemifacta_research::work::PanelWork {
+        panel: "recovery".into(),
+        before,
+        checkpoints: vec![chemifacta_research::work::Checkpoint {
+            operations: 1,
+            after: after.clone(),
+        }],
+        action: "distill".into(),
+        analysis: None,
+    };
+    let mut s = instant();
+    let mut purse = Purse::new(1_000_000);
+    let job = s.enqueue_panel(1, work, String::new()).unwrap();
+    s.start_ready_with(Some(job), &mut purse).unwrap();
+    s.validate_deep().unwrap();
+    assert_eq!(s.jobs()[&job].status, JobStatus::Completed);
+    let delivery = s.delivery("recovery").unwrap();
+    assert_eq!(delivery.after.as_deref(), Some(after.as_str()));
+    // A pilot reaches its steady state first: it goes through the queue,
+    // however short its run.
+    let pilot = chemifacta_lab::ammonia_recovery::run_pilot(
+        &chemifacta_lab::ammonia_recovery::RecoveryConditions::improved(),
+        100.0,
+        7,
+    )
+    .unwrap();
+    let export = |pilots: serde_json::Value| {
+        serde_json::json!({"serial": 1, "experiment": null, "pilots": pilots}).to_string()
+    };
+    let work = chemifacta_research::work::PanelWork {
+        panel: "recovery".into(),
+        before: export(serde_json::json!([])),
+        checkpoints: vec![chemifacta_research::work::Checkpoint {
+            operations: 1,
+            after: export(serde_json::json!([pilot])),
+        }],
+        action: "pilot".into(),
+        analysis: None,
+    };
+    let mut s = instant();
+    assert!(s.estimate_panel(1, &work).unwrap().days >= 1);
+    let job = s.enqueue_panel(1, work, String::new()).unwrap();
+    s.start_ready_with(Some(job), &mut purse).unwrap();
+    s.validate().unwrap();
+    let j = &s.jobs()[&job];
+    assert_eq!(j.status, JobStatus::Running);
+    assert!(j.timing.as_ref().unwrap().startup_seconds > 0.0);
+}
+
+#[test]
+fn a_save_from_before_finishes_its_short_work_today() {
+    // Before RT2: everything went through the queue.
+    let mut old = state();
+    let mut purse = Purse::new(1_000);
+    let a = standing_specimen(&mut old, 1);
+    let short = enqueue(&mut old, &mut purse, draft(1, 1, vec![a], vec![weigh()]));
+    let b = standing_specimen(&mut old, 2);
+    let long = enqueue(
+        &mut old,
+        &mut purse,
+        draft(1, 2, vec![b], vec![stand(86_400.0)]),
+    );
+    let waiting = enqueue(
+        &mut old,
+        &mut purse,
+        draft(1, 1, vec![a], vec![transfer(0.1)]),
+    );
+    let mut saved = serde_json::to_value(&old).unwrap();
+    // An RT1 save has no working day.
+    assert!(
+        saved["config"]
+            .as_object_mut()
+            .unwrap()
+            .remove("same_day_seconds")
+            .is_some()
+    );
+    let mut loaded: WorkState = serde_json::from_value(saved).unwrap();
+    loaded.validate_deep().unwrap();
+    assert_eq!(loaded.finish_same_day().unwrap(), 1);
+    loaded.start_ready(&mut purse).unwrap();
+    loaded.validate_deep().unwrap();
+    assert_eq!(loaded.jobs()[&short].status, JobStatus::Completed);
+    assert_eq!(loaded.jobs()[&short].completed_day, Some(1));
+    assert_eq!(loaded.jobs()[&waiting].status, JobStatus::Completed);
+    assert_eq!(loaded.jobs()[&long].status, JobStatus::Running);
+    // The specimen ends as it would have, only a day sooner.
+    run_out(&mut old, &mut purse, short);
+    day(&mut old, &mut purse);
+    assert_eq!(old.specimen_record(a), loaded.specimen_record(a));
+    assert_eq!(loaded.finish_same_day().unwrap(), 0);
 }

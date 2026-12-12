@@ -75,9 +75,12 @@ func work(view: Control, kind: String, key: String) -> bool:
 	check(response.get("ok", false), "NUC1S %s is requested: %s" % [kind, view.status.text])
 	if not response.get("ok", false): return false
 	var job: Dictionary = PanelWork.pending(key)
-	check(not job.is_empty() and job.get("expected_day") != null, "NUC1S %s is pending" % kind)
-	if job.is_empty(): return false
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "NUC1S days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "NUC1S %s is done today" % kind)
+	else:
+		check(job.get("expected_day") != null, "NUC1S %s is pending" % kind)
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "NUC1S days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(key).is_empty(), "NUC1S %s has arrived" % kind)
