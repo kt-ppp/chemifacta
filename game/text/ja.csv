@@ -7717,6 +7717,118 @@ tutorial.planet.base.title,拠点を置く
 tutorial.planet.base.body,研究支所・パイロット拠点・工場用地を置けます。
 tutorial.planet.ship.title,物を送る
 tutorial.planet.ship.body,地域の間で物や試料を送ります。運ぶ日数と運賃がかかります。
+tutorial.exp_ammonia.title,アンモニア回収
+tutorial.exp_ammonia.select.title,条件を決める
+tutorial.exp_ammonia.select.body,試料を選び、予熱と石灰の量を決めて [b]運転条件を適用[/b] を押します。
+tutorial.exp_ammonia.run.title,蒸留する
+tutorial.exp_ammonia.run.body,[b]蒸留して吸収瓶へ送る[/b] で、出てきたアンモニアを酸に吸わせます。量を知るには [b]滴定する[/b]。大きな規模は [b]小型の試験塔[/b] で試せます。
+tutorial.exp_ammonia.read.title,回収率を読む
+tutorial.exp_ammonia.read.body,[b]回収率を計算する[/b] で、原料のアンモニアのうちどれだけ取り戻せたかが出ます。結果は研究ノートに残せます。
+tutorial.exp_sulfuric.title,硫酸
+tutorial.exp_sulfuric.select.title,原料を選ぶ
+tutorial.exp_sulfuric.select.body,棚から硫黄か黄鉄鉱を選びます。
+tutorial.exp_sulfuric.run.title,燃やす
+tutorial.exp_sulfuric.run.body,[b]ガラス鐘の中で燃やす[/b] と、出た二酸化硫黄が水に吸われます。
+tutorial.exp_sulfuric.read.title,確かめる
+tutorial.exp_sulfuric.read.body,[b]希塩酸を加える[/b] で硫酸塩の沈殿を見て、[b]滴定する[/b] で酸の量を測ります。どれだけ硫黄が酸になったかを計算できます。
+tutorial.exp_metallurgy.title,冶金
+tutorial.exp_metallurgy.select.title,試料を量る
+tutorial.exp_metallurgy.select.body,鉱石を選び、[b]試料を量り取る[/b] を押します。
+tutorial.exp_metallurgy.run.title,炉と分析
+tutorial.exp_metallurgy.run.body,るつぼで焼く・溶かす、酸で溶かして分析する、などの操作を下書きに入れて進めます。
+tutorial.exp_metallurgy.read.title,結果を読む
+tutorial.exp_metallurgy.read.body,残った金属の質量と分析値が下に出ます。鉱石の品位や、製錬でどれだけ取れたかがわかります。
+tutorial.exp_ceramics.title,窯業
+tutorial.exp_ceramics.select.title,配合する
+tutorial.exp_ceramics.select.body,タブで作る物（ガラス・磁器など）を選び、原料を [b]配合を量る[/b] で量ります。
+tutorial.exp_ceramics.run.title,焼く
+tutorial.exp_ceramics.run.body,溶かす・形づくる・徐冷する、などの操作を下書きに入れて進めます。
+tutorial.exp_ceramics.read.title,確かめる
+tutorial.exp_ceramics.read.body,[b]観察する[/b] で泡や濁りを見て、重さや吸水を測ります。配合と温度を 1 つずつ変えて比べましょう。
+tutorial.exp_soap.title,石けん
+tutorial.exp_soap.select.title,原料を量る
+tutorial.exp_soap.select.body,油脂とアルカリを選び、容器に [b]量る[/b] で入れます。
+tutorial.exp_soap.run.title,作る
+tutorial.exp_soap.run.body,[b]苛性化する[/b] → [b]けん化する[/b] → [b]塩析する[/b] の順に下書きに入れて進めます。
+tutorial.exp_soap.read.title,確かめる
+tutorial.exp_soap.read.body,[b]滴定する[/b] で残ったアルカリを測り、[b]硬水で試す[/b] で泡立ちを見ます。
+tutorial.exp_fertilizer.title,酸と肥料
+tutorial.exp_fertilizer.select.title,選ぶ
+tutorial.exp_fertilizer.select.body,タブ（塩酸・過リン酸石灰・硫安・分析・硝酸）と原料を選びます。
+tutorial.exp_fertilizer.run.title,作る
+tutorial.exp_fertilizer.run.body,たとえば塩酸なら、[b]塩化水素を出す[/b] → [b]水で吸収する[/b] を下書きに入れて進めます。
+tutorial.exp_fertilizer.read.title,確かめる
+tutorial.exp_fertilizer.read.body,[b]酸を滴定する[/b] で濃さを測ります。原料のうちどれだけが製品になったかがわかります。
+tutorial.exp_water.title,水の分析
+tutorial.exp_water.select.title,選ぶ
+tutorial.exp_water.select.body,分析する水、分析の方法、採る量を選びます。
+tutorial.exp_water.run.title,分析する
+tutorial.exp_water.run.body,[b]分析を始める[/b] を押します。
+tutorial.exp_water.read.title,結果を読む
+tutorial.exp_water.read.body,値は [b]誤差[/b] と [b]検出限界[/b] つきで出ます。薄すぎるときは採る量を増やし、濃すぎるときは減らします。
+tutorial.exp_electro.title,電気化学
+tutorial.exp_electro.select.title,選ぶ
+tutorial.exp_electro.select.body,タブ（電池・電解など）と、電極と液を選びます。
+tutorial.exp_electro.run.title,組み立てる
+tutorial.exp_electro.run.body,液を作り、電池を組み、電圧を測る操作を下書きに入れて進めます。
+tutorial.exp_electro.read.title,確かめる
+tutorial.exp_electro.read.body,電圧の記録を読み、[b]観察する[/b] と [b]電極を量る[/b] で、電極がどれだけ溶けたり付いたりしたかを確かめます。
+tutorial.exp_organic.title,有機
+tutorial.exp_organic.select.title,選ぶ
+tutorial.exp_organic.select.body,タブ（タールなど）と試料を選び、[b]量る[/b] で取ります。
+tutorial.exp_organic.run.title,分留する
+tutorial.exp_organic.run.body,区切りの温度を決めて [b]分留する[/b]。沸点の違いで成分を分けます。
+tutorial.exp_organic.read.title,確かめる
+tutorial.exp_organic.read.body,分かれた液の量と様子を読みます。区切りの温度を変えて比べましょう。
+tutorial.exp_high_pressure.title,高圧
+tutorial.exp_high_pressure.select.title,選ぶ
+tutorial.exp_high_pressure.select.body,タブと気体の原料を選び、[b]量る[/b] で取ります。
+tutorial.exp_high_pressure.run.title,気体を扱う
+tutorial.exp_high_pressure.run.body,洗う・圧縮するなどの操作を下書きに入れて進めます。
+tutorial.exp_high_pressure.read.title,分析する
+tutorial.exp_high_pressure.read.body,分析のタブで、気体の組成と量を確かめます。
+tutorial.exp_polymer.title,高分子
+tutorial.exp_polymer.select.title,選ぶ
+tutorial.exp_polymer.select.body,タブ（ゴムなど）と原料を選び、量ります。
+tutorial.exp_polymer.run.title,作る
+tutorial.exp_polymer.run.body,[b]酢酸で凝固させる[/b] → [b]硫黄を練り込む[/b] → [b]加硫する[/b] を下書きに入れて進めます。
+tutorial.exp_polymer.read.title,確かめる
+tutorial.exp_polymer.read.body,[b]結合硫黄を定量する[/b] と [b]手で伸ばす[/b] で、加硫の度合いと弾みを比べます。
+tutorial.exp_petroleum.title,石油
+tutorial.exp_petroleum.select.title,選ぶ
+tutorial.exp_petroleum.select.body,タブと原油などの試料を選び、量ります。
+tutorial.exp_petroleum.run.title,蒸留する
+tutorial.exp_petroleum.run.body,区切りの温度を決めて [b]蒸留する[/b]。軽い留分から順に分かれます。
+tutorial.exp_petroleum.read.title,確かめる
+tutorial.exp_petroleum.read.body,試験のタブで、各留分の性質を測ります。
+tutorial.exp_fermentation.title,発酵
+tutorial.exp_fermentation.select.title,選ぶ
+tutorial.exp_fermentation.select.body,原料を選び、[b]量る[/b] で取ります。
+tutorial.exp_fermentation.run.title,進める
+tutorial.exp_fermentation.run.body,[b]搾る[/b]、麦芽で糖化する、発酵させる、を下書きに入れて進めます。発酵は日数がかかります。
+tutorial.exp_fermentation.read.title,測る
+tutorial.exp_fermentation.read.body,[b]旋光を測る[/b] と [b]糖度計で測る[/b] で、糖がどれだけアルコールに変わったかを確かめます。
+tutorial.exp_pharma.title,医薬
+tutorial.exp_pharma.select.title,選ぶ
+tutorial.exp_pharma.select.body,容器の試料と、行う操作を選びます。
+tutorial.exp_pharma.run.title,実行する
+tutorial.exp_pharma.run.body,操作の [b]実行する[/b] を押します。
+tutorial.exp_pharma.read.title,試験する
+tutorial.exp_pharma.read.body,試験を選んで [b]試験する[/b]。純度や成分を確かめます。薬としての効き目は扱いません。
+tutorial.exp_food.title,食品
+tutorial.exp_food.select.title,選ぶ
+tutorial.exp_food.select.body,容器の試料と、行う操作を選びます。
+tutorial.exp_food.run.title,実行する
+tutorial.exp_food.run.body,操作の [b]実行する[/b] を押します。
+tutorial.exp_food.read.title,試験する
+tutorial.exp_food.read.body,試験を選んで [b]試験する[/b]。成分と品質を確かめます。
+tutorial.exp_advanced.title,先端の実験
+tutorial.exp_advanced.select.title,選ぶ
+tutorial.exp_advanced.select.body,タブ（光化学・放射能など）と試料を選び、移します。
+tutorial.exp_advanced.run.title,操作する
+tutorial.exp_advanced.run.body,混ぜる・照らす・数えるなどの操作を下書きに入れて進めます。
+tutorial.exp_advanced.read.title,結果を読む
+tutorial.exp_advanced.read.body,結果の欄に測った値が出ます。[b]濃さを読む[/b] などの読み取りも使います。
 regional_inventory.raw_sale.button,売る
 regional_inventory.raw_sale.dialog,%s %s を %s の商人に売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
 regional_inventory.raw_sale.element,値段は、中に含まれる %s の量（%s）で決まります。

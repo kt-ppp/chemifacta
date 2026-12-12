@@ -381,3 +381,454 @@ title = "tutorial.planet.ship.title"
 body = "tutorial.planet.ship.body"
 target = "OpenSendDialog|RegionPanel"
 advance = "next"
+
+# TUT1c: the 16 experiment screens (texts: docs/design/tut1c-texts.md).
+# Every step advances with ▶: the controls can be disabled on a first visit.
+
+[[tutorial]]
+id = "exp_ammonia"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_ammonia.title"
+screen = "exp_ammonia"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_ammonia.select.title"
+body = "tutorial.exp_ammonia.select.body"
+target = "RecoverySample|AmmoniaRecoveryPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_ammonia.run.title"
+body = "tutorial.exp_ammonia.run.body"
+target = "DistillAmmonia|AmmoniaRecoveryPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_ammonia.read.title"
+body = "tutorial.exp_ammonia.read.body"
+target = "CalculateAmmoniaRecovery|AmmoniaRecoveryPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_sulfuric"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_sulfuric.title"
+screen = "exp_sulfuric"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_sulfuric.select.title"
+body = "tutorial.exp_sulfuric.select.body"
+target = "SulfuricShelf|SulfuricAcidPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_sulfuric.run.title"
+body = "tutorial.exp_sulfuric.run.body"
+target = "BurnInBellJar|SulfuricAcidPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_sulfuric.read.title"
+body = "tutorial.exp_sulfuric.read.body"
+target = "TestSulfatePrecipitate|SulfuricAcidPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_metallurgy"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_metallurgy.title"
+screen = "exp_metallurgy"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_metallurgy.select.title"
+body = "tutorial.exp_metallurgy.select.body"
+target = "MetallurgySources|WeighSample|MetallurgyPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_metallurgy.run.title"
+body = "tutorial.exp_metallurgy.run.body"
+target = "FireCrucible|DraftRequest|MetallurgyPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_metallurgy.read.title"
+body = "tutorial.exp_metallurgy.read.body"
+target = "MetallurgyResults|MetallurgyNotebookScroll|MetallurgyPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_ceramics"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_ceramics.title"
+screen = "exp_ceramics"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_ceramics.select.title"
+body = "tutorial.exp_ceramics.select.body"
+target = "WeighBatch|CeramicsTabGlass|CeramicsPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_ceramics.run.title"
+body = "tutorial.exp_ceramics.run.body"
+target = "Melt|DraftRequest|CeramicsPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_ceramics.read.title"
+body = "tutorial.exp_ceramics.read.body"
+target = "ObserveGlass|CeramicsPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_soap"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_soap.title"
+screen = "exp_soap"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_soap.select.title"
+body = "tutorial.exp_soap.select.body"
+target = "SoapSources|SoapPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_soap.run.title"
+body = "tutorial.exp_soap.run.body"
+target = "Causticize|DraftRequest|SoapPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_soap.read.title"
+body = "tutorial.exp_soap.read.body"
+target = "SoapResults|Titrate|SoapPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_fertilizer"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_fertilizer.title"
+screen = "exp_fertilizer"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_fertilizer.select.title"
+body = "tutorial.exp_fertilizer.select.body"
+target = "FertilizerTabs|FertilizerPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_fertilizer.run.title"
+body = "tutorial.exp_fertilizer.run.body"
+target = "GenerateHcl|RequestDraft|FertilizerPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_fertilizer.read.title"
+body = "tutorial.exp_fertilizer.read.body"
+target = "HclResults|TitrateAcid|FertilizerPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_water"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_water.title"
+screen = "exp_water"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_water.select.title"
+body = "tutorial.exp_water.select.body"
+target = "WaterLotOption|WaterPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_water.run.title"
+body = "tutorial.exp_water.run.body"
+target = "WaterAnalyze|WaterPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_water.read.title"
+body = "tutorial.exp_water.read.body"
+target = "WaterResults|WaterAnalyze|WaterPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_electro"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_electro.title"
+screen = "exp_electro"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_electro.select.title"
+body = "tutorial.exp_electro.select.body"
+target = "ElecSources|TabBattery|ElecPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_electro.run.title"
+body = "tutorial.exp_electro.run.body"
+target = "PrepareSolution|ElecDraftRequest|ElecPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_electro.read.title"
+body = "tutorial.exp_electro.read.body"
+target = "ElecResults|ObserveBattery|WeighBattery|MeasureVoltage|ElecPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_organic"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_organic.title"
+screen = "exp_organic"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_organic.select.title"
+body = "tutorial.exp_organic.select.body"
+target = "OrganicSources|TabTar|OrganicPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_organic.run.title"
+body = "tutorial.exp_organic.run.body"
+target = "OrganicDistillTar|OrganicDraftRequest|OrganicPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_organic.read.title"
+body = "tutorial.exp_organic.read.body"
+target = "OrganicResults|OrganicObserve|OrganicPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_high_pressure"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_high_pressure.title"
+screen = "exp_high_pressure"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_high_pressure.select.title"
+body = "tutorial.exp_high_pressure.select.body"
+target = "HpSources|TabHpSource|HighPressurePanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_high_pressure.run.title"
+body = "tutorial.exp_high_pressure.run.body"
+target = "HpWash|HpDraftRequest|HighPressurePanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_high_pressure.read.title"
+body = "tutorial.exp_high_pressure.read.body"
+target = "HpResults|TabHpAnalysis|HighPressurePanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_polymer"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_polymer.title"
+screen = "exp_polymer"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_polymer.select.title"
+body = "tutorial.exp_polymer.select.body"
+target = "RubberSources|TabPolymerRubber|PolymerPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_polymer.run.title"
+body = "tutorial.exp_polymer.run.body"
+target = "RubberCoagulate|RubberDraftRequest|PolymerPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_polymer.read.title"
+body = "tutorial.exp_polymer.read.body"
+target = "RubberResults|RubberAssay|RubberStretch|PolymerPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_petroleum"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_petroleum.title"
+screen = "exp_petroleum"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_petroleum.select.title"
+body = "tutorial.exp_petroleum.select.body"
+target = "PetroleumSources|TabPetroleum_distill|PetroleumLabPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_petroleum.run.title"
+body = "tutorial.exp_petroleum.run.body"
+target = "PetroleumDistill|PetroleumDraftRequest|PetroleumLabPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_petroleum.read.title"
+body = "tutorial.exp_petroleum.read.body"
+target = "PetroleumResults|TabPetroleum_tests|PetroleumLabPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_fermentation"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_fermentation.title"
+screen = "exp_fermentation"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_fermentation.select.title"
+body = "tutorial.exp_fermentation.select.body"
+target = "FermSources|FermentationPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_fermentation.run.title"
+body = "tutorial.exp_fermentation.run.body"
+target = "FermQueueExtractJuice|FermRequestDraft|FermentationPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_fermentation.read.title"
+body = "tutorial.exp_fermentation.read.body"
+target = "FermResults|FermTestPolarimeter|FermTestBalling|FermentationPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_pharma"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_pharma.title"
+screen = "exp_pharma"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_pharma.select.title"
+body = "tutorial.exp_pharma.select.body"
+target = "PharmaSamplesScroll|PharmaPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_pharma.run.title"
+body = "tutorial.exp_pharma.run.body"
+target = "PharmaRun_*|PharmaPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_pharma.read.title"
+body = "tutorial.exp_pharma.read.body"
+target = "PharmaResults|PharmaRunTest|PharmaPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_food"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_food.title"
+screen = "exp_food"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_food.select.title"
+body = "tutorial.exp_food.select.body"
+target = "FoodSamplesScroll|FoodPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_food.run.title"
+body = "tutorial.exp_food.run.body"
+target = "FoodRun_*|FoodPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_food.read.title"
+body = "tutorial.exp_food.read.body"
+target = "FoodResults|FoodRunTest|FoodPanel"
+advance = "next"
+
+[[tutorial]]
+id = "exp_advanced"
+list = "screen"
+group = "lab"
+title = "tutorial.exp_advanced.title"
+screen = "exp_advanced"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_advanced.select.title"
+body = "tutorial.exp_advanced.select.body"
+target = "AdvSources|TabPhoto|ChemPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_advanced.run.title"
+body = "tutorial.exp_advanced.run.body"
+target = "Adv_*|AdvDraftRequest|ChemPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.exp_advanced.read.title"
+body = "tutorial.exp_advanced.read.body"
+target = "AdvResults|Adv_ph_density|ChemPanel"
+advance = "next"

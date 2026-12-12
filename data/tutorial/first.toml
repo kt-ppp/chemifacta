@@ -162,8 +162,10 @@ screen = ""
 
 [[tutorial.step.task]]
 text = "tutorial.first_split.done.task1"
-done = "check:research_finished"
-target = "SandboxSpeed4"
+# RT2: the transfer is done on the spot, so the card waits to be looked at
+# beside the vessels instead of flashing by.
+done = "seen"
+target = "VesselScroll"
 
 [[tutorial]]
 id = "first_survey"

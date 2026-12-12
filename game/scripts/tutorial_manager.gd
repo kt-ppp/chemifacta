@@ -614,11 +614,12 @@ func detect_screen(scene: Node) -> String:
 
 ## The shown control named `path` under `scene`: a node name, "Parent/Child"
 ## for one inside another; `*` matches any text (the first shown one); "A|B"
-## takes the first of the alternatives that is shown.
+## takes the first of the alternatives that is shown. A control without any
+## size (a result list still empty) does not count: there is nothing to frame.
 func resolve(scene: Node, path: String) -> Control:
 	for alternative in path.split("|", false):
 		var found := _find(scene, alternative.split("/"), 0) as Control
-		if found != null:
+		if found != null and found.size.x > 2.0 and found.size.y > 2.0:
 			return found
 	return null
 
