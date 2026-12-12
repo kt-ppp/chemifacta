@@ -37,6 +37,11 @@ maximum_jobs = 1024
 maximum_history = 64
 maximum_operations = 5000
 
+# RT2 [暫定]: the laboratory's working day, the value of the water bench
+# (RES3b). Work whose whole time fits in it (and has no pilot start-up) is
+# done on the spot (docs/process/RT2.md).
+same_day_seconds = 28800.0
+
 [materials]
 # [暫定] standard coal equivalent 29.3 MJ/kg x about 0.7 delivered to the
 # vessel. The economy's "fuel" price is a coal-equivalent proxy.

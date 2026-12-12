@@ -76,8 +76,16 @@ fn work(method: Method, aliquot: f64, hidden: &str, config: &WorkConfig) -> Pane
     }
 }
 
+/// These tests are about the queue: nothing is done on the spot (RT2 is
+/// tested in `rt2_same_day`).
+fn queued_config() -> WorkConfig {
+    let mut config = WorkConfig::bundled().unwrap();
+    config.same_day_seconds = 0.0;
+    config
+}
+
 fn state() -> (WorkState, Purse) {
-    let config = WorkConfig::bundled().unwrap();
+    let config = queued_config();
     let s = WorkState::new(1, config).unwrap();
     (
         s,
@@ -161,7 +169,7 @@ fn many_analyses_wait_for_a_bench_and_a_researcher_and_cancelling_a_waiting_one_
 
 #[test]
 fn the_cost_of_an_analysis_does_not_depend_on_the_hidden_result() {
-    let config = WorkConfig::bundled().unwrap();
+    let config = queued_config();
     for method in water::METHODS {
         let (low, _) = method.aliquot_range_ml();
         let a = chemifacta_research::water::materials(
@@ -203,4 +211,28 @@ fn a_state_without_an_analysis_has_no_new_fields() {
     let (s, _) = state();
     let text = serde_json::to_string(&s).unwrap();
     assert!(!text.contains("analysis"));
+}
+
+/// RT2: a titration ends the same day; the sulfate stands overnight.
+#[test]
+fn a_titration_ends_today_and_a_standing_precipitate_tomorrow() {
+    let mut s = WorkState::new(1, WorkConfig::bundled().unwrap()).unwrap();
+    let mut purse = Purse {
+        silver: 100_000,
+        bought: Vec::new(),
+    };
+    let w = work(Method::Chloride, 20.0, "{\"readings\":1}", s.config());
+    let quick = s.enqueue_analysis(1, w, String::new()).unwrap();
+    s.start_ready_with(Some(quick), &mut purse).unwrap();
+    let w = work(Method::Sulfate, 100.0, "{\"readings\":2}", s.config());
+    let slow = s.enqueue_analysis(1, w, String::new()).unwrap();
+    s.start_ready_with(Some(slow), &mut purse).unwrap();
+    s.validate_deep().unwrap();
+    assert_eq!(s.jobs()[&quick].status, JobStatus::Completed);
+    let [r] = s.analysis_results() else {
+        panic!("one result")
+    };
+    assert_eq!((r.job, r.completed_day), (quick, 1));
+    assert_eq!(s.jobs()[&slow].status, JobStatus::Running);
+    assert_eq!(s.jobs()[&slow].expected_day, Some(2));
 }

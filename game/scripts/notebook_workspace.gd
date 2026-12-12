@@ -641,12 +641,14 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 	var sandbox_active := true
 	var saved_speed := 0
 	var saved_hours := 0.0
+	var research_finished := 0
 	if payload.schema == Archive.SCHEMA:
 		if not payload.get("economy_json") is String or not payload.get("world_json") is String or not payload.get("sandbox_active") is bool:
 			return failure(tr("notebook_workspace.load_workspace.error_12"), "notebook_workspace.load_workspace.error_12")
 		sandbox_active = payload.sandbox_active
 		var economy_restored: Dictionary = candidate_economy.restore_json(payload.economy_json)
 		if not economy_restored.get("ok", false): return economy_restored
+		research_finished = int(economy_restored.get("research_finished", 0))
 		var world_restored: Dictionary = candidate_world.load_json(payload.world_json)
 		if not world_restored.get("ok", false): return world_restored
 		var bound: Dictionary = candidate_economy.call("bind_regional_world", candidate_world)
@@ -870,6 +872,11 @@ func load_workspace(path: String = SAVE_PATH) -> Dictionary:
 		var listed: Dictionary = candidate_economy.call("region_list")
 		if listed.get("ok", false) and int(listed.get("displayed", 1)) != 1:
 			RegionWorkspace.set_region(int(listed.displayed))
+	# RT2: hand work an older save left running has ended on loading: its
+	# records and panel results are handed over now.
+	if research_finished > 0:
+		var handed: Dictionary = SandboxWorkspace.research_after()
+		if not handed.get("ok", false): return handed
 	SandboxWorkspace.changed.emit()
 	return {"ok": true, "state": state}
 

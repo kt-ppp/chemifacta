@@ -201,7 +201,8 @@ fn estimate_view(state: &State, draft: &JobDraft) -> Result<Value, ResearchFailu
     Ok(
         json!({"ok": true, "timing": estimate.timing, "days": estimate.days,
         "result_day": research.work.day() + estimate.days, "cost": cost,
-        "after_pending_work": estimate.after_pending_work, "minimum": estimate.minimum}),
+        "after_pending_work": estimate.after_pending_work, "at_hand": estimate.at_hand,
+        "minimum": estimate.minimum}),
     )
 }
 
@@ -865,6 +866,23 @@ impl EconomySession {
             let view = research_view(&next)?;
             self.state = Some(next);
             Ok(json!({"ok": true, "job": id, "research": view, "state": self.player_view()?}))
+        })())
+    }
+    /// The tests of the waiting screens: only work up to `seconds` is done on
+    /// the spot (0: every request waits in the queue).
+    #[func]
+    fn research_set_working_day(&mut self, seconds: f64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        response((|| {
+            self.live_mut()?.ensure_research()?;
+            self.live_mut()?
+                .research_mut()?
+                .work
+                .set_same_day_seconds(seconds)
+                .map_err(err)?;
+            Ok(json!({"ok": true}))
         })())
     }
     /// The panel's unfinished work (job view) and whether its result arrived.

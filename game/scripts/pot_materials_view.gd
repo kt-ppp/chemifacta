@@ -566,7 +566,9 @@ func refresh() -> void:
 
 
 func _scroll_to_results() -> void:
-	for _i in range(2): await get_tree().process_frame
+	for _i in range(2):
+		if not is_inside_tree(): return
+		await get_tree().process_frame
 	if is_instance_valid(_operations_scroll) and is_instance_valid(results):
 		_operations_scroll.scroll_vertical = maxi(0, int(results.position.y) - 8)
 

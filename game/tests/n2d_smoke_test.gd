@@ -61,9 +61,12 @@ func n2d_work(view: Control, key: String, what: String) -> void:
 	check(response.get("ok", false), "N2D " + what + " is requested " + view.status.text)
 	if not response.get("ok", false): return
 	var job: Dictionary = PanelWork.pending(key)
-	check(not job.is_empty() and job.get("expected_day") != null, "N2D " + what + " is pending")
-	if job.is_empty(): return
-	check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "N2D days pass")
+	if job.is_empty():
+		# RT2: work that fits in the day is done on the spot.
+		check(RT2.today(sandbox), "N2D " + what + " is done today")
+	else:
+		check(job.get("expected_day") != null, "N2D " + what + " is pending")
+		check(sandbox.advance_days(maxi(1, int(job.expected_day) - int(sandbox.state().day))).get("ok", false), "N2D days pass")
 	view.refresh()
 	await frames()
 	check(PanelWork.pending(key).is_empty(), "N2D " + what + " has arrived")
@@ -186,6 +189,7 @@ func n2d_high_pressure() -> void:
 	await n2d_scroll(view, "HpNotebookScroll", view.study_line)
 	await n2d_capture("verified")
 	# A third run of its own on a later day reproduces it.
+	check(sandbox.advance_days(1).get("ok", false), "N2D the next day")
 	view.select_tab("synthesis")
 	hp1c_choose(view, "synthesis", tr("hp_panel.name.numbered") % [tr("hp_panel.name.dried"), 2], "the cylinder")
 	n2d_press(view, "HpSynthesis")

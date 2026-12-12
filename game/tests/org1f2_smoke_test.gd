@@ -1,4 +1,6 @@
 extends SceneTree
+
+const RT2 = preload("res://tests/rt2_done.gd")
 ## ORG1f-2 smoke test & screenshot capture (docs/design/org1-organic.md
 ## 「ORG1f の質問への答えと文言」「ORG1f-1 7.4・7.5 への答え」):
 ## - 「染料（合成アリザリン）」 before the coke ovens (no source of tar) and
@@ -463,6 +465,7 @@ func send_flow(dye_id: int) -> void:
 	# A dyeing being worked: the send is refused, with the petroleum bench's
 	# sentence.
 	sandbox.research_time = true
+	check(RT2.queue_everything(sandbox), "RT2 every request waits for this part")
 	var view: Control = await _dyeing_view()
 	if view == null: return
 	var before := _paste_amount(view)
@@ -487,6 +490,7 @@ func send_flow(dye_id: int) -> void:
 	view.refresh()
 	await settle()
 	check(work.pending("dyeing").is_empty(), "the dyeing has arrived")
+	check(RT2.usual_day(sandbox), "RT2 the usual working day again")
 	sandbox.research_time = false
 
 	# 50 g to the bench.

@@ -1746,10 +1746,17 @@ impl EconomySession {
             next.validate()?;
             next.ensure_research()?;
             // Specimens and running jobs replay from their fixed inputs.
-            if let Some(research) = &next.research_work {
+            let mut finished = 0;
+            if let Some(research) = &mut next.research_work {
                 research.validate_deep(next.economy.day()).map_err(err)?;
+                // RT2: the hand work an older save left running ends today.
+                finished = research.finish_same_day().map_err(err)?;
             }
-            let view = next.view()?;
+            let mut view = next.view()?;
+            if finished > 0 {
+                next.validate()?;
+                view["research_finished"] = json!(finished);
+            }
             self.state = Some(next);
             self.regional = None;
             self.regional_map = None;

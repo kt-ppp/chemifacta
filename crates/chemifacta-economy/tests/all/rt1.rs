@@ -78,6 +78,8 @@ fn wages_are_booked_every_day_in_each_laboratorys_region() {
 fn unpaid_wages_leave_no_arrears_and_hold_new_work() {
     let mut e = Economy::new(9).unwrap();
     let mut r = ResearchRuntime::new(e.day()).unwrap();
+    // RT2: these follow the queue; no working day, so short work waits too.
+    r.work.set_same_day_seconds(0.0).unwrap();
     let a = r.work.deposit(1, specimen(1)).unwrap();
     e.expense(LedgerCategory::Construction, e.funds() - 150, "fixture")
         .unwrap();
@@ -91,9 +93,28 @@ fn unpaid_wages_leave_no_arrears_and_hold_new_work() {
 }
 
 #[test]
+fn hand_work_costs_its_materials_only_and_ends_today() {
+    let mut e = Economy::new(9).unwrap();
+    let mut r = ResearchRuntime::new(e.day()).unwrap();
+    let a = r.work.deposit(1, specimen(1)).unwrap();
+    e.expense(LedgerCategory::Construction, e.funds() - 150, "fixture")
+        .unwrap();
+    // The researchers cannot be paid, but the player's own hands can work.
+    let job = r.enqueue(dose(1, 1, vec![a], 0.01), &mut e).unwrap();
+    assert_eq!(r.work.jobs()[&job].status, JobStatus::Completed);
+    assert_eq!(r.work.jobs()[&job].completed_day, Some(e.day()));
+    assert_eq!(r.work.jobs()[&job].paid_silver, 1);
+    assert_eq!(e.funds(), 149);
+    assert!(entries(&e, LedgerCategory::Labor).is_empty());
+    r.validate(e.day()).unwrap();
+}
+
+#[test]
 fn materials_are_bought_once_per_job_with_one_rounding() {
     let mut e = Economy::new(9).unwrap();
     let mut r = ResearchRuntime::new(e.day()).unwrap();
+    // RT2: these follow the queue; no working day, so short work waits too.
+    r.work.set_same_day_seconds(0.0).unwrap();
     let ids: Vec<_> = (1..=7)
         .map(|n| r.work.deposit(1, specimen(n)).unwrap())
         .collect();
