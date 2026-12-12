@@ -18,6 +18,16 @@ const FIRST_IDS := ["first_camera", "first_lab", "first_experiment", "first_reco
 	"first_survey", "first_build", "first_warehouse", "first_ledger", "first_orders", "first_planet"]
 const SCREEN_IDS := ["region", "region_map", "lab_bench", "notebook", "research_jobs", "location",
 	"factories", "transport", "facility", "orders", "ledger", "planet"]
+## TUT1c: the experiment screens and the item of 「実験の画面 ▾」 that opens each.
+const EXPERIMENTS := {"exp_ammonia": "OpenAmmoniaRecovery", "exp_sulfuric": "OpenSulfuricAcid",
+	"exp_metallurgy": "OpenMetallurgy", "exp_ceramics": "OpenCeramics", "exp_soap": "OpenSoap",
+	"exp_fertilizer": "OpenFertilizer", "exp_water": "OpenWater", "exp_electro": "OpenElectro",
+	"exp_organic": "OpenOrganic", "exp_high_pressure": "OpenHighPressure", "exp_polymer": "OpenPolymer",
+	"exp_petroleum": "OpenPetroleum", "exp_fermentation": "OpenFermentation", "exp_pharma": "OpenPharma",
+	"exp_food": "OpenFood", "exp_advanced": "OpenChemistry"}
+## The pictures of docs/process/TUT1.md: tutorial id to step.
+const EXPERIMENT_CAPTURES := {"exp_soap": 0, "exp_water": 1, "exp_advanced": 2}
+const BenchMenu := preload("res://tests/bench_menu.gd")
 
 
 func _initialize() -> void:
@@ -143,7 +153,7 @@ func _run() -> void:
 		return
 	check(not tutorial.running, "off in scripted runs")
 	check(tutorial.first_list().map(func(t: Dictionary): return t.id) == FIRST_IDS, "eleven first steps")
-	check(tutorial.tutorials.size() == FIRST_IDS.size() + SCREEN_IDS.size(), "definitions loaded")
+	check(tutorial.tutorials.size() == FIRST_IDS.size() + SCREEN_IDS.size() + EXPERIMENTS.size(), "definitions loaded")
 	tutorial.running = true
 
 	await _title_screen()
@@ -456,6 +466,12 @@ func _play(id: String) -> void:
 		_bubble_step(id, index, str(step.target), label)
 		if id == "research_jobs" or id == "transport":
 			await _capture("tut1b-%s-%d.png" % [id, index])
+		if EXPERIMENT_CAPTURES.get(id, -1) == index:
+			await _capture("tut1c-%s.png" % id.trim_prefix("exp_"))
+		if EXPERIMENTS.has(id):
+			# The last alternative is the whole panel, only a safety net.
+			var control := str(step.target).substr(0, str(step.target).rfind("|"))
+			check(tutorial.resolve(current_scene, control) != null, label + " its own control is shown: " + control)
 		if str(step.advance) == "press":
 			await _act(str(step.target))
 		else:
@@ -493,6 +509,7 @@ func _screen_tutorials() -> void:
 	await _press("SandboxNav_lab_bench")
 	await _frames(20)
 	await _play("lab_bench")
+	await _experiment_screens()
 
 	await _press("SandboxNav_research_notebook")
 	await _frames(20)
@@ -530,6 +547,21 @@ func _screen_tutorials() -> void:
 	check(tutorial.active_id.is_empty() and not _overlay().bubble.visible, "a finished tutorial does not start again")
 
 
+## TUT1c: each experiment screen starts its tutorial when first opened.
+func _experiment_screens() -> void:
+	for id: String in EXPERIMENTS:
+		if not check(BenchMenu.choose(current_scene, EXPERIMENTS[id]), "open " + EXPERIMENTS[id]):
+			continue
+		await _frames(30)
+		_at(id, 0, "opened")
+		check((tutorial.definition(id).get("steps", []) as Array).size() == 3, id + " has three steps")
+		await _play(id)
+		var layer: Node = current_scene.get_node_or_null("ToolPanelLayer")
+		if check(layer != null, "the panel of " + id):
+			layer.queue_free()
+		await _frames()
+
+
 func _progress_and_advisor() -> void:
 	var done: Array = tutorial.done.keys()
 	check(FileAccess.file_exists(tutorial.SETTINGS_PATH), "progress file")
@@ -537,14 +569,14 @@ func _progress_and_advisor() -> void:
 	tutorial.seen.clear()
 	tutorial.enabled = false
 	tutorial.load_progress()
-	check(tutorial.enabled and tutorial.done.keys() == done and done.size() == FIRST_IDS.size() + SCREEN_IDS.size(),
+	check(tutorial.enabled and tutorial.done.keys() == done and done.size() == FIRST_IDS.size() + SCREEN_IDS.size() + EXPERIMENTS.size(),
 		"progress restored: " + str(tutorial.done.keys()))
 
 	await _press("SandboxAdvisor")
 	var advisor: Control = _overlay().advisor
 	check(advisor.visible and absf(advisor.size.x - 360.0) < 1.5 and advisor.get_global_rect().end.x <= 1280.0,
 		"advisor 360 px at the right: " + str(advisor.get_global_rect()))
-	for id in FIRST_IDS + SCREEN_IDS:
+	for id in FIRST_IDS + SCREEN_IDS + EXPERIMENTS.keys():
 		check(_find("AdvisorItem_" + id, advisor) != null and _find("AdvisorDone_" + id, advisor) != null,
 			"advisor item with ✓: " + id)
 	_clean_texts("advisor")
@@ -606,7 +638,7 @@ func _switched_off() -> void:
 	check((_find("SandboxAdvisor") as Control).visible, "the advisor is there from the start")
 	await _press("SandboxAdvisor")
 	var advisor: Control = _overlay().advisor
-	for id in FIRST_IDS + ["region", "region_map", "lab_bench", "notebook", "orders"]:
+	for id in FIRST_IDS + ["region", "region_map", "lab_bench", "notebook", "orders"] + EXPERIMENTS.keys():
 		check(_find("AdvisorUnread_" + id, advisor) != null, "unread in the advisor: " + id)
 	check(_overlay().dots.places.is_empty(), "no dots with the switch off")
 	await _press("AdvisorItem_first_camera", advisor)

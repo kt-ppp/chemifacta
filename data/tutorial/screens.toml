@@ -25,6 +25,103 @@ scene = ["region", "region_map"]
 visible = "RegionMap"
 openers = ["SandboxNav_region_map", "NavMap"]
 
+# TUT1c: the experiment screens, tool panels over the bench.
+[[screen]]
+id = "exp_ammonia"
+scene = ["lab_bench"]
+visible = "AmmoniaRecoveryPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_sulfuric"
+scene = ["lab_bench"]
+visible = "SulfuricAcidPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_metallurgy"
+scene = ["lab_bench"]
+visible = "MetallurgyPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_ceramics"
+scene = ["lab_bench"]
+visible = "CeramicsPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_soap"
+scene = ["lab_bench"]
+visible = "SoapPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_fertilizer"
+scene = ["lab_bench"]
+visible = "FertilizerPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_water"
+scene = ["lab_bench"]
+visible = "WaterPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_electro"
+scene = ["lab_bench"]
+visible = "ElecPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_organic"
+scene = ["lab_bench"]
+visible = "OrganicPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_high_pressure"
+scene = ["lab_bench"]
+visible = "HighPressurePanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_polymer"
+scene = ["lab_bench"]
+visible = "PolymerPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_petroleum"
+scene = ["lab_bench"]
+visible = "PetroleumLabPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_fermentation"
+scene = ["lab_bench"]
+visible = "FermentationPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_pharma"
+scene = ["lab_bench"]
+visible = "PharmaPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_food"
+scene = ["lab_bench"]
+visible = "FoodPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
+[[screen]]
+id = "exp_advanced"
+scene = ["lab_bench"]
+visible = "ChemPanel"
+openers = ["SandboxNav_lab_bench", "ExperimentScreens"]
+
 [[screen]]
 id = "lab_bench"
 scene = ["lab_bench"]

@@ -271,7 +271,7 @@ mod tests {
                 "first_planet",
             ]
         );
-        assert_eq!(data.tutorials.len() - first.len(), 12);
+        assert_eq!(data.tutorials.len() - first.len(), 28);
         let json = serde_json::to_value(&data).unwrap();
         assert_eq!(
             json["tutorials"][0]["steps"][1]["tasks"][0]["done"],
