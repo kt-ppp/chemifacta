@@ -312,9 +312,10 @@ func _lab_steps() -> void:
 	await _press("ResearchRequest")
 	await _frames(20)
 	_at("first_experiment", 3, "requested")
-	check(_overlay().task_card.visible, "waiting is a task card")
+	# RT2: looking at a sample is done on the spot.
+	check(_overlay().task_card.visible, "the result card")
+	check((_find("TutorialTaskMark0", _overlay().task_card) as Label).text == "✓", "run already")
 	await _capture("tut1a-task.png")
-	await _wait_task(0, "the research finishing ticks the wait")
 	_framed("SandboxNav_research_notebook", false, "notebook")
 	await _press("SandboxNav_research_notebook")
 	await _frames(20)
@@ -344,7 +345,10 @@ func _records_and_split() -> void:
 	await _press("ResearchRequest")
 	await _frames(20)
 	_at("first_split", 4, "split requested")
-	await _wait_task(0, "the split finishes")
+	# RT2: split on the spot; the card stays until the vessels are looked at.
+	check(_overlay().task_card.visible and not tutorial.done.has("first_split"), "the split card stays up")
+	_framed("VesselScroll", false, "the split vessels")
+	await create_timer(2.0).timeout
 	await _frames()
 	check(tutorial.done.has("first_split"), "split done")
 

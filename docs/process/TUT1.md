@@ -108,7 +108,7 @@ via = "MapMode_resources" # こちらに枠だけを出す（吹き出しなし�
 
 | 文 | 今の画面 |
 |---|---|
-| 手順 3「**実行する** を押すと、その場で結果が出ます」、手順 5「**実行する** を押すと、すぐに分け終わります」、実験台「その場で終わるものは **実行する**」 | RT2 が main に無いため、ボタンは **依頼する** だけで、1 日かかる |
+| 手順 3「**実行する** を押すと、その場で結果が出ます」、手順 5「**実行する** を押すと、すぐに分け終わります」、実験台「その場で終わるものは **実行する**」 | RT2 で解消した（その場で終わる下書きのボタンは **実行する**） |
 | 手順 7「森のある地点を地図の上で押します」 | 地図にも 3D にも森の表示が無い。地点を押して、右の欄に「この地点には森林がありません。」と出るかどうかで探すしかない（開始地域を 3 km おきに 169 点調べると、森は 32 点） |
 | 地図「地図を押すと、右の欄にその地点の情報と、建てられる施設が出ます」 | 建てられる施設が出るのは「資源の調査」の表示のときだけ（手順 7 は、その表示のボタンに先に枠を出す） |
 | 立地「原料・前処理・精製など、工程の段階を選びます」 | 選べるのは **研究前**・**研究後** の 2 つ |
@@ -149,15 +149,11 @@ via = "MapMode_resources" # こちらに枠だけを出す（吹き出しなし�
 | 食品（`FoodPanel`） | `FoodSamplesScroll` の容器、操作ごとの選び欄（`FoodOp_melt` など） | `FoodRun_<操作>`「実行する」 | `FoodTestChoice` と `FoodRunTest`「試験する」、`FoodResults` |
 | 先端の実験（`ChemPanel`） | タブ（`TabPhoto` など）、`AdvSources` と `AdvTransfer` | `Adv_<操作>`（例 `Adv_ph_mix`「液をまぜる」）→ `AdvDraftRequest`。放射能のタブは `Nuc*` | `AdvResults`、`Adv_ph_density`「濃さを読む」 |
 
-## 5. RT2 の後に直すところ
+## 5. RT2 の後に直したところ（TUT1c で対応）
 
-RT2（実験台の手の操作は待たない）は、この作業の時点の main に無かった。入ったら：
-
-- `first.toml` の `first_experiment` の 4 番目（`result`）と `first_split` の 5 番目（`done`）：即時になるので、タスク「実験を実行する」「試料をビーカーへ移す」の対象 `SandboxSpeed4` を見直す（`check:research_finished` は作業が無ければ成り立つので、進むのはそのまま）。
-- 即時の結果だけで `first_split` の最後のカードが一瞬で消える場合、この手順を外すか `seen` にする。
-- `ResearchRequest` の名前が「実行する」で変わらないことを確かめる。
-- `tut1s_smoke_test.gd` の待ち（`_wait_task`）は、即時でもそのまま通る。
-- 3 章の 1 行目と、写し `tut1a-task.png`・`tut1b-split.png` の撮り直し。
+- `first_experiment` の 4 番目（`result`）：観察はその場で終わるので、「実験を実行する」は開いた時点で ✓。待ちが日をまたぐ下書きのときは、これまでどおり `SandboxSpeed4` に枠が出て、終わるまで ✓ にならない。定義は変えていない。
+- `first_split` の 5 番目（`done`）：即時なのでカードが一瞬で消える。進む条件を `seen`（容器の一覧 `VesselScroll` が 1.5 秒見えていた）にした。
+- ボタンの名前 `ResearchRequest` は「実行する」でも変わらない。`check:research_requested` は記録が増えることで成り立つ。
 
 ## 6. 確かめたこと（2026-12-12、TUT1b）
 
@@ -169,6 +165,7 @@ RT2（実験台の手の操作は待たない）は、この作業の時点の m
 ## 6b. 確かめたこと（2026-12-12、TUT1c）
 
 - `tut1s`（16 画面を「実験の画面 ▾」から開くと始まり、3 手順を進められる）、`sandbox-1〜3`、`txt2`、`text`、`cargo test -p chemifacta-godot --lib tutorial`、clippy、fmt、`check-ui-text.py`。
+- RT2 を取り込んだ後に流し直したのは `tut1s`（2,488 件合格）、`cargo test -p chemifacta-godot --lib tutorial`、`check-ui-text.py`。`sandbox-1〜3`・`txt2`・`text`・clippy は取り込む前の結果。
 - 古いセーブの比較は行っていない（シミュレーションと保存の形式は変えていない。進み具合はセーブの外の `user://tutorial.cfg`）。
 
 ## 7. 残ること
