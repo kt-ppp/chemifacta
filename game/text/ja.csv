@@ -7579,7 +7579,7 @@ tutorial.first_survey.sample.task1,試料の採取を頼む
 tutorial.first_survey.sample.task2,報告を受け取る
 tutorial.first_build.title,建てる（伐採所）
 tutorial.first_build.point.title,地点を選ぶ
-tutorial.first_build.point.body,森のある地点を地図の上で押します。
+tutorial.first_build.point.body,[b]資源の調査[/b] の表示に切り替えて、森のある地点を押します。
 tutorial.first_build.kind.title,施設を選ぶ
 tutorial.first_build.kind.body,右の欄で [b]伐採所[/b] を選びます。木材は、炭焼き窯の燃料などの原料になります。
 tutorial.first_build.build.title,建てる
@@ -7617,7 +7617,7 @@ tutorial.region_map.title,地図
 tutorial.region_map.modes.title,表示を切り替える
 tutorial.region_map.modes.body,地形・資源・水・交通など、地図に重ねる情報を切り替えます。
 tutorial.region_map.point.title,地点を選ぶ
-tutorial.region_map.point.body,地図を押すと、右の欄にその地点の情報と、建てられる施設が出ます。
+tutorial.region_map.point.body,[b]資源の調査[/b] の表示で地図を押すと、右の欄にその地点の情報と、建てられる施設が出ます。
 tutorial.region_map.legend.title,凡例
 tutorial.region_map.legend.body,地図の印と色の意味は、ここで確かめられます。
 tutorial.lab_bench.title,実験台
@@ -7646,10 +7646,10 @@ tutorial.research_jobs.title,研究所の作業
 tutorial.research_jobs.about.title,研究所の作業
 tutorial.research_jobs.about.body,日をまたぐ実験・調査・パイロットの運転の [b]進み具合[/b] を、ここで見られます。
 tutorial.research_jobs.list.title,作業の一覧
-tutorial.research_jobs.list.body,終わる日と費用が並びます。途中で取り消すこともできます。
+tutorial.research_jobs.list.body,使う実験台と、始めた日・終わる見込みの日が並びます。途中で取り消すこともできます。
 tutorial.location.title,立地
-tutorial.location.stage.title,段階を選ぶ
-tutorial.location.stage.body,原料・前処理・精製など、工程の段階を選びます。
+tutorial.location.stage.title,研究の前と後を比べる
+tutorial.location.stage.body,[b]研究前[/b] と [b]研究後[/b] を切り替えると、研究で製法が変わったとき、いちばん安い場所がどう変わるかを比べられます。
 tutorial.location.sites.title,候補地
 tutorial.location.sites.body,候補地ごとに、原料・燃料・輸送の費用を比べます。
 tutorial.location.total.title,合計
@@ -7663,7 +7663,7 @@ tutorial.factories.detail.title,工場の詳細
 tutorial.factories.detail.body,原料・燃料・製品の量が出ます。止まっているときは、その [b]理由[/b] も出ます。
 tutorial.transport.title,交通の欄
 tutorial.transport.kind.title,交通の種類
-tutorial.transport.kind.body,道路・鉄道・水路・配管などから選びます。
+tutorial.transport.kind.body,[b]パイプライン[/b] と [b]馬車軌道[/b] から選びます。
 tutorial.transport.start.title,起点
 tutorial.transport.start.body,地図の上で起点を押します。
 tutorial.transport.end.title,終点
