@@ -367,6 +367,7 @@ func _build_bench(parent: Control) -> void:
 	_compact(_button(controls, tr("lab_bench.build_bench.button_2"), func(): perform({"Mix": {"vessel": selected_id}}), false, "MixButton"))
 	_compact(_button(controls, tr("lab_bench.build_bench.button_3"), func(): perform({"Observe": {"vessel": selected_id}}), false, "ObserveButton"))
 	var scroll := _scroll(content)
+	scroll.name = "VesselScroll"
 	_cards = GridContainer.new()
 	_cards.name = "VesselCards"
 	_cards.columns = 2

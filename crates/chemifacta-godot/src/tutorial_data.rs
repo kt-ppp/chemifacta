@@ -11,11 +11,16 @@ const FIRST: &str = include_str!("../../../data/tutorial/first.toml");
 const SCREEN_TUTORIALS: &str = include_str!("../../../data/tutorial/screen_tutorials.toml");
 
 /// Named game-state conditions `tutorial_manager.gd` evaluates.
-const CHECKS: [&str; 4] = [
+const CHECKS: [&str; 9] = [
     "research_requested",
     "research_finished",
     "notebook_record",
     "has_record",
+    "survey_requested",
+    "survey_received",
+    "forest_site",
+    "works_built",
+    "day_advanced",
 ];
 /// The advisor's groups, in the design's order.
 const GROUPS: [&str; 6] = ["lab", "notebook", "works", "map", "market", "screen"];
@@ -47,6 +52,8 @@ struct Task {
 struct Step {
     kind: String,
     title: String,
+    /// A task card may do without one.
+    #[serde(default)]
     body: String,
     #[serde(default)]
     target: String,
@@ -54,6 +61,11 @@ struct Step {
     advance: String,
     /// Absent: the tutorial's screen. Empty: any screen.
     screen: Option<String>,
+    /// While `needs` is not shown, `via` is framed instead of the target.
+    #[serde(default)]
+    needs: String,
+    #[serde(default)]
+    via: String,
     #[serde(default, rename(deserialize = "task"))]
     tasks: Vec<Task>,
 }
@@ -71,6 +83,9 @@ struct Tutorial {
     dot: String,
     #[serde(default)]
     available: String,
+    /// Offered only while this is shown on its screen.
+    #[serde(default)]
+    shows: String,
     #[serde(rename(deserialize = "step"))]
     steps: Vec<Step>,
 }
@@ -105,6 +120,7 @@ fn condition(text: &str, screens: &BTreeSet<&str>) -> bool {
         None => [
             "next",
             "press",
+            "seen",
             "camera_rotate",
             "camera_zoom",
             "camera_pan",
@@ -157,8 +173,12 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
         )?;
         check(!t.steps.is_empty(), || format!("{at}: no steps"))?;
         for step in &t.steps {
-            check(key(&step.title) && key(&step.body), || {
+            let bodyless = step.kind == "task" && step.body.is_empty();
+            check(key(&step.title) && (bodyless || key(&step.body)), || {
                 format!("{at}: step text is not a key")
+            })?;
+            check(step.needs.is_empty() == step.via.is_empty(), || {
+                format!("{at}: needs and via go together")
             })?;
             check(
                 step.screen
@@ -182,17 +202,19 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
                 check(step.tasks.is_empty(), || {
                     format!("{at}: tasks outside a task card")
                 })?;
-                check(condition(&step.advance, &ids), || {
-                    format!("{at}: unknown advance")
-                })?;
+                check(
+                    step.advance != "seen" && condition(&step.advance, &ids),
+                    || format!("{at}: unknown advance"),
+                )?;
             }
             for task in &step.tasks {
                 check(key(&task.text), || format!("{at}: task text is not a key"))?;
                 check(task.done != "next" && condition(&task.done, &ids), || {
                     format!("{at}: unknown task condition")
                 })?;
-                check(task.done != "press" || !task.target.is_empty(), || {
-                    format!("{at}: a press task needs a target")
+                let pointed = matches!(task.done.as_str(), "press" | "seen");
+                check(!pointed || !task.target.is_empty(), || {
+                    format!("{at}: a press or seen task needs a target")
                 })?;
             }
         }
@@ -232,7 +254,23 @@ mod tests {
             .filter(|t| t.list == "first")
             .map(|t| t.id.as_str())
             .collect();
-        assert_eq!(first, ["first_camera", "first_lab", "first_experiment"]);
+        assert_eq!(
+            first,
+            [
+                "first_camera",
+                "first_lab",
+                "first_experiment",
+                "first_records",
+                "first_split",
+                "first_survey",
+                "first_build",
+                "first_warehouse",
+                "first_ledger",
+                "first_orders",
+                "first_planet",
+            ]
+        );
+        assert_eq!(data.tutorials.len() - first.len(), 12);
         let json = serde_json::to_value(&data).unwrap();
         assert_eq!(
             json["tutorials"][0]["steps"][1]["tasks"][0]["done"],
@@ -255,6 +293,8 @@ mod tests {
             "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"check:nothing\"",
             "kind = \"center\"\nadvance = \"press\"",
             "kind = \"task\"",
+            "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"press\"\nneeds = \"C\"",
+            "kind = \"task\"\n[[tutorial.step.task]]\ntext = \"tutorial.a\"\ndone = \"seen\"",
         ] {
             assert!(load(SCREENS, &[&tutorial(step)]).is_err(), "{step}");
         }

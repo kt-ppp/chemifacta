@@ -11,10 +11,13 @@ signal state_changed
 const Overlay = preload("res://scripts/tutorial_overlay.gd")
 const SETTINGS_PATH := "user://tutorial.cfg"
 const GROUPS := ["lab", "notebook", "works", "map", "market", "screen"]
-## Layers that cover the whole screen; the tutorial waits until they close.
-const MODAL_LAYERS := ["GuidePanelLayer", "ResearchJobsLayer"]
+## 「研究所の作業」 covers the whole screen: only its own tutorial shows over it.
+const JOBS_LAYER := "ResearchJobsLayer"
+const JOBS_SCREEN := "research_jobs"
 ## Frames between looks at the screen and the buttons.
 const LOOK_EVERY := 6
+## A "seen" task is done once its target has been in view this long.
+const SEEN_MSEC := 1500
 
 ## 「チュートリアルを表示する」.
 var enabled := true
@@ -41,15 +44,25 @@ var advisor_open := false
 var screen_id := ""
 var overlay: CanvasLayer
 var task_done: Dictionary = {}
+## The frame is on a step's `via`, on the way to its target: no balloon there.
+var on_the_way := false
 var _dismissed: Dictionary = {}
 var _baseline: Dictionary = {}
 ## Replayed steps only advance on a change (the player is often already there).
 var _edge: Dictionary = {}
 var _target: Control
 var _target_path := ""
+var _pressed_target: Control
 var _pressed_source: Object
 var _pressed_signal := ""
+## The game as it was when the step was entered, for the checks that wait for
+## something new.
 var _records := 0
+var _jobs_before := 0
+var _surveys_before := 0
+var _reports_before := 0
+var _works_before := 0
+var _day_before := 0
 var _frame := 0
 var _seen_scene: Node
 var _session: Object
@@ -277,6 +290,11 @@ func _enter_step() -> void:
 	_target_path = ""
 	_scrolled = false
 	_records = record_count()
+	_jobs_before = _jobs()
+	_surveys_before = _surveys()
+	_reports_before = _reports()
+	_works_before = _logging_camps()
+	_day_before = _day()
 	overlay.step_changed()
 
 
@@ -299,9 +317,6 @@ func game_scene() -> Node:
 	var scene := get_tree().current_scene
 	if scene == null or not scene.is_inside_tree() or scene.scene_file_path.ends_with("title.tscn"):
 		return null
-	for layer in MODAL_LAYERS:
-		if scene.get_node_or_null(layer) != null:
-			return null
 	return scene
 
 
@@ -324,7 +339,12 @@ func _process(_delta: float) -> void:
 	if look:
 		_seen_scene = scene
 		_look(scene)
-	_choose()
+	_choose(scene, look)
+	if scene.get_node_or_null(JOBS_LAYER) != null and (active_id.is_empty()
+			or step_screen(current_step()) != JOBS_SCREEN):
+		_disconnect_press()
+		overlay.hide_all()
+		return
 	if not active_id.is_empty():
 		_watch(scene, look)
 	overlay.present(scene)
@@ -341,20 +361,22 @@ func _look(scene: Node) -> void:
 			save_progress()
 	if changed and not replay and enabled and next_first().is_empty():
 		# The tutorial of the screen just opened comes first.
-		var here := _screen_tutorial(found)
+		var here := _screen_tutorial(scene, found)
 		if not here.is_empty() and here != active_id:
 			start(here, false)
 
 
-func _screen_tutorial(screen: String) -> String:
+func _screen_tutorial(scene: Node, screen: String) -> String:
 	for tutorial: Dictionary in tutorials:
 		if tutorial.list == "screen" and str(tutorial.screen) == screen and not done.has(tutorial.id) \
 				and not _dismissed.has(tutorial.id) and is_available(tutorial):
-			return tutorial.id
+			var shows := str(tutorial.get("shows", ""))
+			if shows.is_empty() or resolve(scene, shows) != null:
+				return tutorial.id
 	return ""
 
 
-func _choose() -> void:
+func _choose(scene: Node, look: bool) -> void:
 	if not active_id.is_empty() and replay:
 		return
 	if not enabled:
@@ -364,8 +386,8 @@ func _choose() -> void:
 		if active_id != first:
 			start(first, false)
 		return
-	if active_id.is_empty():
-		var here := _screen_tutorial(screen_id)
+	if active_id.is_empty() and look:
+		var here := _screen_tutorial(scene, screen_id)
 		if not here.is_empty():
 			start(here, false)
 	if not active_id.is_empty() and str(_by_id[active_id].get("screen", "")) == screen_id:
@@ -383,7 +405,8 @@ func _watch(scene: Node, look: bool) -> void:
 		var tasks: Array = step.tasks
 		var all := true
 		for index in range(tasks.size()):
-			if not task_done.has(index) and _holds(str(tasks[index].done), "task%d" % index, scene, look):
+			if not task_done.has(index) and _holds(str(tasks[index].done), "task%d" % index, scene, look,
+					str(tasks[index].get("target", ""))):
 				task_done[index] = true
 			all = all and task_done.has(index)
 		# The frame follows the first thing still to do.
@@ -397,8 +420,13 @@ func _watch(scene: Node, look: bool) -> void:
 			advance()
 		return
 	var target := str(step.get("target", ""))
+	on_the_way = false
+	var needs := str(step.get("needs", ""))
 	if not here:
 		_follow(scene, _opener(scene, wanted), "", look)
+	elif not needs.is_empty() and resolve(scene, needs) == null:
+		on_the_way = true
+		_follow(scene, str(step.via), "", look)
 	else:
 		_follow(scene, target, str(step.advance), look)
 	var advance_on := str(step.advance)
@@ -422,7 +450,9 @@ func _opener(scene: Node, screen: String) -> String:
 	return ""
 
 
-func _holds(condition: String, slot: String, scene: Node, look: bool) -> bool:
+func _holds(condition: String, slot: String, scene: Node, look: bool, target: String = "") -> bool:
+	if condition == "seen":
+		return _seen_long_enough(slot, scene, target)
 	if condition.begins_with("camera_"):
 		return screen_id == "region" and _camera_moved(condition, slot, scene)
 	var value := false
@@ -439,6 +469,17 @@ func _holds(condition: String, slot: String, scene: Node, look: bool) -> bool:
 	if not value:
 		_edge[slot] = true
 	return value and _edge.has(slot)
+
+
+## The first of the alternatives has been in view for SEEN_MSEC.
+func _seen_long_enough(slot: String, scene: Node, target: String) -> bool:
+	var control := resolve(scene, target.get_slice("|", 0))
+	if control == null or not overlay.in_view(control):
+		_baseline.erase(slot)
+		return false
+	if not _baseline.has(slot):
+		_baseline[slot] = Time.get_ticks_msec()
+	return Time.get_ticks_msec() - int(_baseline[slot]) >= SEEN_MSEC
 
 
 func _camera_moved(condition: String, slot: String, scene: Node) -> bool:
@@ -464,13 +505,24 @@ func _camera_moved(condition: String, slot: String, scene: Node) -> bool:
 func _check(check_name: String) -> bool:
 	match check_name:
 		"research_requested":
-			return _jobs() > 0
+			# A job queued, or (RT2) done on the spot and recorded.
+			return _jobs() > _jobs_before or record_count() > _records
 		"research_finished":
 			return _jobs() == 0
 		"notebook_record":
 			return record_count() > _records
 		"has_record":
 			return record_count() > 0
+		"survey_requested":
+			return _surveys() > _surveys_before or _reports() > _reports_before
+		"survey_received":
+			return _reports() > _reports_before
+		"forest_site":
+			return _forest_selected()
+		"works_built":
+			return _logging_camps() > _works_before
+		"day_advanced":
+			return _day() > _day_before
 	return false
 
 
@@ -480,6 +532,46 @@ func _jobs() -> int:
 		return 0
 	var research: Dictionary = sandbox.call("research_state")
 	return int(research.get("running_count", 0)) + int(research.get("waiting_count", 0))
+
+
+func _region() -> Node:
+	var region := get_node_or_null("/root/RegionWorkspace")
+	return region if region != null and region.get("session") != null and _sandbox() != null \
+			and _sandbox().get("session") != null else null
+
+
+func _surveys() -> int:
+	var region := _region()
+	return (region.dto.get("pending_surveys", []) as Array).size() if region != null else 0
+
+
+func _reports() -> int:
+	var region := _region()
+	return (region.dto.get("knowledge", []) as Array).size() if region != null else 0
+
+
+func _forest_selected() -> bool:
+	var region := _region()
+	if region == null:
+		return false
+	var at: Vector2 = region.selected
+	var site: Dictionary = _sandbox().session.call("works_site_in", region.session, region.region,
+		roundi(at.x), roundi(at.y))
+	return bool(site.get("ok", false)) and bool(site.get("forest", false))
+
+
+func _logging_camps() -> int:
+	var region := _region()
+	if region == null:
+		return 0
+	var read: Dictionary = _sandbox().session.call("works_in", region.session, region.region)
+	return (read.get("works", []) as Array).filter(
+		func(works: Dictionary): return str(works.get("kind", "")) == "logging_camp").size()
+
+
+func _day() -> int:
+	var sandbox := _sandbox()
+	return int(sandbox.call("state").get("day", 0)) if sandbox != null and sandbox.get("session") != null else 0
 
 
 func record_count() -> int:
@@ -508,11 +600,14 @@ func detect_screen(scene: Node) -> String:
 
 
 ## The shown control named `path` under `scene`: a node name, "Parent/Child"
-## for one inside another; `*` matches any text (the first shown one).
+## for one inside another; `*` matches any text (the first shown one); "A|B"
+## takes the first of the alternatives that is shown.
 func resolve(scene: Node, path: String) -> Control:
-	if path.is_empty():
-		return null
-	return _find(scene, path.split("/"), 0) as Control
+	for alternative in path.split("|", false):
+		var found := _find(scene, alternative.split("/"), 0) as Control
+		if found != null:
+			return found
+	return null
 
 
 func _find(node: Node, parts: PackedStringArray, index: int) -> Node:
@@ -554,7 +649,7 @@ func _follow(scene: Node, path: String, advance_on: String, look: bool) -> void:
 		if found != null and not _scrolled:
 			_scrolled = true
 			_reveal.call_deferred(found)
-	if is_instance_valid(_target) and advance_on == "press" and _pressed_source != _target:
+	if is_instance_valid(_target) and advance_on == "press" and _pressed_target != _target:
 		_connect_press(_target)
 
 
@@ -570,17 +665,20 @@ func _reveal(control: Control) -> void:
 
 func _connect_press(control: Control) -> void:
 	_disconnect_press()
+	_pressed_target = control
 	_pressed_source = control
 	if control is OptionButton:
-		_pressed_signal = "item_selected"
+		# Choosing the item already chosen counts too: the popup tells.
+		_pressed_source = (control as OptionButton).get_popup()
+		_pressed_signal = "index_pressed"
 	elif control is MenuButton:
 		_pressed_signal = "about_to_popup"
 	elif control is BaseButton:
 		_pressed_signal = "pressed"
 	else:
 		_pressed_signal = "gui_input"
-	control.connect(_pressed_signal, _on_target_input if _pressed_signal == "gui_input" else (
-		_on_target_choice if _pressed_signal == "item_selected" else _on_target_pressed))
+	_pressed_source.connect(_pressed_signal, _on_target_input if _pressed_signal == "gui_input" else (
+		_on_target_choice if _pressed_signal == "index_pressed" else _on_target_pressed))
 
 
 func _disconnect_press() -> void:
@@ -589,6 +687,7 @@ func _disconnect_press() -> void:
 			var callable: Callable = connection.callable
 			if callable.get_object() == self:
 				_pressed_source.disconnect(_pressed_signal, callable)
+	_pressed_target = null
 	_pressed_source = null
 	_pressed_signal = ""
 

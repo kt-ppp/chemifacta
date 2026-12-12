@@ -2221,21 +2221,6 @@ regional_inventory.purification.none,鹹水を精製していません。
 research_notebook.parameter_name.lime_milk,石灰乳の濃さ
 research_notebook.parameter_name.lime_tanks,石灰の段の槽の数
 research_notebook.parameter_name.lime_residence,石灰の段の滞留時間
-sandbox_bar.navigation.guide,手引き
-guide_panel.title,はじめの手引き
-guide_panel.close,閉じる
-guide_panel.section_1.heading,最初の目標
-guide_panel.section_1.body,「発注」の画面で依頼を受けると、期限と報酬が決まります。まずは塩商組合の「苦みのない塩」から始めるとよいでしょう。
-guide_panel.section_2.heading,実験台で作る
-guide_panel.section_2.body,湖の鹹水を加熱して水を減らすと、結晶が出てきます。どこで加熱をやめ、どうろ過し、どう洗うかで、結晶の純度が変わります。測定で純度を確かめてから納品します。
-guide_panel.section_3.heading,記録して比べる
-guide_panel.section_3.body,実験の条件と測定値は研究ノートに残せます。条件を変えて比べ、主張・事前の予測・再現を重ねると、知識の段階が上がります。
-guide_panel.section_4.heading,工場を建てる
-guide_panel.section_4.body,多くの量が要る依頼には工場が要ります。「立地」で製法と場所ごとの費用を比べ、「この場所に建てる」で建てます。資金が足りなければ「帳簿」で借りられます。
-guide_panel.section_5.heading,時間を進める
-guide_panel.section_5.body,上の ▶ で日が進みます。工場・輸送・市場は、表示していない地域でも動き続けます。
-guide_panel.section_6.heading,操作に慣れるには
-guide_panel.section_6.body,タイトル画面の「自由実験」では、資金や期限を気にせず実験台を試せます。
 regional_inventory.refresh.trace_streams,微量の成分（0.01 kg/日 未満）：%d 種
 regional_inventory.species.h2o,水（H₂O）
 regional_inventory.species.co2,二酸化炭素（CO₂）
@@ -7536,43 +7521,180 @@ tutorial.ui.understood,わかった
 tutorial.ui.advisor,アドバイザー
 tutorial.ui.advisor_button,？
 tutorial.ui.show_tutorial,チュートリアルを表示する
-tutorial.ui.settings,設定（仮）
+tutorial.ui.settings,設定
 tutorial.ui.settings_close,閉じる
+research_work.window.close,閉じる
 tutorial.group.lab,研究所と実験台
 tutorial.group.notebook,研究ノートと分析
 tutorial.group.works,工場と生産
 tutorial.group.map,地図・地域・物流
 tutorial.group.market,市場と特別発注
 tutorial.group.screen,画面と操作
-tutorial.first_camera.title,地図の見方（仮）
-tutorial.first_camera.welcome.title,CHEMIFACTA へようこそ（仮）
-tutorial.first_camera.welcome.body,研究機関のある地域です。[b]実験で物質を調べ、工場で作り、売って[/b]研究を広げます。（仮）
-tutorial.first_camera.move.title,カメラを動かす（仮）
-tutorial.first_camera.move.body,3D の地図の上で操作します。[b]左ドラッグ[/b]で移動、[b]右ドラッグ[/b]で回転、[b]ホイール[/b]で拡大と縮小です。（仮）
-tutorial.first_camera.move.pan,左ドラッグで地図を動かす（仮）
-tutorial.first_camera.move.rotate,右ドラッグで向きを変える（仮）
-tutorial.first_camera.move.zoom,ホイールで拡大・縮小する（仮）
-tutorial.first_lab.title,実験台を開く（仮）
-tutorial.first_lab.open.title,実験台を開く（仮）
-tutorial.first_lab.open.body,上の帯の[b]「実験台」[/b]を押してください。（仮）
-tutorial.first_experiment.title,最初の実験（仮）
-tutorial.first_experiment.sample.title,試料を選ぶ（仮）
-tutorial.first_experiment.sample.body,左の試薬棚の[b]試料[/b]を押して選びます。（仮）
-tutorial.first_experiment.observe.title,観察する（仮）
-tutorial.first_experiment.observe.body,[b]「観察」[/b]を押すと、右の下書きの手順に入ります。（仮）
-tutorial.first_experiment.request.title,研究を依頼する（仮）
-tutorial.first_experiment.request.body,下書きの手順は、[b]「依頼する」[/b]で実行されます。（仮）
-tutorial.first_experiment.result.title,結果を確かめる（仮）
-tutorial.first_experiment.result.body,研究が終わると、結果が[b]研究ノート[/b]に残ります。（仮）
-tutorial.first_experiment.result.wait,時間を進めて研究を終える（仮）
-tutorial.first_experiment.result.notebook,研究ノートを開く（仮）
-tutorial.notebook.title,研究ノートの使い方（仮）
-tutorial.notebook.detail.title,記録の中身（仮）
-tutorial.notebook.detail.body,選んだ記録の[b]条件と測定値[/b]は、ここに出ます。（仮）
-tutorial.notebook.graph.title,記録を比べる（仮）
-tutorial.notebook.graph.body,グラフで[b]複数の記録[/b]を比べられます。（仮）
-tutorial.orders.title,特別発注（仮）
-tutorial.orders.list.title,発注の一覧（仮）
-tutorial.orders.list.body,届いた発注はここに並びます。[b]受けなくても[/b]ゲームは進みます。（仮）
-tutorial.orders.free.title,受けるかは自由（仮）
-tutorial.orders.free.body,条件に合う品を[b]期限まで[/b]に納めると、報酬を受け取れます。（仮）
+tutorial.first_camera.title,地図の見方
+tutorial.first_camera.welcome.title,CHEMIFACTA へようこそ
+tutorial.first_camera.welcome.body,あなたは、この地域に新しくできた研究所の運営を任されました。物質を調べて製法を見つけ、工場と物流で地域を発展させていきます。まず、地図の動かし方から始めましょう。
+tutorial.first_camera.move.title,カメラを動かす
+tutorial.first_camera.move.body,3D の地図の上で操作します。[b]左ドラッグ[/b]か [b]WASD[/b] で移動、[b]右ドラッグ[/b]か [b]Q・E[/b] で回転、[b]ホイール[/b]で拡大と縮小です。
+tutorial.first_camera.move.task1,地図を動かす
+tutorial.first_camera.move.task2,向きを変える
+tutorial.first_camera.move.task3,拡大・縮小する
+tutorial.first_lab.title,実験台を開く
+tutorial.first_lab.open.title,実験台を開く
+tutorial.first_lab.open.body,研究は実験台から始まります。上の帯の [b]実験台[/b] を押してください。
+tutorial.first_experiment.title,最初の実験
+tutorial.first_experiment.sample.title,試料を選ぶ
+tutorial.first_experiment.sample.body,左の試薬棚に、調べる試料が並んでいます。[b]試料[/b] を押して選んでください。
+tutorial.first_experiment.observe.title,観察する
+tutorial.first_experiment.observe.body,まず目で見てみましょう。[b]観察[/b] を押すと、色・濁り・沈殿を見る操作が下書きに入ります。
+tutorial.first_experiment.request.title,実行する
+tutorial.first_experiment.request.body,操作は右の [b]下書きの手順[/b] にたまります。[b]実行する[/b] を押すと、その場で結果が出ます。加熱や乾燥のように時間を置く操作があるときだけ [b]依頼する[/b] になり、研究所が日数をかけて行います。
+tutorial.first_experiment.result.title,結果を見る
+tutorial.first_experiment.result.body,結果は [b]研究ノート[/b] に記録されます。上の帯の [b]研究ノート[/b] を開いてください。
+tutorial.first_experiment.result.task1,実験を実行する
+tutorial.first_experiment.result.task2,研究ノートを開く
+tutorial.first_records.title,記録を読む
+tutorial.first_records.record.title,記録を選ぶ
+tutorial.first_records.record.body,行を押すと、その実験の条件・観察・測定値が出ます。
+tutorial.first_records.detail.title,詳しく読む
+tutorial.first_records.detail.body,測定値には、器具の精度による [b]誤差[/b] が付いています。同じ条件でくり返すと、結果がどれだけそろうかを確かめられます。
+tutorial.first_split.title,試料を分ける
+tutorial.first_split.source.title,移す元を選ぶ
+tutorial.first_split.source.body,[b]移す・量る[/b] のタブで、移す元に試料の容器を選びます。
+tutorial.first_split.destination.title,移す先を選ぶ
+tutorial.first_split.destination.body,移す先に、空いているビーカーを選びます。
+tutorial.first_split.transfer.title,移す
+tutorial.first_split.transfer.body,量を決めて [b]指定量を移す[/b] を押します。
+tutorial.first_split.request.title,実行する
+tutorial.first_split.request.body,[b]実行する[/b] を押すと、すぐに分け終わります。分けた試料に別々の試薬を加えると、違いを比べられます。
+tutorial.first_split.done.title,試料を分ける
+tutorial.first_split.done.task1,試料をビーカーへ移す
+tutorial.first_survey.title,地域を調べる
+tutorial.first_survey.map.title,地図を開く
+tutorial.first_survey.map.body,上の帯の [b]地図[/b] を押してください。地域を真上から見た地図です。
+tutorial.first_survey.point.title,地点を選ぶ
+tutorial.first_survey.point.body,調べたい場所を地図の上で押します。
+tutorial.first_survey.sample.title,試料を採る
+tutorial.first_survey.sample.body,右の欄の [b]試料を採取[/b] を押すと、研究所の人が現地へ行き、その場所の試料を採って調べます。日数がかかるので、時間を進めて報告を待ちましょう。
+tutorial.first_survey.sample.task1,試料の採取を頼む
+tutorial.first_survey.sample.task2,報告を受け取る
+tutorial.first_build.title,建てる（伐採所）
+tutorial.first_build.point.title,地点を選ぶ
+tutorial.first_build.point.body,森のある地点を地図の上で押します。
+tutorial.first_build.kind.title,施設を選ぶ
+tutorial.first_build.kind.body,右の欄で [b]伐採所[/b] を選びます。木材は、炭焼き窯の燃料などの原料になります。
+tutorial.first_build.build.title,建てる
+tutorial.first_build.build.body,費用と、1 日に採れる量を確かめて、[b]建てる[/b] を押します。
+tutorial.first_warehouse.title,倉庫を見る
+tutorial.first_warehouse.wood.title,倉庫を見る
+tutorial.first_warehouse.wood.body,採れた物は地域の倉庫に入ります。時間を進めてから、右の欄の [b]倉庫[/b] で木材が増えているのを確かめてください。倉庫の物は、同じ地域の工場が原料として使います。
+tutorial.first_warehouse.wood.task1,時間を進める
+tutorial.first_warehouse.wood.task2,倉庫の木材を確かめる
+tutorial.first_ledger.title,収支を見る
+tutorial.first_ledger.open.title,帳簿を開く
+tutorial.first_ledger.open.body,上の帯の [b]帳簿[/b] を押してください。
+tutorial.first_ledger.read.title,帳簿を読む
+tutorial.first_ledger.read.body,試薬代・燃料・運賃・売上が日ごとに並びます。資金が減り続けていないか、ここで確かめます。
+tutorial.first_orders.title,特別発注
+tutorial.first_orders.open.title,発注を開く
+tutorial.first_orders.open.body,上の帯の [b]発注[/b] を押してください。
+tutorial.first_orders.about.title,特別発注とは
+tutorial.first_orders.about.body,都市や商人が、物質を [b]品質・量・期限[/b] つきで求めてきます。受けるかどうかは自由です。納めれば資金や評判が得られます。作り方は決まっていません。自分で見つけた方法で応えてください。
+tutorial.first_planet.title,惑星を見る
+tutorial.first_planet.open.title,惑星の地図を開く
+tutorial.first_planet.open.body,上の帯の [b]惑星[/b] を押してください。
+tutorial.first_planet.regions.title,ほかの地域
+tutorial.first_planet.regions.body,地域ごとに、地質・気候・資源・都市が違います。[b]調査隊[/b] を送り、研究支所や工場の用地を置けます。
+tutorial.first_planet.end.title,はじめの手順はここまで
+tutorial.first_planet.end.body,ここからは、自由に研究と工業を進めてください。画面を初めて開いたときには、その画面の使い方が出ます。上の帯の [b]？[/b] から、いつでも読み返せます。
+tutorial.region.title,地域（3D）
+tutorial.region.point.title,地点を調べる
+tutorial.region.point.body,地図の地点を押すと、右の欄でその場所の [b]試料の採取[/b] や調査を頼めます。
+tutorial.region.focus.title,施設へ移動する
+tutorial.region.focus.body,このボタンで、地図が施設の場所へ動きます。
+tutorial.region.open.title,施設を開く
+tutorial.region.open.body,施設の画面で、装置の配置や運転を調べられます。
+tutorial.region_map.title,地図
+tutorial.region_map.modes.title,表示を切り替える
+tutorial.region_map.modes.body,地形・資源・水・交通など、地図に重ねる情報を切り替えます。
+tutorial.region_map.point.title,地点を選ぶ
+tutorial.region_map.point.body,地図を押すと、右の欄にその地点の情報と、建てられる施設が出ます。
+tutorial.region_map.legend.title,凡例
+tutorial.region_map.legend.body,地図の印と色の意味は、ここで確かめられます。
+tutorial.lab_bench.title,実験台
+tutorial.lab_bench.shelf.title,試薬棚
+tutorial.lab_bench.shelf.body,試料と試薬が並んでいます。押すと、その状態を確かめられます。
+tutorial.lab_bench.vessels.title,容器
+tutorial.lab_bench.vessels.body,容器の中身と温度が見えます。値は [b]おおよそ[/b] です。正確な値は計器で測ります。
+tutorial.lab_bench.operations.title,操作
+tutorial.lab_bench.operations.body,[b]移す・量る[/b]、[b]加熱・恒温[/b]、[b]測定[/b] のタブから操作を選びます。
+tutorial.lab_bench.draft.title,下書きの手順
+tutorial.lab_bench.draft.body,操作は下書きにたまります。その場で終わるものは [b]実行する[/b]、日をまたぐものは [b]依頼する[/b] で進めます。
+tutorial.lab_bench.log.title,この実験の記録
+tutorial.lab_bench.log.body,行った操作と観察が順に並びます。
+tutorial.lab_bench.screens.title,実験の画面
+tutorial.lab_bench.screens.body,冶金・窯業・電気化学など、分野ごとの [b]専用の実験の画面[/b] をここから開きます。
+tutorial.notebook.title,研究ノート
+tutorial.notebook.detail.title,記録の詳細
+tutorial.notebook.detail.body,条件・観察・測定値と、その [b]誤差[/b] が出ます。
+tutorial.notebook.graph.title,比べる
+tutorial.notebook.graph.body,条件を変えた実験を並べて、グラフで比べられます。
+tutorial.notebook.claims.title,わかったことを記録する
+tutorial.notebook.claims.body,実験からわかったことを書き、どの実験が根拠かを結び付けます。
+tutorial.notebook.incidents.title,事故の記録
+tutorial.notebook.incidents.body,工場や研究所で起きた事故と、原因の手がかりが残ります。
+tutorial.research_jobs.title,研究所の作業
+tutorial.research_jobs.about.title,研究所の作業
+tutorial.research_jobs.about.body,日をまたぐ実験・調査・パイロットの運転の [b]進み具合[/b] を、ここで見られます。
+tutorial.research_jobs.list.title,作業の一覧
+tutorial.research_jobs.list.body,終わる日と費用が並びます。途中で取り消すこともできます。
+tutorial.location.title,立地
+tutorial.location.stage.title,段階を選ぶ
+tutorial.location.stage.body,原料・前処理・精製など、工程の段階を選びます。
+tutorial.location.sites.title,候補地
+tutorial.location.sites.body,候補地ごとに、原料・燃料・輸送の費用を比べます。
+tutorial.location.total.title,合計
+tutorial.location.total.body,1 日あたりの費用の合計です。いちばん安い所に枠が付きます。
+tutorial.location.build.title,建てる
+tutorial.location.build.body,比べた場所に、そのまま工場を建てられます。
+tutorial.factories.title,工場の欄
+tutorial.factories.list.title,工場の一覧
+tutorial.factories.list.body,この地域の工場が並びます。押すと詳しく出ます。
+tutorial.factories.detail.title,工場の詳細
+tutorial.factories.detail.body,原料・燃料・製品の量が出ます。止まっているときは、その [b]理由[/b] も出ます。
+tutorial.transport.title,交通の欄
+tutorial.transport.kind.title,交通の種類
+tutorial.transport.kind.body,道路・鉄道・水路・配管などから選びます。
+tutorial.transport.start.title,起点
+tutorial.transport.start.body,地図の上で起点を押します。
+tutorial.transport.end.title,終点
+tutorial.transport.end.body,地図の上で終点を押します。
+tutorial.transport.build.title,建設
+tutorial.transport.build.body,長さと費用を確かめて、建設します。
+tutorial.facility.title,施設
+tutorial.facility.place.title,装置を置く
+tutorial.facility.place.body,装置を選んで配置します。
+tutorial.facility.calculate.title,計算する
+tutorial.facility.calculate.body,配置した装置の、物質とエネルギーの流れを計算します。
+tutorial.facility.sell.title,売り先
+tutorial.facility.sell.body,製品の売り先と値段を確かめます。
+tutorial.orders.title,特別発注
+tutorial.orders.list.title,発注の一覧
+tutorial.orders.list.body,募集中の発注が並びます。
+tutorial.orders.accept.title,受注する
+tutorial.orders.accept.body,条件と期限を確かめて受けます。受けなくても構いません。
+tutorial.orders.submit.title,納める
+tutorial.orders.submit.body,条件を満たす物ができたら、ここから納めます。
+tutorial.ledger.title,帳簿
+tutorial.ledger.entries.title,帳簿
+tutorial.ledger.entries.body,日ごとの収入と支出です。
+tutorial.ledger.loans.title,借入れ
+tutorial.ledger.loans.body,借入れの残りと、返済の予定です。
+tutorial.planet.title,惑星
+tutorial.planet.region.title,地域を選ぶ
+tutorial.planet.region.body,惑星の地図で地域を押すと、地質・気候・都市の概要が出ます。
+tutorial.planet.expedition.title,調査隊を送る
+tutorial.planet.expedition.body,まだよく知らない地域へ調査隊を送ります。[b]日数と費用[/b] がかかります。
+tutorial.planet.base.title,拠点を置く
+tutorial.planet.base.body,研究支所・パイロット拠点・工場用地を置けます。
+tutorial.planet.ship.title,物を送る
+tutorial.planet.ship.body,地域の間で物や試料を送ります。運ぶ日数と運賃がかかります。

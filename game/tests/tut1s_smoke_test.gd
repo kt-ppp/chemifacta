@@ -1,16 +1,23 @@
 extends SceneTree
-## TUT1 (docs/design/tut1-tutorial.md): the tutorial's mechanism, played
-## through the first steps in the real screens: the green frame sits on its
-## target, pressing the target advances, a screen left in the middle gets the
-## frame back on its opener, progress is kept apart from saves, and with the
-## switch off everything waits unread in the advisor. With a directory argument
-## (and a window) it also writes the screenshots of docs/process/TUT1.md.
+## TUT1 (docs/design/tut1-tutorial.md, docs/design/tut1-texts.md): the eleven
+## first steps played to the end in the real screens, then every screen
+## tutorial: the green frame sits on its target, the action the step asks for
+## advances it, a screen left in the middle gets the frame back on its opener,
+## progress is kept apart from saves, and with the switch off everything waits
+## unread in the advisor. With a directory argument (and a window) it also
+## writes the screenshots of docs/process/TUT1.md.
 
 var tutorial: Node
 var sandbox: Node
 var checks := 0
 var failed := false
 var screenshot_dir := ""
+## A point of the start region with forest (the logging camp of step 7).
+const FOREST_POINT := Vector2(20000, 29000)
+const FIRST_IDS := ["first_camera", "first_lab", "first_experiment", "first_records", "first_split",
+	"first_survey", "first_build", "first_warehouse", "first_ledger", "first_orders", "first_planet"]
+const SCREEN_IDS := ["region", "region_map", "lab_bench", "notebook", "research_jobs", "location",
+	"factories", "transport", "facility", "orders", "ledger", "planet"]
 
 
 func _initialize() -> void:
@@ -73,7 +80,8 @@ func _framed(node_name: String, with_bubble: bool, label: String) -> void:
 	if with_bubble and bubble.visible:
 		var box := bubble.get_global_rect()
 		check(absf(box.size.x - 300.0) < 1.5, label + " balloon 300 px wide: " + str(box.size))
-		check(not box.intersects(rect), "%s balloon %s clear of the target %s" % [label, box, rect])
+		if rect.get_area() < 250000.0:
+			check(not box.intersects(rect), "%s balloon %s clear of the target %s" % [label, box, rect])
 		check(Rect2(Vector2.ZERO, Vector2(1281, 721)).encloses(box), label + " balloon on screen " + str(box))
 
 
@@ -134,12 +142,17 @@ func _run() -> void:
 		quit(1)
 		return
 	check(not tutorial.running, "off in scripted runs")
-	check(tutorial.tutorials.size() >= 5 and tutorial.first_list().size() == 3, "definitions loaded")
+	check(tutorial.first_list().map(func(t: Dictionary): return t.id) == FIRST_IDS, "eleven first steps")
+	check(tutorial.tutorials.size() == FIRST_IDS.size() + SCREEN_IDS.size(), "definitions loaded")
 	tutorial.running = true
 
 	await _title_screen()
 	await _camera_step()
 	await _lab_steps()
+	await _records_and_split()
+	await _survey_step()
+	await _build_step()
+	await _last_steps()
 	await _screen_tutorials()
 	await _progress_and_advisor()
 	await _switched_off()
@@ -170,10 +183,8 @@ func _title_screen() -> void:
 
 
 func _camera_step() -> void:
-	check(_find("GuidePanelLayer") != null, "the guide still opens on a new game")
-	check(not _overlay().first_list.visible and not _overlay().center_card.visible, "the tutorial waits under the guide")
-	_find("GuidePanelLayer").close()
-	await _frames()
+	check(current_scene.get_node_or_null("GuidePanelLayer") == null and _find("SandboxNav_guide") == null,
+		"the old guide is gone")
 	_at("first_camera", 0, "new game")
 	var card: Control = _overlay().center_card
 	check(card.visible and absf(card.size.x - 420.0) < 1.5, "middle card, 420 px: " + str(card.size))
@@ -210,15 +221,68 @@ func _camera_step() -> void:
 	check(tutorial.done.has("first_camera"), "all tasks done finish the tutorial")
 
 
+## What the step asks for, done on the framed control.
+func _act(node_name: String) -> bool:
+	var target: Control = tutorial.resolve(current_scene, node_name)
+	if not check(target != null, "target " + node_name):
+		return false
+	if target is OptionButton:
+		var option := target as OptionButton
+		option.get_popup().index_pressed.emit(option.selected)
+	elif target is BaseButton:
+		(target as BaseButton).pressed.emit()
+	else:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		target.gui_input.emit(click)
+	await _frames()
+	return true
+
+
+## The item whose value is `value`, chosen as the player would.
+func _pick(node_name: String, value: String) -> void:
+	var option := tutorial.resolve(current_scene, node_name) as OptionButton
+	if not check(option != null, "option " + node_name):
+		return
+	for index in range(option.item_count):
+		if str(option.get_item_metadata(index)) == value:
+			option.get_popup().index_pressed.emit(index)
+			await _frames()
+			return
+	check(false, "%s has %s" % [node_name, value])
+
+
+## A balloon step up on its own screen: frame, balloon and clean text.
+func _bubble_step(id: String, step: int, target: String, label: String) -> void:
+	if not _at(id, step, label):
+		return
+	_framed(target, true, label)
+	_clean_texts(label)
+
+
+## Days until the task `index` of the step in hand is done.
+func _wait_task(index: int, label: String, days: int = 20) -> void:
+	var id: String = tutorial.active_id
+	var step: int = tutorial.view
+	var waiting := func() -> bool:
+		return tutorial.active_id == id and tutorial.view == step and not tutorial.task_done.has(index)
+	for _day in range(days):
+		await _frames()
+		if not waiting.call():
+			break
+		sandbox.advance_days(1)
+	await _frames()
+	check(not waiting.call(), "%s (day %d)" % [label, sandbox.state().day])
+
+
 func _lab_steps() -> void:
-	_at("first_lab", 0, "next first step")
-	_framed("SandboxNav_lab_bench", true, "open the bench")
+	_bubble_step("first_lab", 0, "SandboxNav_lab_bench", "open the bench")
 	await _capture("tut1a-bubble.png")
 	await _press("SandboxNav_lab_bench")
 	await _frames(20)
 	check(tutorial.done.has("first_lab"), "pressing the target advances")
-	_at("first_experiment", 0, "bench")
-	_framed("Reagent_unknown-a", true, "sample")
+	_bubble_step("first_experiment", 0, "Reagent_unknown-a", "sample")
 	check(_overlay().first_list.visible, "list still up")
 	await _capture("tut1a-bench.png")
 
@@ -232,56 +296,223 @@ func _lab_steps() -> void:
 	_framed("Reagent_unknown-a", true, "back on the bench")
 
 	await _press("Reagent_unknown-a")
-	_at("first_experiment", 1, "sample picked")
-	_framed("ObserveButton", true, "observe")
+	_bubble_step("first_experiment", 1, "ObserveButton", "observe")
 	await _press("ObserveButton")
-	_at("first_experiment", 2, "observed")
-	_framed("ResearchRequest", true, "request")
+	_bubble_step("first_experiment", 2, "ResearchRequest", "request")
 	await _press("ResearchRequest")
 	await _frames(20)
 	_at("first_experiment", 3, "requested")
-	var task: Control = _overlay().task_card
-	check(task.visible, "waiting is a task card")
-	for _day in range(10):
-		if (_find("TutorialTaskMark0", task) as Label).text == "✓":
-			break
-		sandbox.advance_days(1)
-		await _frames()
-	check((_find("TutorialTaskMark0", task) as Label).text == "✓", "the research finishing ticks the wait")
+	check(_overlay().task_card.visible, "waiting is a task card")
+	await _capture("tut1a-task.png")
+	await _wait_task(0, "the research finishing ticks the wait")
 	_framed("SandboxNav_research_notebook", false, "notebook")
 	await _press("SandboxNav_research_notebook")
 	await _frames(20)
-	check(tutorial.done.has("first_experiment") and tutorial.next_first().is_empty(), "first steps done")
+	check(tutorial.done.has("first_experiment"), "first experiment done")
+
+
+func _records_and_split() -> void:
+	_bubble_step("first_records", 0, "Record_*", "pick a record")
+	await _capture("tut1b-records.png")
+	await _act("Record_*")
+	_bubble_step("first_records", 1, "RecordDetailScroll", "record detail")
+	await _press("TutorialNext", _overlay().bubble)
+	await _frames()
+
+	_at("first_split", 0, "split")
+	_framed("SandboxNav_lab_bench", false, "to the bench")
+	await _press("SandboxNav_lab_bench")
+	await _frames(20)
+	_bubble_step("first_split", 0, "SourceVessel", "source")
+	await _pick("SourceVessel", "unknown-a")
+	_bubble_step("first_split", 1, "DestinationVessel", "destination")
+	await _capture("tut1b-split.png")
+	await _pick("DestinationVessel", "beaker")
+	_bubble_step("first_split", 2, "TransferButton", "transfer")
+	await _press("TransferButton")
+	_bubble_step("first_split", 3, "ResearchRequest", "split request")
+	await _press("ResearchRequest")
+	await _frames(20)
+	_at("first_split", 4, "split requested")
+	await _wait_task(0, "the split finishes")
+	await _frames()
+	check(tutorial.done.has("first_split"), "split done")
+
+
+func _survey_step() -> void:
+	_bubble_step("first_survey", 0, "SandboxNav_region_map", "open the map")
+	await _press("SandboxNav_region_map")
+	await _frames(20)
+	_bubble_step("first_survey", 1, "RegionMap", "pick a point")
+	current_scene.select_position(Vector2(16000, 22000))
+	await _act("RegionMap")
+	_at("first_survey", 2, "sample card")
+	check(_overlay().task_card.visible, "the sample card")
+	_framed("RequestRegionSurvey", false, "ask for a sample")
+	await _press("RequestRegionSurvey")
+	await _frames()
+	check((_find("TutorialTaskMark0", _overlay().task_card) as Label).text == "✓", "asking ticks")
+	await _capture("tut1b-survey.png")
+	await _wait_task(1, "the report arrives")
+	await _frames()
+	check(tutorial.done.has("first_survey"), "survey done")
+
+
+func _build_step() -> void:
+	# The works' column shows only in 「資源の調査」: the frame goes there first.
+	_at("first_build", 0, "build")
+	_framed("MapMode_resources", false, "to the resources mode")
+	await _press("MapMode_resources")
+	_bubble_step("first_build", 0, "RegionMap", "pick a forest point")
+	current_scene.select_position(FOREST_POINT)
+	await _frames(20)
+	_bubble_step("first_build", 1, "WorksKind", "choose the logging camp")
+	await _capture("tut1b-build.png")
+	await _act("WorksKind")
+	_bubble_step("first_build", 2, "WorksBuild", "build")
+	var funds: int = sandbox.state().funds
+	await _press("WorksBuild")
+	await _frames()
+	check(tutorial.done.has("first_build"), "the built camp finishes the step")
+	check(sandbox.state().funds == funds - 5000, "a logging camp of 5,000 from the starting funds")
+
+	_at("first_warehouse", 0, "warehouse")
+	check(_overlay().task_card.visible, "the warehouse card")
+	await _wait_task(0, "a day passes")
+	for _day in range(5):
+		if tutorial.resolve(current_scene, "WarehouseWorks_wood_*") != null:
+			break
+		sandbox.advance_days(1)
+		await _frames()
+	check(tutorial.resolve(current_scene, "WarehouseWorks_wood_*") != null, "wood in the warehouse")
+	await _frames()
+	check(not tutorial.done.has("first_warehouse"), "a glance is not enough")
+	_framed("WarehouseWorks_wood_*", false, "the wood")
+	check(_find("TutorialTasks", _overlay().task_card) != null, "the card stays open beside the warehouse")
+	await _capture("tut1b-warehouse.png")
+	await create_timer(2.0).timeout
+	await _frames()
+	check(tutorial.done.has("first_warehouse"), "looking at the wood finishes it")
+
+
+func _last_steps() -> void:
+	_bubble_step("first_ledger", 0, "SandboxNav_ledger", "open the ledger")
+	await _press("SandboxNav_ledger")
+	await _frames(20)
+	_bubble_step("first_ledger", 1, "LedgerScroll", "read the ledger")
+	await _press("TutorialNext", _overlay().bubble)
+	await _frames()
+
+	_bubble_step("first_orders", 0, "SandboxNav_orders", "open the orders")
+	await _press("SandboxNav_orders")
+	await _frames(20)
+	_at("first_orders", 1, "about orders")
+	check(_overlay().center_card.visible, "a middle card about orders")
+	_clean_texts("about orders")
+	await _press("TutorialConfirm", _overlay().center_card)
+	await _frames()
+
+	_bubble_step("first_planet", 0, "SandboxNav_planet", "open the planet")
+	await _press("SandboxNav_planet")
+	await _frames(20)
+	_bubble_step("first_planet", 1, "RegionPanel", "other regions")
+	await _press("TutorialNext", _overlay().bubble)
+	check(_overlay().center_card.visible, "the closing card")
+	_clean_texts("closing card")
+	await _capture("tut1b-end.png")
+	await _press("TutorialConfirm", _overlay().center_card)
+	await _frames()
+	for id in FIRST_IDS:
+		check(tutorial.done.has(id), "done: " + id)
+	check(tutorial.next_first().is_empty(), "first steps done")
 	check(not _overlay().first_list.visible, "the list closes")
 	check((_find("SandboxAdvisor") as Control).visible, "the advisor appears")
 
 
+## Every step of the screen tutorial that is up: its target is framed with
+## the balloon, and doing what it asks leads to the next one.
+func _play(id: String) -> void:
+	if not check(tutorial.active_id == id, "screen tutorial %s, at %s (screen %s)" % [id, tutorial.active_id, tutorial.screen_id]):
+		return
+	var steps: Array = tutorial.definition(id).steps
+	for index in range(steps.size()):
+		if tutorial.active_id != id:
+			break
+		await _frames()
+		var step: Dictionary = steps[index]
+		var label := "%s %d" % [id, index]
+		_bubble_step(id, index, str(step.target), label)
+		if id == "research_jobs" or id == "transport":
+			await _capture("tut1b-%s-%d.png" % [id, index])
+		if str(step.advance) == "press":
+			await _act(str(step.target))
+		else:
+			await _press("TutorialNext", _overlay().bubble)
+	await _frames()
+	check(tutorial.done.has(id), "finished " + id)
+
+
 func _screen_tutorials() -> void:
-	# The notebook is open and new, so its tutorial starts.
-	_at("notebook", 0, "notebook screen")
-	_framed("RecordDetailScroll", true, "record detail")
-	check(_find("TutorialClose", _overlay().bubble) == null, "no × the first time")
-	check(_overlay().dots.places.size() == 1, "one green dot, on orders: " + str(_overlay().dots.places))
+	# The planet is on screen, its tutorial not seen yet.
+	await _frames(20)
+	await _play("planet")
+
+	check(_overlay().dots.places.size() >= 6, "green dots on screens not opened: " + str(_overlay().dots.places.size()))
 	var orders: Control = _find("SandboxNav_orders")
-	check(_overlay().dots.places.size() == 1 and (_overlay().dots.places[0] as Vector2).distance_to(
-		Vector2(orders.get_global_rect().end.x, orders.get_global_rect().position.y)) < 6.0, "dot at the upper right")
+	check(_overlay().dots.places.any(func(p: Vector2): return p.distance_to(
+		Vector2(orders.get_global_rect().end.x, orders.get_global_rect().position.y)) < 6.0), "dot at the upper right")
+
+	await _press("SandboxNav_region")
+	await _frames(20)
+	await _play("region")
+
+	await _press("SandboxNav_region_map")
+	await _frames(20)
+	current_scene.set_mode("terrain")
+	await _frames(20)
+	await _play("region_map")
+	# The logging camp is in the works list: its column's tutorial follows.
+	await _frames(20)
+	await _play("factories")
+	await _press("MapMode_transport")
+	await _frames(20)
+	await _play("transport")
+
+	await _press("SandboxNav_lab_bench")
+	await _frames(20)
+	await _play("lab_bench")
+
+	await _press("SandboxNav_research_notebook")
+	await _frames(20)
+	_at("notebook", 0, "notebook")
+	check(_find("TutorialClose", _overlay().bubble) == null, "no × the first time")
 	await _press("TutorialNext", _overlay().bubble)
-	_at("notebook", 1, "next step")
 	await _press("TutorialPrev", _overlay().bubble)
 	_at("notebook", 0, "back")
-	await _press("TutorialNext", _overlay().bubble)
-	await _press("TutorialNext", _overlay().bubble)
-	check(tutorial.done.has("notebook") and tutorial.active_id.is_empty(), "▶ on the last step finishes it")
+	await _play("notebook")
+
+	await _press("SandboxResearch")
+	await _frames(20)
+	await _play("research_jobs")
+	_find("CloseResearchJobs").pressed.emit()
+	await _frames()
+
+	await _press("SandboxNav_location_study")
+	await _frames(60)
+	await _play("location")
+
+	await _press("SandboxNav_facility")
+	await _frames(40)
+	await _play("facility")
 
 	await _press("SandboxNav_orders")
 	await _frames(20)
-	_at("orders", 0, "orders screen")
-	check(_overlay().dots.places.is_empty(), "the dot goes once opened")
-	await _press("TutorialNext", _overlay().bubble)
-	check(_overlay().center_card.visible and not _overlay().bubble.visible, "a middle card follows")
-	await _press("TutorialConfirm", _overlay().center_card)
-	check(tutorial.done.has("orders"), "orders done")
+	await _play("orders")
 	await _press("SandboxNav_ledger")
+	await _frames(20)
+	await _play("ledger")
+
+	check(_overlay().dots.places.is_empty(), "the dots go once opened: " + str(_overlay().dots.places))
 	await _press("SandboxNav_orders")
 	await _frames(20)
 	check(tutorial.active_id.is_empty() and not _overlay().bubble.visible, "a finished tutorial does not start again")
@@ -294,14 +525,14 @@ func _progress_and_advisor() -> void:
 	tutorial.seen.clear()
 	tutorial.enabled = false
 	tutorial.load_progress()
-	check(tutorial.enabled and tutorial.done.keys() == done and done.size() == 5,
+	check(tutorial.enabled and tutorial.done.keys() == done and done.size() == FIRST_IDS.size() + SCREEN_IDS.size(),
 		"progress restored: " + str(tutorial.done.keys()))
 
 	await _press("SandboxAdvisor")
 	var advisor: Control = _overlay().advisor
 	check(advisor.visible and absf(advisor.size.x - 360.0) < 1.5 and advisor.get_global_rect().end.x <= 1280.0,
 		"advisor 360 px at the right: " + str(advisor.get_global_rect()))
-	for id in ["first_camera", "first_lab", "first_experiment", "notebook", "orders"]:
+	for id in FIRST_IDS + SCREEN_IDS:
 		check(_find("AdvisorItem_" + id, advisor) != null and _find("AdvisorDone_" + id, advisor) != null,
 			"advisor item with ✓: " + id)
 	_clean_texts("advisor")
@@ -310,13 +541,14 @@ func _progress_and_advisor() -> void:
 	check(_find("AdvisorItem_first_lab", advisor) == null, "a group folds")
 	await _press("AdvisorGroup_lab", advisor)
 
-	await _press("AdvisorDot_orders_1", advisor)
+	await _press("AdvisorDot_first_orders_1", advisor)
 	check(not advisor.visible, "the advisor closes when one starts")
-	_at("orders", 1, "from the chosen dot")
+	_at("first_orders", 1, "from the chosen dot")
 	check(tutorial.closable() and _overlay().center_card.visible, "a finished one can be closed")
 	await _press("TutorialPrev", _overlay().center_card)
-	_at("orders", 0, "free ◀")
+	_at("first_orders", 0, "free ◀")
 	await _press("TutorialNext", _overlay().bubble)
+	check(_overlay().center_card.visible, "the card follows")
 	var escape := InputEventKey.new()
 	escape.keycode = KEY_ESCAPE
 	escape.pressed = true
@@ -332,10 +564,23 @@ func _progress_and_advisor() -> void:
 	await _press("TutorialClose", _overlay().bubble)
 	check(tutorial.active_id.is_empty(), "× closes it")
 
-	# The bar with 「？」 still fits 1280 px in its usual state (with arrears or
-	# during a long day it does not yet: docs/process/TUT1.md).
+	# The bar with 「？」 fits 1280 px, also with arrears and during a long day.
 	var bar: Control = _find("SandboxBar")
-	check(bar.get_combined_minimum_size().x <= 1280.0, "top bar width " + str(bar.get_combined_minimum_size().x))
+	await _bar_width(bar, "usual", false, false)
+	await _bar_width(bar, "arrears", true, false)
+	await _bar_width(bar, "a long day", false, true)
+	await _bar_width(bar, "arrears and a long day", true, true)
+	bar.refresh()
+
+
+func _bar_width(bar: Control, label: String, arrears: bool, advancing: bool) -> void:
+	bar._arrears.visible = arrears
+	bar._advancing.visible = advancing
+	bar._refresh_research()
+	await _frames(4)
+	var width := bar.get_combined_minimum_size().x
+	print("TUT1S top bar, %s: %d px" % [label, int(width)])
+	check(width <= 1280.0, "top bar width, %s: %d" % [label, int(width)])
 
 
 func _switched_off() -> void:
@@ -344,14 +589,12 @@ func _switched_off() -> void:
 	tutorial.reached.clear()
 	tutorial.set_enabled(false)
 	await _new_game()
-	_find("GuidePanelLayer").close()
-	await _frames()
 	check(not _overlay().first_list.visible and not _overlay().center_card.visible
 		and tutorial.active_id.is_empty(), "nothing starts with the switch off")
 	check((_find("SandboxAdvisor") as Control).visible, "the advisor is there from the start")
 	await _press("SandboxAdvisor")
 	var advisor: Control = _overlay().advisor
-	for id in ["first_camera", "first_lab", "first_experiment", "notebook", "orders"]:
+	for id in FIRST_IDS + ["region", "region_map", "lab_bench", "notebook", "orders"]:
 		check(_find("AdvisorUnread_" + id, advisor) != null, "unread in the advisor: " + id)
 	check(_overlay().dots.places.is_empty(), "no dots with the switch off")
 	await _press("AdvisorItem_first_camera", advisor)

@@ -13,7 +13,7 @@ mkdir -p "$PROJECT_ROOT/docs/godot/screenshots"
 capture_log="$(mktemp)"
 capture_data="$(mktemp -d)"
 trap 'rm -f "$capture_log"; rm -rf "$capture_data"' EXIT
-if ! XDG_DATA_HOME="$capture_data" LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" timeout "${TUT1S_CAPTURE_TIMEOUT_SECONDS:-180}" "$godot_binary" \
+if ! XDG_DATA_HOME="$capture_data" LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}" timeout "${TUT1S_CAPTURE_TIMEOUT_SECONDS:-600}" "$godot_binary" \
   --path "$PROJECT_ROOT/game" --rendering-method gl_compatibility --audio-driver Dummy \
   --script res://tests/tut1s_smoke_test.gd -- "$PROJECT_ROOT/docs/godot/screenshots" >"$capture_log" 2>&1; then
   cat "$capture_log"

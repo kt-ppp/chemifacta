@@ -6,6 +6,13 @@
 #           back when the player leaves a screen in the middle of a tutorial
 # The first screen that matches is the current one.
 
+# 「研究所の作業」 is a window over any screen.
+[[screen]]
+id = "research_jobs"
+scene = ["region", "region_map", "location_study", "facility", "lab_bench", "research_notebook", "orders", "ledger", "planet"]
+visible = "ResearchJobsPanel"
+openers = ["SandboxResearch"]
+
 [[screen]]
 id = "region"
 scene = ["region", "region_map"]
@@ -31,6 +38,27 @@ hidden = ["ToolPanelLayer"]
 openers = ["SandboxNav_research_notebook"]
 
 [[screen]]
+id = "location_study"
+scene = ["location_study"]
+openers = ["SandboxNav_location_study"]
+
+[[screen]]
+id = "facility"
+scene = ["facility"]
+hidden = ["ToolPanelLayer"]
+openers = ["SandboxNav_facility"]
+
+[[screen]]
 id = "orders"
 scene = ["orders"]
 openers = ["SandboxNav_orders"]
+
+[[screen]]
+id = "ledger"
+scene = ["ledger"]
+openers = ["SandboxNav_ledger"]
+
+[[screen]]
+id = "planet"
+scene = ["planet"]
+openers = ["SandboxNav_planet"]

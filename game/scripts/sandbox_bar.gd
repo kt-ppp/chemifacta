@@ -14,7 +14,6 @@ const REGION_SCREENS := ["region", "region_map", "location_study"]
 const SPEED_LABELS := ["‖", "▶", "▶▶", "▶▶▶"]
 var current_screen := ""
 var navigation_buttons: Dictionary = {}
-var guide_button: Button
 ## TUT1: 「？」, the advisor, at the right end.
 var advisor_button: Button
 var _day: Label
@@ -193,11 +192,6 @@ func _ready() -> void:
 	navigation.add_child(region_choice)
 	for entry: Array in NAVIGATION:
 		var destination: String = entry[1]
-		if destination == "title":
-			guide_button = _button(navigation, tr("sandbox_bar.navigation.guide"), open_guide)
-			guide_button.name = "SandboxNav_guide"
-			guide_button.toggle_mode = true
-			guide_button.set_pressed_no_signal(false)
 		var button := _button(navigation, entry[0], func(): get_tree().change_scene_to_file("res://scenes/" + destination + ".tscn"))
 		button.name = "SandboxNav_" + destination
 		button.toggle_mode = true
@@ -218,9 +212,6 @@ func _ready() -> void:
 		source.connect("advancing_changed", _refresh_advancing)
 		source.connect("notices_changed", _refresh_research)
 	refresh()
-	if current_screen == "region" and source != null and bool(source.get("pending_guide")):
-		source.pending_guide = false
-		call_deferred("open_guide")
 
 
 func refresh() -> void:
@@ -289,7 +280,9 @@ func _refresh_research() -> void:
 	research_button.text = tr("research_work.bar.idle") if running + waiting == 0 else tr("research_work.bar.status") % [running, waiting]
 	research_button.tooltip_text = ""
 	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form;
-	# UI3: so too with 「日を進めています…」.
+	# UI3: so too with 「日を進めています…」. TUT1b: with both at once the
+	# balance of the day waits too (帳簿 has it).
+	_balance.visible = not (_arrears.visible and _advancing != null and _advancing.visible)
 	if _arrears.visible or (_advancing != null and _advancing.visible):
 		research_button.text = tr("research_work.bar.short") % [running, waiting]
 		research_button.tooltip_text = tr("research_work.bar.tooltip") % [running, waiting]
@@ -392,22 +385,6 @@ func _label(parent: Node, node_name: String) -> Label:
 	control.add_theme_font_size_override("font_size", 12)
 	parent.add_child(control)
 	return control
-
-
-func open_guide() -> void:
-	var parent := get_parent()
-	if parent == null or not is_inside_tree():
-		return
-	var guide_panel: Script = load("res://scripts/guide_panel.gd")
-	var layer: CanvasLayer = guide_panel.open(parent)
-	if layer != null and not layer.closed.is_connected(sync_guide_button):
-		layer.closed.connect(sync_guide_button)
-	sync_guide_button(true)
-
-
-func sync_guide_button(is_open: bool) -> void:
-	if is_instance_valid(guide_button):
-		guide_button.set_pressed_no_signal(is_open)
 
 
 func _button(parent: Node, text: String, action: Callable) -> Button:

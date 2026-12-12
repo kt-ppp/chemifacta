@@ -215,7 +215,7 @@ func present(scene: Node) -> void:
 	# A balloon only on its own screen; elsewhere the frame alone marks the way.
 	var wanted: String = manager.step_screen(step) if kind == "bubble" else ""
 	var on_screen: bool = wanted.is_empty() or wanted == manager.screen_id
-	_present_bubble(kind == "bubble" and framed and on_screen, step, area, top, target_rect)
+	_present_bubble(kind == "bubble" and framed and on_screen and not manager.on_the_way, step, area, top, target_rect)
 	_present_advisor(area, top)
 
 	var places: Array = []
@@ -226,6 +226,12 @@ func present(scene: Node) -> void:
 			places.append(Vector2(rect.end.x - 3.0, rect.position.y + 3.0))
 	dots.visible = not places.is_empty()
 	dots.show_at(places)
+
+
+## Whether enough of `control` shows to have been looked at.
+func in_view(control: Control) -> bool:
+	var rect := _visible_rect(control, root.get_viewport_rect().size)
+	return rect.size.x > 2.0 and rect.size.y > 2.0
 
 
 ## What of `control` shows inside its scroll areas and the window.
@@ -346,7 +352,8 @@ func _pages(parent: Node, model: Dictionary, confirm: bool = false) -> void:
 
 
 func _page_model(step: Dictionary) -> Dictionary:
-	return {"id": manager.active_id, "title": tr(str(step.title)), "body": tr(str(step.body)),
+	var body := str(step.get("body", ""))
+	return {"id": manager.active_id, "title": tr(str(step.title)), "body": "" if body.is_empty() else tr(body),
 		"index": manager.view, "count": (manager.definition(manager.active_id).steps as Array).size(),
 		"back": manager.can_back(), "forward": manager.can_forward(), "closable": manager.closable()}
 
@@ -417,13 +424,15 @@ func _present_task(shown: bool, step: Dictionary, area: Vector2, top: float, fra
 		tasks.append([tr(str(step.tasks[index].text)), manager.task_done.has(index)])
 	model["tasks"] = tasks
 	model["folded"] = folded
-	if _changed("task", model, task_card):
+	var rebuilt := _changed("task", model, task_card)
+	if rebuilt:
 		var column := _column(task_card)
 		column.custom_minimum_size.x = TASK_WIDTH - PADDING * 2.0
 		var header := _header(column, model.title, model.closable)
 		_button(header, "TutorialFoldCard", "▸" if folded else "▾", func(): _card_fold = not folded).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		if not folded:
-			_body(column, model.body, TASK_WIDTH - PADDING * 2.0)
+			if not str(model.body).is_empty():
+				_body(column, model.body, TASK_WIDTH - PADDING * 2.0)
 			var list := _column(column, 4)
 			list.name = "TutorialTasks"
 			for index in range(tasks.size()):
@@ -437,7 +446,8 @@ func _present_task(shown: bool, step: Dictionary, area: Vector2, top: float, fra
 				_pages(column, model)
 	_fit(task_card, TASK_WIDTH)
 	task_card.position = place
-	if not folded:
+	# Just rebuilt, wrapped text is not laid out yet and measures far too tall.
+	if not folded and not rebuilt:
 		_card_height = task_card.size.y
 
 

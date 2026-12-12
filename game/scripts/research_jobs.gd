@@ -211,7 +211,7 @@ func _ready() -> void:
 	title.name = "ResearchJobsTitle"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	View.button(header, tr("guide_panel.close"), close).name = "CloseResearchJobs"
+	View.button(header, tr("research_work.window.close"), close).name = "CloseResearchJobs"
 	outer.add_child(HSeparator.new())
 	status = View.label("", "NoteLabel", true)
 	status.name = "ResearchJobsStatus"

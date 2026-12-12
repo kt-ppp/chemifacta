@@ -1,8 +1,117 @@
-# TUT1a: tutorials that start when a screen is opened for the first time, after
-# the first steps. Two short ones to try the mechanism (TUT1b writes the rest).
-# `dot`       : the button that gets the green dot until the screen is opened
-# `available` : "check:<name>"; before it holds the tutorial is not offered
-#               (once it held it stays offered)
+# TUT1: tutorials that start when a screen is opened for the first time, after
+# the first steps. Texts: docs/design/tut1-texts.md. Fields as in first.toml;
+# `dot`   : the button that gets the green dot until the screen is opened
+# `shows` : offered only while this is shown on its screen (a column that
+#           appears in one map mode, a list with something in it)
+
+[[tutorial]]
+id = "region"
+list = "screen"
+group = "map"
+title = "tutorial.region.title"
+screen = "region"
+dot = "SandboxNav_region"
+shows = "FocusSaltFacility"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.region.point.title"
+body = "tutorial.region.point.body"
+target = "RequestRegionSurvey"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.region.focus.title"
+body = "tutorial.region.focus.body"
+target = "FocusSaltFacility"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.region.open.title"
+body = "tutorial.region.open.body"
+target = "OpenSaltFacility|FocusSaltFacility"
+advance = "next"
+
+[[tutorial]]
+id = "region_map"
+list = "screen"
+group = "map"
+title = "tutorial.region_map.title"
+screen = "region_map"
+dot = "SandboxNav_region_map"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.region_map.modes.title"
+body = "tutorial.region_map.modes.body"
+target = "MapModes"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.region_map.point.title"
+body = "tutorial.region_map.point.body"
+target = "RegionMap"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.region_map.legend.title"
+body = "tutorial.region_map.legend.body"
+target = "RegionLegend"
+advance = "next"
+
+[[tutorial]]
+id = "lab_bench"
+list = "screen"
+group = "lab"
+title = "tutorial.lab_bench.title"
+screen = "lab_bench"
+dot = "SandboxNav_lab_bench"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.lab_bench.shelf.title"
+body = "tutorial.lab_bench.shelf.body"
+target = "ReagentShelfScroll"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.lab_bench.vessels.title"
+body = "tutorial.lab_bench.vessels.body"
+target = "VesselScroll"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.lab_bench.operations.title"
+body = "tutorial.lab_bench.operations.body"
+target = "OperationTabs"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.lab_bench.draft.title"
+body = "tutorial.lab_bench.draft.body"
+target = "ResearchDraft|OperationTabs"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.lab_bench.log.title"
+body = "tutorial.lab_bench.log.body"
+target = "ChronologicalLog"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.lab_bench.screens.title"
+body = "tutorial.lab_bench.screens.body"
+target = "ExperimentScreens"
+advance = "next"
 
 [[tutorial]]
 id = "notebook"
@@ -26,6 +135,166 @@ body = "tutorial.notebook.graph.body"
 target = "ComparisonGraph"
 advance = "next"
 
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.notebook.claims.title"
+body = "tutorial.notebook.claims.body"
+target = "ClaimControlsScroll"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.notebook.incidents.title"
+body = "tutorial.notebook.incidents.body"
+target = "OpenIncidentLog"
+advance = "next"
+
+[[tutorial]]
+id = "research_jobs"
+list = "screen"
+group = "lab"
+title = "tutorial.research_jobs.title"
+screen = "research_jobs"
+dot = "SandboxResearch"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.research_jobs.about.title"
+body = "tutorial.research_jobs.about.body"
+target = "ResearchJobsTitle"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.research_jobs.list.title"
+body = "tutorial.research_jobs.list.body"
+target = "ResearchJobsScroll"
+advance = "next"
+
+[[tutorial]]
+id = "location"
+list = "screen"
+group = "works"
+title = "tutorial.location.title"
+screen = "location_study"
+dot = "SandboxNav_location_study"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.location.stage.title"
+body = "tutorial.location.stage.body"
+target = "LocationStage_*"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.location.sites.title"
+body = "tutorial.location.sites.body"
+target = "LocationMap"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.location.total.title"
+body = "tutorial.location.total.body"
+target = "LocationTotal"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.location.build.title"
+body = "tutorial.location.build.body"
+target = "BuildRegionalFactory"
+advance = "next"
+
+[[tutorial]]
+id = "factories"
+list = "screen"
+group = "works"
+title = "tutorial.factories.title"
+screen = "region_map"
+shows = "RegionalFactory_*|RegionalWorks_*"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.factories.list.title"
+body = "tutorial.factories.list.body"
+target = "RegionalFactory_*|RegionalWorks_*"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.factories.detail.title"
+body = "tutorial.factories.detail.body"
+target = "RegionalFactoryDetails"
+advance = "next"
+
+[[tutorial]]
+id = "transport"
+list = "screen"
+group = "map"
+title = "tutorial.transport.title"
+screen = "region_map"
+dot = "MapMode_transport"
+shows = "TransportKind"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.transport.kind.title"
+body = "tutorial.transport.kind.body"
+target = "TransportKind"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.transport.start.title"
+body = "tutorial.transport.start.body"
+target = "TransportPickStart"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.transport.end.title"
+body = "tutorial.transport.end.body"
+target = "TransportPickEnd"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.transport.build.title"
+body = "tutorial.transport.build.body"
+target = "TransportBuild|TransportPickEnd"
+advance = "next"
+
+[[tutorial]]
+id = "facility"
+list = "screen"
+group = "works"
+title = "tutorial.facility.title"
+screen = "facility"
+dot = "SandboxNav_facility"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.facility.place.title"
+body = "tutorial.facility.place.body"
+target = "PlaceUnit"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.facility.calculate.title"
+body = "tutorial.facility.calculate.body"
+target = "CalculateProcess"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.facility.sell.title"
+body = "tutorial.facility.sell.body"
+target = "SellMarket"
+advance = "next"
+
 [[tutorial]]
 id = "orders"
 list = "screen"
@@ -42,7 +311,73 @@ target = "OrderListScroll"
 advance = "next"
 
 [[tutorial.step]]
-kind = "center"
-title = "tutorial.orders.free.title"
-body = "tutorial.orders.free.body"
+kind = "bubble"
+title = "tutorial.orders.accept.title"
+body = "tutorial.orders.accept.body"
+target = "AcceptOrder|OrderDetailScroll"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.orders.submit.title"
+body = "tutorial.orders.submit.body"
+target = "SubmitChallenge|OrderDetailScroll"
+advance = "next"
+
+[[tutorial]]
+id = "ledger"
+list = "screen"
+group = "market"
+title = "tutorial.ledger.title"
+screen = "ledger"
+dot = "SandboxNav_ledger"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.ledger.entries.title"
+body = "tutorial.ledger.entries.body"
+target = "LedgerScroll"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.ledger.loans.title"
+body = "tutorial.ledger.loans.body"
+target = "LoanScroll"
+advance = "next"
+
+[[tutorial]]
+id = "planet"
+list = "screen"
+group = "map"
+title = "tutorial.planet.title"
+screen = "planet"
+dot = "SandboxNav_planet"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.planet.region.title"
+body = "tutorial.planet.region.body"
+target = "PlanetMap"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.planet.expedition.title"
+body = "tutorial.planet.expedition.body"
+target = "SendExpedition|RegionPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.planet.base.title"
+body = "tutorial.planet.base.body"
+target = "EstablishBase|BaseCards|RegionPanel"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.planet.ship.title"
+body = "tutorial.planet.ship.body"
+target = "OpenSendDialog|RegionPanel"
 advance = "next"
