@@ -60,6 +60,19 @@ fn kind_arg(kind: &GString) -> Result<WorksKind, MineRefusal> {
         .ok_or_else(|| MineRefusal::Other(Refusal::from(err("works kind"))))
 }
 /// Tonnes a day from the screen to grams a day (whole grams).
+fn raw_source_arg(
+    code: &GString,
+) -> Result<chemifacta_economy::regional::raw::RawSource, MineRefusal> {
+    chemifacta_economy::regional::raw::RawSource::from_code(&code.to_string())
+        .ok_or_else(|| MineRefusal::Code(json!({"code": "no_raw_goods"})))
+}
+/// ECON5: a merchant's offer for raw goods.
+fn raw_quote_view(n: RegionNumber, q: &chemifacta_planet::RawSaleQuote) -> Value {
+    json!({"ok": true, "region": n, "code": q.code, "element": q.element,
+        "lot_kg": q.lot_kg, "left_kg": q.left_kg, "counted_kg": q.counted_kg,
+        "amount": q.amount, "freight": q.freight, "coefficient": q.coefficient,
+        "room_kg": q.room_kg, "cap_kg": q.cap_kg})
+}
 fn grams_arg(tonnes_per_day: f64) -> Result<u64, MineRefusal> {
     if !tonnes_per_day.is_finite() || tonnes_per_day <= 0.0 || tonnes_per_day > 1e9 {
         return Err(MineRefusal::Code(json!({"code": "invalid_rate"})));
@@ -1840,6 +1853,13 @@ impl EconomySession {
             ] {
                 view[key] = json!(ware_view(planet.economy(), ware, n));
             }
+            // ECON5: the wood sold to the merchant in all (the tutorial).
+            view["wood_sold_kg"] = json!(
+                planet
+                    .economy()
+                    .raw_sold_in(n, "wood")
+                    .map_or(0.0, |s| s.total_kg)
+            );
             Ok(view)
         })())
     }
@@ -1981,6 +2001,40 @@ impl EconomySession {
                 "amount": quote.amount, "freight_silver": freight,
                 "price_per_kg": quote.base_price_per_kg * quote.demand_price_coefficient}),
             )
+        })())
+    }
+
+    /// ECON5 「売る」の見積り: the merchant's offer for the raw good at
+    /// `source` (`item:<item>`, `depot:<cargo>` or `lot:<key>`). Read only.
+    #[func]
+    fn quote_raw_in(&self, world: Gd<WorldSession>, region: i64, source: GString) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let source = raw_source_arg(&source)?;
+            let planet = self.assembled(&world)?;
+            let quote = planet.quote_raw(n, &source).map_err(works_refusal)?;
+            Ok(raw_quote_view(n, &quote))
+        })())
+    }
+
+    /// ECON5: sell it to the city's merchant (paid on arrival).
+    #[func]
+    fn sell_raw_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        source: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let source = raw_source_arg(&source)?;
+            self.mine_command(world, |planet| {
+                let quote = planet.sell_raw(n, &source).map_err(works_refusal)?;
+                Ok(raw_quote_view(n, &quote))
+            })
         })())
     }
 

@@ -281,6 +281,10 @@ pub(crate) struct MarketState {
     /// ECON4d: the new method of the three basic chemicals (a new game's).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) new_methods: Option<crate::new_method::NewMethods>,
+    /// ECON5: the raw goods each region's merchant bought, by `region/pool`.
+    /// Omitted before the first sale.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) raw_sales: std::collections::BTreeMap<String, crate::raw_sale::RawSaleState>,
 }
 
 impl MarketState {
@@ -370,6 +374,7 @@ impl MarketState {
             blister_copper: None,
             mint: None,
             new_methods: None,
+            raw_sales: Default::default(),
         }
     }
 }

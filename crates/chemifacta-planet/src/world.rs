@@ -9,6 +9,7 @@
 //! economy's day update, founding region first, then by region number.
 use std::collections::BTreeMap;
 
+use chemifacta_economy::regional::raw::RawSource;
 use chemifacta_economy::{
     CityMarketSettings, DayReport, DemandMultiplier, Economy, ExportSettings, FertilizerFeedstock,
     FertilizerMarketSettings, FertilizerMarketView, FertilizerQuote, LedgerCategory, LedgerRegion,
@@ -3378,6 +3379,38 @@ impl World {
             Ok(industry.add_stove(works, economy, ledger_region(number))?)
         })
     }
+    /// ECON5: the merchant's offer for the raw good lying at `source` in
+    /// region `number`'s warehouse (read only): all of it, or what the
+    /// merchant still takes this year.
+    pub fn quote_raw(&self, number: RegionNumber, source: &RawSource) -> Result<RawSaleQuote> {
+        let state = self.region(number)?;
+        raw_quote(
+            &state.region,
+            &state.industry,
+            &self.economy,
+            number,
+            source,
+        )
+    }
+    /// ECON5: sell it (paid on arrival); the freight to the city is booked
+    /// out of the receipt. The days on the road are not counted
+    /// [simplification, as pig iron].
+    pub fn sell_raw(&mut self, number: RegionNumber, source: &RawSource) -> Result<RawSaleQuote> {
+        self.with_region(number, |region, industry, economy| {
+            let quote = raw_quote(region, industry, economy, number, source)?;
+            economy.sell_raw_in(number, &quote.code, quote.lot_kg, quote.counted_kg, 0)?;
+            if quote.freight > 0 {
+                economy.expense_in(
+                    LedgerCategory::Transport,
+                    quote.freight,
+                    saved::LEDGER_TRANSPORT,
+                    ledger_region(number),
+                )?;
+            }
+            industry.take_raw_for_sale(region, source, quote.lot_kg)?;
+            Ok(quote)
+        })
+    }
     /// MET1d-2 「市場で売る」 the region's pig iron (all of it) at its city:
     /// the quote, read only.
     pub fn quote_pig_iron(&self, number: RegionNumber) -> Result<chemifacta_economy::MarketQuote> {
@@ -5004,4 +5037,71 @@ mod tests {
             bypass
         );
     }
+}
+
+/// ECON5: a merchant's offer for raw goods in a warehouse.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RawSaleQuote {
+    /// The good's code (data/economy/raw-sales.toml).
+    pub code: String,
+    /// The element the price counts (None: the whole mass).
+    pub element: Option<String>,
+    /// The mass sold and what stays in the warehouse, kg.
+    pub lot_kg: f64,
+    pub left_kg: f64,
+    /// The counted part of the mass sold, kg.
+    pub counted_kg: f64,
+    /// Silver before the freight, and the freight taken out of it.
+    pub amount: u64,
+    pub freight: u64,
+    /// The price coefficient of the recent sales.
+    pub coefficient: f64,
+    /// Counted kg the merchant takes in a year, and still takes this year
+    /// (before this sale).
+    pub room_kg: f64,
+    pub cap_kg: f64,
+}
+
+/// ECON5: less than a gram of room is none.
+const RAW_ROOM_MIN_KG: f64 = 1e-3;
+
+fn raw_quote(
+    region: &Region,
+    industry: &RegionalIndustry,
+    economy: &Economy,
+    number: RegionNumber,
+    source: &RawSource,
+) -> Result<RawSaleQuote> {
+    let held = industry.raw_holding(source)?;
+    let terms = economy.raw_terms_in(number, &held.code)?;
+    let room = economy.raw_room_kg(number, &terms);
+    if room < RAW_ROOM_MIN_KG {
+        return Err(works_refusal(WorksRefusal::RawSoldOut));
+    }
+    if held.counted_kg <= 0.0 {
+        return Err(works_refusal(WorksRefusal::RawNoValue));
+    }
+    let share = (room / held.counted_kg).min(1.0);
+    let lot_kg = held.lot_kg * share;
+    let counted_kg = (held.counted_kg * share).min(room);
+    let offer = economy.raw_offer_in(number, &terms, lot_kg, counted_kg)?;
+    if offer.amount == 0 {
+        return Err(works_refusal(WorksRefusal::RawNoValue));
+    }
+    let freight = industry.raw_freight(region, source, lot_kg)?;
+    if freight >= offer.amount {
+        return Err(works_refusal(WorksRefusal::RawFreight));
+    }
+    Ok(RawSaleQuote {
+        code: held.code,
+        element: held.element,
+        lot_kg,
+        left_kg: (held.lot_kg - lot_kg).max(0.0),
+        counted_kg,
+        amount: offer.amount,
+        freight,
+        coefficient: offer.coefficient,
+        room_kg: offer.room_kg,
+        cap_kg: offer.cap_kg,
+    })
 }

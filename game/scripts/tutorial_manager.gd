@@ -63,6 +63,7 @@ var _surveys_before := 0
 var _reports_before := 0
 var _works_before := 0
 var _day_before := 0
+var _wood_sold_before := 0.0
 var _frame := 0
 var _seen_scene: Node
 var _session: Object
@@ -295,6 +296,7 @@ func _enter_step() -> void:
 	_reports_before = _reports()
 	_works_before = _logging_camps()
 	_day_before = _day()
+	_wood_sold_before = _wood_sold_kg()
 	overlay.step_changed()
 
 
@@ -523,6 +525,8 @@ func _check(check_name: String) -> bool:
 			return _logging_camps() > _works_before
 		"day_advanced":
 			return _day() > _day_before
+		"wood_sold":
+			return _wood_sold_kg() > _wood_sold_before
 	return false
 
 
@@ -567,6 +571,15 @@ func _logging_camps() -> int:
 	var read: Dictionary = _sandbox().session.call("works_in", region.session, region.region)
 	return (read.get("works", []) as Array).filter(
 		func(works: Dictionary): return str(works.get("kind", "")) == "logging_camp").size()
+
+
+## ECON5: the wood the merchant of this region has bought in all.
+func _wood_sold_kg() -> float:
+	var region := _region()
+	if region == null:
+		return 0.0
+	var read: Dictionary = _sandbox().session.call("works_in", region.session, region.region)
+	return float(read.get("wood_sold_kg", 0.0))
 
 
 func _day() -> int:

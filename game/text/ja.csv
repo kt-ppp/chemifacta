@@ -7601,10 +7601,10 @@ tutorial.first_build.kind.body,右の欄で [b]伐採所[/b] を選びます。�
 tutorial.first_build.build.title,建てる
 tutorial.first_build.build.body,費用と、1 日に採れる量を確かめて、[b]建てる[/b] を押します。
 tutorial.first_warehouse.title,倉庫を見る
-tutorial.first_warehouse.wood.title,倉庫を見る
-tutorial.first_warehouse.wood.body,採れた物は地域の倉庫に入ります。時間を進めてから、右の欄の [b]倉庫[/b] で木材が増えているのを確かめてください。倉庫の物は、同じ地域の工場が原料として使います。
+tutorial.first_warehouse.wood.title,木材を売る
+tutorial.first_warehouse.wood.body,採れた物は地域の倉庫に入ります。時間を進めてから、右の欄の倉庫で [b]売る[/b] を押してください。商人は、売り値から取り分と運賃を引いた値で買い取ります。
 tutorial.first_warehouse.wood.task1,時間を進める
-tutorial.first_warehouse.wood.task2,倉庫の木材を確かめる
+tutorial.first_warehouse.wood.task2,倉庫の木材を売る
 tutorial.first_ledger.title,収支を見る
 tutorial.first_ledger.open.title,帳簿を開く
 tutorial.first_ledger.open.body,上の帯の [b]帳簿[/b] を押してください。
@@ -7714,3 +7714,14 @@ tutorial.planet.base.title,拠点を置く
 tutorial.planet.base.body,研究支所・パイロット拠点・工場用地を置けます。
 tutorial.planet.ship.title,物を送る
 tutorial.planet.ship.body,地域の間で物や試料を送ります。運ぶ日数と運賃がかかります。
+regional_inventory.raw_sale.button,売る
+regional_inventory.raw_sale.dialog,（仮）%s %s を %s の商人に売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
+regional_inventory.raw_sale.element,（仮）値段は、中に含まれる %s の量（%s）で決まります。
+regional_inventory.raw_sale.price_down,（仮）最近の売りが多いので、値は %d %% 下がっています。
+regional_inventory.raw_sale.room,（仮）この商人は今年あと %s 買います（1 年に %s まで）。
+regional_inventory.raw_sale.left,（仮）残りの %s は倉庫に残ります。
+regional_inventory.raw_sale.status,（仮）%s %s を商人に %s 銀で売りました。
+works.error.no_raw_goods,（仮）売る品がありません。
+works.error.raw_sold_out,（仮）商人は今年、この品をこれ以上は買いません。
+works.error.raw_no_value,（仮）中身が少なく、商人は買いません。
+works.error.raw_freight,（仮）都市までの運賃が代金を上回るので、商人は買いません。

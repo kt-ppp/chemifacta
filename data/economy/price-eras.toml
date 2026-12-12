@@ -12,6 +12,12 @@
 # ECON4: cost_formula (the later wares' cost at the base era's feeds, see [[costs]] at the end; `before_econ4` is
 # the value a save from before ECON4 keeps).
 # Tooke II pages are read from the page images (archive.org historyofpriceso02tookuoft, n = page + 9).
+# ECON5 (data/economy/raw-sales.toml): the merchant's buying of raw goods. Its price_per_kg repeat the
+# selling prices of the rows here (coal, pig iron, lead, zinc, tin, mercury, refined copper) or of
+# config.toml and data/industry/costs.toml (wood [BAL2 estimate], limestone, sulfur, pyrite, carbon,
+# nitre); a test keeps the config and costs ones equal. PROVISIONAL [暫定]: the merchant's share (1/3 from
+# the Cornish copper returning charge, by analogy for the rest; iron ore 9/10), the yearly caps per
+# person, the price slope 0.3 and the 180 days of memory.
 schema_version = 1
 
 [anchors]

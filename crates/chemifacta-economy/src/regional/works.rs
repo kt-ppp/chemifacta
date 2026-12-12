@@ -2500,6 +2500,14 @@ pub enum WorksRefusal {
     InvalidSilverPatio,
     /// MET1d-2: no pig iron in the warehouse.
     NoPigIron,
+    /// ECON5: the raw good is not in the warehouse, or no merchant buys it.
+    NoRawGoods,
+    /// ECON5: the merchant takes no more of it this year.
+    RawSoldOut,
+    /// ECON5: the lot holds too little to be worth buying.
+    RawNoValue,
+    /// ECON5: the haul to the city costs as much as the merchant pays.
+    RawFreight,
     /// MET1d-2b: no slag in the warehouse to dispose of.
     NoSlag,
     /// CER1d: a batch outside the form (no part, a part above the limit).
@@ -2703,6 +2711,10 @@ impl WorksRefusal {
             Self::InvalidMercuryWorks => "invalid_mercury_works",
             Self::InvalidSilverPatio => "invalid_silver_patio",
             Self::NoPigIron => "no_pig_iron",
+            Self::NoRawGoods => "no_raw_goods",
+            Self::RawSoldOut => "raw_sold_out",
+            Self::RawNoValue => "raw_no_value",
+            Self::RawFreight => "raw_freight",
             Self::InvalidBatch => "invalid_batch",
             Self::InvalidKiln => "invalid_kiln",
             Self::NoGlass => "no_glass",
@@ -4528,6 +4540,21 @@ impl RegionalIndustry {
         self.works_places.remove(item);
         self.works_account.sold.add_lot(&lot)?;
         Ok(lot)
+    }
+    /// ECON5: `kg` of a raw works item leaves as sold, from the places of
+    /// the cheapest haul to the city.
+    pub(super) fn take_item_kg_for_sale(
+        &mut self,
+        region: &Region,
+        item: &str,
+        kg: f64,
+    ) -> Result<()> {
+        let plan = self.item_to_city(region, item, kg)?;
+        let lot = self
+            .store_take_parts(item, &plan.parts)?
+            .ok_or_else(|| refusal(WorksRefusal::NoRawGoods))?;
+        self.works_account.sold.add_lot(&lot)?;
+        Ok(())
     }
     /// MET1d-2: kg of pig iron in the warehouse.
     pub fn pig_iron_kg(&self) -> Result<f64> {

@@ -11,7 +11,7 @@ const FIRST: &str = include_str!("../../../data/tutorial/first.toml");
 const SCREEN_TUTORIALS: &str = include_str!("../../../data/tutorial/screen_tutorials.toml");
 
 /// Named game-state conditions `tutorial_manager.gd` evaluates.
-const CHECKS: [&str; 9] = [
+const CHECKS: [&str; 10] = [
     "research_requested",
     "research_finished",
     "notebook_record",
@@ -21,6 +21,7 @@ const CHECKS: [&str; 9] = [
     "forest_site",
     "works_built",
     "day_advanced",
+    "wood_sold",
 ];
 /// The advisor's groups, in the design's order.
 const GROUPS: [&str; 6] = ["lab", "notebook", "works", "map", "market", "screen"];

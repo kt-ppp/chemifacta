@@ -1,0 +1,149 @@
+# ECON5 (docs/design/econ5-sell-raw.md, docs/process/ECON5.md): the city's merchant buys the raw
+# goods the player cuts and digs, out of the regional warehouse. The buying price is the merchant's
+# selling price less the merchant's share; the freight from where the goods lie to the city is paid
+# apart. The terms of a sale travel in the replayed command (`SellRaw`), so a later change here does
+# not alter a save that already sold.
+#
+# merchant_share 1/3: the returning charge of the Cornish copper ores, 3 pounds a ton of ore
+# 1782-93, over ore price + charge, was 29-39 % (Sir C. Lemon, The Statistics of the Copper Mines of
+# Cornwall, 1838, as reprinted in table 2.6 of appendix 2 of a University of Worcester thesis,
+# https://eprints.worc.ac.uk/293/ ; the original not read). Applied to the other goods by analogy
+# [暫定]. Copper ore takes the charge itself: value = copper x the price of copper - ore x 3 pounds a
+# long ton (3 x 800 / 1016.047 = 2.3621 silver/kg).
+# price_per_kg: the merchant's selling price of the counted mass, silver/kg, as the named data file
+# holds it (a test keeps them equal). `element`: only that element of the lot is counted.
+# cap_kg_per_person_year: what the merchant takes in a year of a city, of the counted mass [暫定].
+schema_version = 1
+# The price falls with the recent sales: P x (1 - slope x min(S / cap, 1)), where S is what was
+# sold before (and half of the lot), decaying by (1 - 1/memory_days) a day. [暫定: 0.3 as the copper
+# merchant, 180 days as ECON4d's new method.]
+slope = 0.3
+memory_days = 180
+
+[[goods]]
+code = "wood"
+pool = "wood"
+items = ["wood", "wood_broadleaf", "wood_conifer"]
+# config.toml operating_prices wood [estimate, BAL2].
+price_per_kg = 0.20
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 40.0
+
+[[goods]]
+code = "coal"
+pool = "coal"
+materials = ["material.coal"]
+# config.toml operating_prices coal (ledger row coal).
+price_per_kg = 0.22
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 40.0
+
+[[goods]]
+# The warehouse's coal of a separating mine is its carbon (data/industry/costs.toml carbon_per_kg).
+code = "coal_carbon"
+pool = "coal"
+cargos = ["coal"]
+price_per_kg = 0.2794
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 40.0
+
+[[goods]]
+code = "limestone"
+pool = "limestone"
+cargos = ["limestone"]
+materials = ["material.limestone_ore"]
+# data/industry/costs.toml limestone_per_kg.
+price_per_kg = 0.08
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 20.0
+
+[[goods]]
+code = "sulfur"
+pool = "sulfur"
+cargos = ["sulfur"]
+# data/industry/costs.toml sulfur_per_kg.
+price_per_kg = 2.17
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 0.2
+
+[[goods]]
+# Counted by its sulfur: pyrite_per_kg 1.8036 (FeS2, data/industry/costs.toml) / 0.53449 S.
+code = "pyrite"
+pool = "pyrite"
+cargos = ["pyrite"]
+materials = ["material.pyrite_ore"]
+element = "S"
+price_per_kg = 3.3744
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 0.5
+
+[[goods]]
+code = "nitre"
+pool = "nitre"
+cargos = ["sodium_nitrate"]
+# data/industry/costs.toml nitre_per_kg (at the deposit; the merchant's import is 7.30).
+price_per_kg = 5.80
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 0.1
+
+[[goods]]
+code = "copper_ore"
+pool = "copper_ore"
+materials = ["material.atacamite_ore_lump", "material.chalcopyrite_ore"]
+element = "Cu"
+# ledger row copper_refined.
+price_per_kg = 64.6
+merchant_share = 0.0
+charge_per_kg = 2.3621
+cap_kg_per_person_year = 0.1
+
+[[goods]]
+code = "lead_ore"
+pool = "lead_ore"
+materials = ["material.galena_ore"]
+element = "Pb"
+# lead-market.toml reference_price_per_kg.
+price_per_kg = 15.7
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 0.4
+
+[[goods]]
+code = "zinc_ore"
+pool = "zinc_ore"
+materials = ["material.zinc_blende_ore"]
+element = "Zn"
+# zinc-market.toml.
+price_per_kg = 12.95
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 0.1
+
+[[goods]]
+code = "tin_ore"
+pool = "tin_ore"
+materials = ["material.tin_ore", "material.stream_tin"]
+element = "Sn"
+# met5-markets.toml tin.
+price_per_kg = 66.7
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 0.05
+
+[[goods]]
+code = "mercury_ore"
+pool = "mercury_ore"
+materials = ["material.cinnabar_ore"]
+element = "Hg"
+# met5-markets.toml mercury.
+price_per_kg = 157.0
+merchant_share = 0.333333333333
+cap_kg_per_person_year = 0.002
+
+[[goods]]
+code = "iron_ore"
+pool = "iron_ore"
+materials = ["material.hematite_ore"]
+element = "Fe"
+# pig-iron.toml (the pig iron's price). The share 9/10 [暫定]: most of the value of iron is the
+# fuel of the smelting.
+price_per_kg = 6.40
+merchant_share = 0.9
+cap_kg_per_person_year = 4.0

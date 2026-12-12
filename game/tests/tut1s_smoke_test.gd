@@ -386,13 +386,25 @@ func _build_step() -> void:
 		await _frames()
 	check(tutorial.resolve(current_scene, "WarehouseWorks_wood_*") != null, "wood in the warehouse")
 	await _frames()
-	check(not tutorial.done.has("first_warehouse"), "a glance is not enough")
-	_framed("WarehouseWorks_wood_*", false, "the wood")
-	check(_find("TutorialTasks", _overlay().task_card) != null, "the card stays open beside the warehouse")
-	await _capture("tut1b-warehouse.png")
+	# ECON5: only selling the wood finishes the step.
 	await create_timer(2.0).timeout
 	await _frames()
-	check(tutorial.done.has("first_warehouse"), "looking at the wood finishes it")
+	check(not tutorial.done.has("first_warehouse"), "a glance is not enough")
+	_framed("WarehouseSell_wood*", false, "the sell button")
+	check(_find("TutorialTasks", _overlay().task_card) != null, "the card stays open beside the warehouse")
+	await _capture("tut1b-warehouse.png")
+	var before: int = sandbox.state().funds
+	var sell: Control = tutorial.resolve(current_scene, "WarehouseSell_wood*")
+	if check(sell != null, "the wood's sell button"):
+		await _press(str(sell.name))
+		var dialog := _find("RawSaleConfirmation", root) as ConfirmationDialog
+		if check(dialog != null, "the sale confirmation"):
+			check(_find("RawSaleText", dialog) != null and _find("RawSaleFreight", dialog) != null, "price and freight")
+			await _capture("econ5-raw-sale.png")
+			dialog.get_ok_button().pressed.emit()
+			await _frames(10)
+	check(sandbox.state().funds > before, "the wood is paid for")
+	check(tutorial.done.has("first_warehouse"), "selling the wood finishes it")
 
 
 func _last_steps() -> void:

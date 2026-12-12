@@ -14,6 +14,7 @@ pub use salt::{
 pub mod capacity;
 pub mod haul;
 mod merchant;
+pub mod raw;
 pub use merchant::MerchantRecord;
 pub mod mine;
 pub mod operation;
@@ -1289,6 +1290,10 @@ pub struct RegionalIndustry {
     initial_mass: Micrograms,
     external_inputs: Stock,
     product_exports: Stock,
+    /// ECON5: raw goods of the warehouse sold to the city's merchant; they
+    /// have left the region. Omitted when nothing was sold.
+    #[serde(default, skip_serializing_if = "is_empty_stock")]
+    raw_sold: Stock,
     internal_water: Stock,
     industrial_ore: MassInventory,
     process_rounding_ug: i128,
@@ -1930,6 +1935,7 @@ impl RegionalIndustry {
             initial_mass: Micrograms(initial),
             external_inputs: Stock::default(),
             product_exports: Stock::default(),
+            raw_sold: Stock::default(),
             internal_water: Stock::default(),
             industrial_ore: MassInventory::default(),
             process_rounding_ug: 0,
@@ -6797,6 +6803,7 @@ impl RegionalIndustry {
             .checked_sub(mass(&self.internal_water)?)
             .ok_or_else(|| error("water ownership ledger"))?;
         let exported = checked(exported, mass(&self.product_exports)?)?;
+        let exported = checked(exported, mass(&self.raw_sold)?)?;
         let exported = checked(exported, mass(&self.interregion_out)?)?;
         let exported = checked(exported, mass(&self.lots_issued)?)?;
         let inputs = checked(mass(&env.natural_inputs)?, mass(&self.external_inputs)?)?;

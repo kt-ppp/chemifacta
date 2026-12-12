@@ -12,6 +12,7 @@ mod config;
 mod cpu_time;
 mod econ2b;
 mod econ4d_world;
+mod econ5_raw_sale;
 mod elec2d_works;
 mod elec3d_refinery_site;
 mod elec4c_site;
