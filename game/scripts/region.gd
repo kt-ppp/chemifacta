@@ -264,7 +264,11 @@ func refresh() -> void:
 	survey_result.text = ""
 	for report: Dictionary in map._reports_near(RegionWorkspace.selected):
 		if not str(report.get("summary", "")).is_empty():
-			survey_result.text = str(report.summary)
+			# FIX13: what the field party saw around the sampling point.
+			var said: PackedStringArray = [str(report.summary)]
+			for sign_seen: Dictionary in report.get("signs", []):
+				said.append(str(sign_seen.text))
+			survey_result.text = "\n".join(said)
 			break
 	subtitle.text = RegionWorkspace.subtitle()
 	legend.text = map.legend_text() if show_map else legend_text(dto)
@@ -315,6 +319,8 @@ func legend_text(dto: Dictionary) -> String:
 	var marker: Variant = dto.get("facility_marker", Vector2.INF)
 	if marker is Vector2 and (marker as Vector2).is_finite():
 		lines.append(tr("region.legend.facility"))
+	if not (dto.get("forest", PackedByteArray()) as PackedByteArray).is_empty():
+		lines.append(tr("region.legend.forest"))
 	return "\n".join(lines) + "\n\n" + tr("region.legend.controls")
 
 func set_environment_mode(key: String) -> void:

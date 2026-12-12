@@ -26,6 +26,7 @@ var _last_camera := Vector3.INF
 var _last_distance := -1.0
 var _water_level := -1.0
 var _factory_snapshot := ""
+var _forest := PackedByteArray()
 
 func _ready() -> void:
 	detail.seed = 104729
@@ -92,6 +93,8 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 	material.shader = preload("res://assets/shaders/region_ground.gdshader")
 	material.set_shader_parameter("lake_level",lake_level)
 	material.set_shader_parameter("shore",shore_kind(dto))
+	_forest = PackedByteArray()
+	_show_forest(dto)
 	var chunk_size := extent / 8.0
 	# Store three independently bounded meshes per chunk; distance only changes display.
 	for z in range(8):
@@ -241,11 +244,25 @@ static func shore_kind(dto: Dictionary) -> int:
 	if bool(water.get("sea", false)): return 2
 	return 1 if bool(water.get("salt_lake", false)) else 0
 
+## FIX13: the woodland mask of the ground shader (display only).
+func _show_forest(dto: Dictionary) -> void:
+	var shares: PackedByteArray = dto.get("forest", PackedByteArray())
+	if shares == _forest or shares.size() != side * side:
+		return
+	_forest = shares
+	var image := Image.create(side-1,side-1,false,Image.FORMAT_R8)
+	for z in range(side-1):
+		for x in range(side-1):
+			image.set_pixel(x,z,Color(shares[z*side+x]/100.0,0,0))
+	material.set_shader_parameter("forest_mask",ImageTexture.create_from_image(image))
+	material.set_shader_parameter("forest_extent",extent)
+
 func update_public_state(dto: Dictionary) -> void:
 	data = dto
 	lake_level = float(dto.lake_level_m)
 	material.set_shader_parameter("lake_level",lake_level)
 	material.set_shader_parameter("shore",shore_kind(dto))
+	_show_forest(dto)
 	if not is_equal_approx(_water_level,lake_level):
 		_build_water()
 	var snapshot := JSON.stringify(dto.get("regional_factories", []))

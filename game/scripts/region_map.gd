@@ -35,6 +35,12 @@ const WARNING := Color("F0B44A")
 const OIL_BROWN := Color("C8935A")
 const WATER := Color("5FB4F0")
 const UNKNOWN := Color("51575E")
+## FIX13: woodland, channels and the outcrop mark of the 資源の調査 mode.
+const FOREST := Color("5CB86A")
+const SURVEY_RIVER := Color("6B8C9E")
+const OUTCROP := Color("F2E3B3")
+## FIX13: [length px, opacity] of a sign's bearing line by its strength.
+const SIGN_LINES := {"outcrop": [26.0, 1.0], "near": [22.0, 0.9], "river": [18.0, 0.8], "far": [14.0, 0.6]}
 ## T1b 交通 (docs/design/transport-infrastructure.md 3): built lines and the
 ## day's freight. Colours and widths are the design's.
 const PIPELINE := Color("5FB4F0")
@@ -63,6 +69,8 @@ var _has_lake := false
 var _terrain_texture: ImageTexture
 var _geology_texture: ImageTexture
 var _lake_texture: ImageTexture
+var _forest := PackedByteArray()
+var _forest_texture: ImageTexture
 var _raster_heights := PackedFloat32Array()
 var _raster_side := 0
 var _selection := Vector2.INF
@@ -116,6 +124,10 @@ func set_data(dto: Dictionary) -> void:
 		_lake_level = next_level
 		_has_lake = next_has_lake
 		_build_lake()
+	var forest: PackedByteArray = dto.get("forest", PackedByteArray())
+	if terrain_changed or forest != _forest:
+		_forest = forest
+		_forest_texture = forest_texture(forest, _side)
 	if _selection.is_finite():
 		_selection = _clamp_position(_selection)
 	queue_redraw()
@@ -159,7 +171,8 @@ func legend_text() -> String:
 		"resources":
 			# MET1d-1.1 / MET1d-2 / CER1d: 「△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉
 			# ◎ ガラス工房　▽ 石灰窯」.
-			return tr("region_map.legend_text.text_4") + "\n" + tr("works.legend") + "\n" + tr("pet.map.legend")
+			return "\n".join([tr("region_map.legend_text.text_4"), tr("region_map.legend_text.forest"),
+				tr("region_map.legend_text.signs"), tr("works.legend"), tr("pet.map.legend")])
 		"cities":
 			return tr("region_map.legend_text.text_5")
 		"transport":
@@ -189,6 +202,11 @@ func location_text(pos: Vector2) -> String:
 			lines.append(tr("region_map.location_text.text_5"))
 		for report: Dictionary in reports:
 			lines.append(_report_text(report))
+		if reports.is_empty():
+			for outcrop: Dictionary in _outcrops():
+				if _near_position(pos, _position(outcrop)):
+					lines.append(tr("region_map.location_text.outcrop"))
+					break
 		for pending: Variant in _data.get("pending_surveys", []):
 			if _near_position(pos, _position(pending)):
 				lines.append(tr("region_map.location_text.text_6"))
@@ -227,6 +245,8 @@ func _clear_map() -> void:
 	_terrain_texture = null
 	_geology_texture = null
 	_lake_texture = null
+	_forest = PackedByteArray()
+	_forest_texture = null
 	_raster_heights.clear()
 	_selection = Vector2.INF
 	queue_redraw()
@@ -291,6 +311,20 @@ func _build_lake() -> void:
 				var color := Color("6CA5AF").lerp(Color("294F67"), clampf(depth / 40.0, 0.0, 1.0))
 				image.set_pixel(x, y, color)
 	_lake_texture = ImageTexture.create_from_image(image)
+
+
+## FIX13: one pixel per terrain cell (the cell at x, z covers [x, x+1) × [z, z+1)
+## grid steps), more opaque with more woodland. Null without data.
+static func forest_texture(shares: PackedByteArray, side: int) -> ImageTexture:
+	if side < 2 or shares.size() != side * side:
+		return null
+	var image := Image.create(side - 1, side - 1, false, Image.FORMAT_RGBA8)
+	for z in range(side - 1):
+		for x in range(side - 1):
+			var share := shares[z * side + x]
+			if share > 0:
+				image.set_pixel(x, z, Color(FOREST, clampf(0.45 + share / 100.0, 0.0, 0.9)))
+	return ImageTexture.create_from_image(image)
 
 
 func _hypsometric(t: float) -> Color:
@@ -369,6 +403,12 @@ func _draw() -> void:
 	var map := _map_rect()
 	if mode == "resources":
 		draw_rect(map, UNKNOWN)
+		# FIX13: woodland and water are public cartography, not survey results.
+		if _forest_texture != null:
+			draw_texture_rect(_forest_texture, map, false)
+		_draw_rivers()
+		if _lake_texture != null:
+			draw_texture_rect(_lake_texture, map, false, Color(1, 1, 1, 0.75))
 	else:
 		var base: ImageTexture = _geology_texture if mode == "geology" else _terrain_texture
 		if base != null:
@@ -416,6 +456,9 @@ func _draw_rivers() -> void:
 			continue
 		if mode == "transport":
 			draw_polyline(points, TRANSPORT_RIVER, 1.5, true)
+			continue
+		if mode == "resources":
+			draw_polyline(points, SURVEY_RIVER, 1.0, true)
 			continue
 		draw_polyline(points, Color("244457"), 4.0, true)
 		draw_polyline(points, WATER if mode == "water" else Color("7DB2C3"), 2.0, true)
@@ -475,7 +518,48 @@ func _draw_settlements() -> void:
 			_place_label(_screen(pos), tr("region_map.draw_settlements.label_5") + factory_method_name(factory), ACCENT)
 
 
+## FIX13: the outcrops the reports have seen, one per point.
+func _outcrops() -> Array:
+	var result: Array = []
+	for report: Dictionary in _data.get("knowledge", []):
+		for sign_seen: Dictionary in report.get("signs", []):
+			var outcrop: Variant = sign_seen.get("outcrop")
+			if outcrop is Dictionary and not result.has(outcrop):
+				result.append(outcrop)
+	return result
+
+
+## FIX13: a short line from each sampling point towards each sign, and a × at
+## each outcrop.
+func _draw_signs() -> void:
+	for report: Dictionary in _data.get("knowledge", []):
+		var pos := _position(report)
+		if not _on_map(pos):
+			continue
+		var center := _screen(pos)
+		for sign_seen: Dictionary in report.get("signs", []):
+			var style: Array = SIGN_LINES.get(str(sign_seen.get("level", "")), SIGN_LINES.far)
+			# Bearings are eighths of a turn clockwise from north (map up).
+			var direction := Vector2.from_angle(TAU * int(sign_seen.get("bearing", 0)) / 8.0 - PI * 0.5)
+			var tip := center + direction * float(style[0])
+			var color := Color(TEXT, float(style[1]))
+			var wing := direction.orthogonal() * 3.5
+			draw_line(center + direction * 5.0, tip, Color("11151B"), 4.0, true)
+			draw_line(center + direction * 5.0, tip, color, 2.0, true)
+			draw_line(tip, tip - direction * 6.0 + wing, color, 2.0, true)
+			draw_line(tip, tip - direction * 6.0 - wing, color, 2.0, true)
+	for outcrop: Dictionary in _outcrops():
+		var pos := _position(outcrop)
+		if not _on_map(pos):
+			continue
+		var center := _screen(pos)
+		for diagonal: Vector2 in [Vector2(5, 5), Vector2(5, -5)]:
+			draw_line(center - diagonal, center + diagonal, Color("11151B"), 5.0, true)
+			draw_line(center - diagonal, center + diagonal, OUTCROP, 2.0, true)
+
+
 func _draw_reports() -> void:
+	_draw_signs()
 	for report: Dictionary in _data.get("knowledge", []):
 		var pos := _position(report)
 		if not _on_map(pos):
@@ -1130,6 +1214,7 @@ func _pick_position(screen_pos: Vector2) -> Vector2:
 	if mode == "resources":
 		candidates.append_array(_data.get("knowledge", []))
 		candidates.append_array(_data.get("pending_surveys", []))
+		candidates.append_array(_outcrops())
 	else:
 		candidates.append_array(_data.get("cities", []))
 		candidates.append_array(_data.get("sites", []))

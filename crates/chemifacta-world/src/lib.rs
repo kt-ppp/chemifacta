@@ -11,6 +11,7 @@ mod landscape;
 mod material;
 mod model;
 mod petroleum;
+mod prospect;
 mod sampling;
 mod simulation;
 
@@ -21,6 +22,7 @@ pub use knowledge::*;
 pub use material::*;
 pub use model::*;
 pub use petroleum::*;
+pub use prospect::{ProspectSign, SignLevel};
 pub use simulation::*;
 
 use thiserror::Error;
