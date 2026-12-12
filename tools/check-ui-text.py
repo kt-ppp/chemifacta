@@ -3,7 +3,7 @@
 
 Fails on:
 - Japanese string literals in game/**/*.gd, game/**/*.tscn and
-  crates/chemifacta-godot that are neither catalogued nor listed, with a
+  crates/chemifacta-godot and data/tutorial that are neither catalogued nor listed, with a
   reason, in docs/text/inline-exceptions.json (and on stale exceptions);
 - translation keys used in the sources but missing from game/text/ja.csv,
   and catalog keys no source refers to;
@@ -148,6 +148,11 @@ def main():
                 seen.add((name, value))
             else:
                 problems.append(f"{name}:{line}: uncatalogued Japanese literal {value!r}")
+        # TUT1: every `tutorial.…` string of the tutorial data is a key.
+        if path.suffix == ".toml":
+            for offset, _, value in strings(source):
+                if value.startswith("tutorial.") and value not in entries:
+                    problems.append(f"{name}:{source.count(chr(10), 0, offset) + 1}: missing key {value}")
         # Restrict to translation/source calls: dotted identifiers and paths
         # elsewhere are not translation keys.
         for match in CALL.finditer(source):

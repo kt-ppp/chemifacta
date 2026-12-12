@@ -7,7 +7,6 @@ var active := false
 var speed := 0
 var elapsed_hours := 0.0
 var last_error := ""
-var pending_guide := false
 ## RT1b-2: sentences of research notices not shown yet (the top bar shows
 ## and clears them). Display only, not saved.
 var research_notices: Array[String] = []
@@ -102,7 +101,6 @@ func start_new(seed: int = 123, institution_name: Variant = null, region_seed: i
 	active = true
 	speed = 0
 	elapsed_hours = 0.0
-	pending_guide = false
 	NotebookWorkspace.intro_page = 3
 	changed.emit()
 	return {"ok": true}

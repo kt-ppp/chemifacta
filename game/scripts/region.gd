@@ -96,6 +96,7 @@ func _build_ui() -> void:
 	subtitle.name = "RegionSubtitle"
 	toolbar.add_child(subtitle)
 	modes = View.row(shell)
+	modes.name = "MapModes"
 	for key in MODES:
 		var button := View.button(modes,MODES[key],set_mode.bind(key))
 		button.toggle_mode = true
@@ -190,6 +191,7 @@ func _build_ui() -> void:
 	rows.add_child(HSeparator.new())
 	rows.add_child(View.label(tr("region.build_ui.label_2"), "SectionTitle"))
 	legend = View.label("", "NoteLabel",true)
+	legend.name = "RegionLegend"
 	rows.add_child(legend)
 	rows.add_child(HSeparator.new())
 	inventory = Inventory.new()

@@ -110,6 +110,8 @@ def source_files():
         list((ROOT / "game").rglob("*.gd"))
         + list((ROOT / "game").rglob("*.tscn"))
         + list((ROOT / "crates/chemifacta-godot").rglob("*.rs"))
+        # TUT1: tutorial definitions name catalog keys (no Japanese of their own).
+        + list((ROOT / "data/tutorial").glob("*.toml"))
     )
 
 

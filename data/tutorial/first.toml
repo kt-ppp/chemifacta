@@ -1,0 +1,325 @@
+# TUT1: the first steps (the list on the left), in order. Texts:
+# docs/design/tut1-texts.md, as keys of game/text/ja.csv. The mechanism:
+# docs/design/tut1-tutorial.md and docs/process/TUT1.md.
+#
+# Step kinds: "bubble" (green frame and balloon on `target`), "task" (the card
+# on the right with a checklist), "center" (the card in the middle).
+# `target`        : a node name; `*` matches any text, "A/B" is B inside A,
+#                   "A|B" takes the first one shown
+# `advance`/`done`: "next" (◀ ▶ only), "press" (the target is pressed),
+#                   "seen" (the first target has been in view for a moment),
+#                   "screen:<id>", "check:<name>", "camera_rotate",
+#                   "camera_zoom", "camera_pan".
+# `needs` / `via` : while `needs` is not shown, `via` gets the frame instead
+
+[[tutorial]]
+id = "first_camera"
+list = "first"
+group = "screen"
+title = "tutorial.first_camera.title"
+screen = "region"
+
+[[tutorial.step]]
+kind = "center"
+title = "tutorial.first_camera.welcome.title"
+body = "tutorial.first_camera.welcome.body"
+advance = "next"
+
+[[tutorial.step]]
+kind = "task"
+title = "tutorial.first_camera.move.title"
+body = "tutorial.first_camera.move.body"
+
+[[tutorial.step.task]]
+text = "tutorial.first_camera.move.task1"
+done = "camera_pan"
+
+[[tutorial.step.task]]
+text = "tutorial.first_camera.move.task2"
+done = "camera_rotate"
+
+[[tutorial.step.task]]
+text = "tutorial.first_camera.move.task3"
+done = "camera_zoom"
+
+[[tutorial]]
+id = "first_lab"
+list = "first"
+group = "lab"
+title = "tutorial.first_lab.title"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_lab.open.title"
+body = "tutorial.first_lab.open.body"
+target = "SandboxNav_lab_bench"
+advance = "screen:lab_bench"
+
+[[tutorial]]
+id = "first_experiment"
+list = "first"
+group = "lab"
+title = "tutorial.first_experiment.title"
+screen = "lab_bench"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_experiment.sample.title"
+body = "tutorial.first_experiment.sample.body"
+target = "Reagent_unknown-a"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_experiment.observe.title"
+body = "tutorial.first_experiment.observe.body"
+target = "ObserveButton"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_experiment.request.title"
+body = "tutorial.first_experiment.request.body"
+target = "ResearchRequest"
+advance = "check:research_requested"
+
+[[tutorial.step]]
+kind = "task"
+title = "tutorial.first_experiment.result.title"
+body = "tutorial.first_experiment.result.body"
+screen = ""
+
+[[tutorial.step.task]]
+text = "tutorial.first_experiment.result.task1"
+done = "check:research_finished"
+target = "SandboxSpeed4"
+
+[[tutorial.step.task]]
+text = "tutorial.first_experiment.result.task2"
+done = "screen:research_notebook"
+target = "SandboxNav_research_notebook"
+
+[[tutorial]]
+id = "first_records"
+list = "first"
+group = "notebook"
+title = "tutorial.first_records.title"
+screen = "research_notebook"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_records.record.title"
+body = "tutorial.first_records.record.body"
+target = "Record_*"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_records.detail.title"
+body = "tutorial.first_records.detail.body"
+target = "RecordDetailScroll"
+advance = "next"
+
+[[tutorial]]
+id = "first_split"
+list = "first"
+group = "lab"
+title = "tutorial.first_split.title"
+screen = "lab_bench"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_split.source.title"
+body = "tutorial.first_split.source.body"
+target = "SourceVessel"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_split.destination.title"
+body = "tutorial.first_split.destination.body"
+target = "DestinationVessel"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_split.transfer.title"
+body = "tutorial.first_split.transfer.body"
+target = "TransferButton"
+advance = "press"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_split.request.title"
+body = "tutorial.first_split.request.body"
+target = "ResearchRequest"
+advance = "check:research_requested"
+
+[[tutorial.step]]
+kind = "task"
+title = "tutorial.first_split.done.title"
+screen = ""
+
+[[tutorial.step.task]]
+text = "tutorial.first_split.done.task1"
+done = "check:research_finished"
+target = "SandboxSpeed4"
+
+[[tutorial]]
+id = "first_survey"
+list = "first"
+group = "map"
+title = "tutorial.first_survey.title"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_survey.map.title"
+body = "tutorial.first_survey.map.body"
+target = "SandboxNav_region_map"
+advance = "screen:region_map"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_survey.point.title"
+body = "tutorial.first_survey.point.body"
+target = "RegionMap"
+advance = "press"
+screen = "region_map"
+
+[[tutorial.step]]
+kind = "task"
+title = "tutorial.first_survey.sample.title"
+body = "tutorial.first_survey.sample.body"
+screen = ""
+
+[[tutorial.step.task]]
+text = "tutorial.first_survey.sample.task1"
+done = "check:survey_requested"
+target = "RequestRegionSurvey|SandboxNav_region_map"
+
+[[tutorial.step.task]]
+text = "tutorial.first_survey.sample.task2"
+done = "check:survey_received"
+target = "SandboxSpeed4"
+
+[[tutorial]]
+id = "first_build"
+list = "first"
+group = "works"
+title = "tutorial.first_build.title"
+screen = "region_map"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_build.point.title"
+body = "tutorial.first_build.point.body"
+target = "RegionMap"
+advance = "check:forest_site"
+needs = "WorksPanel"
+via = "MapMode_resources"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_build.kind.title"
+body = "tutorial.first_build.kind.body"
+target = "WorksKind"
+advance = "press"
+needs = "WorksPanel"
+via = "MapMode_resources"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_build.build.title"
+body = "tutorial.first_build.build.body"
+target = "WorksBuild|RegionMap"
+advance = "check:works_built"
+needs = "WorksPanel"
+via = "MapMode_resources"
+
+[[tutorial]]
+id = "first_warehouse"
+list = "first"
+group = "works"
+title = "tutorial.first_warehouse.title"
+
+[[tutorial.step]]
+kind = "task"
+title = "tutorial.first_warehouse.wood.title"
+body = "tutorial.first_warehouse.wood.body"
+
+[[tutorial.step.task]]
+text = "tutorial.first_warehouse.wood.task1"
+done = "check:day_advanced"
+target = "SandboxSpeed4"
+
+[[tutorial.step.task]]
+text = "tutorial.first_warehouse.wood.task2"
+done = "seen"
+target = "WarehouseWorks_wood_*|WarehouseRows|SandboxNav_region_map"
+
+[[tutorial]]
+id = "first_ledger"
+list = "first"
+group = "market"
+title = "tutorial.first_ledger.title"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_ledger.open.title"
+body = "tutorial.first_ledger.open.body"
+target = "SandboxNav_ledger"
+advance = "screen:ledger"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_ledger.read.title"
+body = "tutorial.first_ledger.read.body"
+target = "LedgerScroll"
+advance = "next"
+screen = "ledger"
+
+[[tutorial]]
+id = "first_orders"
+list = "first"
+group = "market"
+title = "tutorial.first_orders.title"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_orders.open.title"
+body = "tutorial.first_orders.open.body"
+target = "SandboxNav_orders"
+advance = "screen:orders"
+
+[[tutorial.step]]
+kind = "center"
+title = "tutorial.first_orders.about.title"
+body = "tutorial.first_orders.about.body"
+advance = "next"
+
+[[tutorial]]
+id = "first_planet"
+list = "first"
+group = "map"
+title = "tutorial.first_planet.title"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_planet.open.title"
+body = "tutorial.first_planet.open.body"
+target = "SandboxNav_planet"
+advance = "screen:planet"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.first_planet.regions.title"
+body = "tutorial.first_planet.regions.body"
+target = "RegionPanel"
+advance = "next"
+screen = "planet"
+
+[[tutorial.step]]
+kind = "center"
+title = "tutorial.first_planet.end.title"
+body = "tutorial.first_planet.end.body"
+advance = "next"

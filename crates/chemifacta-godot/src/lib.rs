@@ -44,6 +44,7 @@ mod scenario;
 mod soap_session;
 mod sulfuric_session;
 mod translation;
+mod tutorial_data;
 mod water_bench_session;
 mod world_session;
 

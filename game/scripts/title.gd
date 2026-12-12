@@ -47,6 +47,7 @@ func show_title() -> void:
 		NotebookWorkspace.start_free()
 		get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
 	View.button(actions, tr("title.show_title.button_4"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
+	View.button(actions, tr("tutorial.ui.settings"), show_settings).name = "OpenSettings"
 	status_label = View.label("", "NoteLabel", true)
 	actions.add_child(status_label)
 	_shell.add_child(View.label(tr("title.show_title.label_2"), "WarningLabel", true))
@@ -82,6 +83,7 @@ func show_name() -> void:
 	_name_error.visible = false
 	actions.add_child(_name_error)
 	actions.add_child(View.label(tr("institution.name.help"), "MutedLabel", true))
+	_tutorial_toggle(actions, "TutorialToggle")
 	var start := View.button(actions, tr("institution.name.start"), start_new)
 	start.name = "ConfirmInstitutionName"
 	start.theme_type_variation = "AccentButton"
@@ -90,6 +92,37 @@ func show_name() -> void:
 	actions.add_child(status_label)
 	_name_input.grab_focus()
 	_name_input.select_all()
+
+
+## TUT1: 「チュートリアルを表示する」, the same switch on the new-game screen
+## and in the settings.
+func _tutorial_toggle(parent: Node, node_name: String) -> void:
+	var tutorial := get_node_or_null("/root/Tutorial")
+	if tutorial == null:
+		return
+	var toggle := CheckButton.new()
+	toggle.name = node_name
+	toggle.text = tr("tutorial.ui.show_tutorial")
+	toggle.set_pressed_no_signal(tutorial.enabled)
+	toggle.toggled.connect(tutorial.set_enabled)
+	parent.add_child(toggle)
+
+
+func show_settings() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.name = "SettingsDialog"
+	dialog.title = tr("tutorial.ui.settings")
+	dialog.theme = theme
+	dialog.ok_button_text = tr("tutorial.ui.settings_close")
+	View.style_dialog(dialog, theme)
+	var rows := VBoxContainer.new()
+	rows.custom_minimum_size.x = 320
+	dialog.add_child(rows)
+	_tutorial_toggle(rows, "TutorialSetting")
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
 
 
 func start_new() -> void:
@@ -101,18 +134,12 @@ func start_new() -> void:
 	_name_error.visible = result.get("error", {}).get("kind", "") == "institution_name"
 	if _name_error.visible: return
 	if _result(result):
-		var source := Bar.workspace(self)
-		if source != null:
-			source.pending_guide = true
 		get_tree().change_scene_to_file("res://scenes/region.tscn")
 
 
 func continue_game() -> void:
 	var result := Bar.invoke(self, "load_workspace")
 	if _result(result):
-		var source := Bar.workspace(self)
-		if source != null:
-			source.pending_guide = false
 		get_tree().change_scene_to_file("res://scenes/region.tscn")
 
 

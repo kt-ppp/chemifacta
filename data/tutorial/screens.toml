@@ -1,0 +1,64 @@
+# TUT1: the screens a tutorial can run on (docs/design/tut1-tutorial.md).
+# scene   : scene file names (res://scenes/<name>.tscn)
+# visible : a node that must be shown (tells the 3D region from the map)
+# hidden  : nodes that must not be there (an open tool panel is its own screen)
+# openers : buttons that lead here; the deepest one on screen gets the frame
+#           back when the player leaves a screen in the middle of a tutorial
+# The first screen that matches is the current one.
+
+# 「研究所の作業」 is a window over any screen.
+[[screen]]
+id = "research_jobs"
+scene = ["region", "region_map", "location_study", "facility", "lab_bench", "research_notebook", "orders", "ledger", "planet"]
+visible = "ResearchJobsPanel"
+openers = ["SandboxResearch"]
+
+[[screen]]
+id = "region"
+scene = ["region", "region_map"]
+visible = "RegionViewport"
+openers = ["SandboxNav_region", "NavRegion"]
+
+[[screen]]
+id = "region_map"
+scene = ["region", "region_map"]
+visible = "RegionMap"
+openers = ["SandboxNav_region_map", "NavMap"]
+
+[[screen]]
+id = "lab_bench"
+scene = ["lab_bench"]
+hidden = ["ToolPanelLayer"]
+openers = ["SandboxNav_lab_bench"]
+
+[[screen]]
+id = "research_notebook"
+scene = ["research_notebook"]
+hidden = ["ToolPanelLayer"]
+openers = ["SandboxNav_research_notebook"]
+
+[[screen]]
+id = "location_study"
+scene = ["location_study"]
+openers = ["SandboxNav_location_study"]
+
+[[screen]]
+id = "facility"
+scene = ["facility"]
+hidden = ["ToolPanelLayer"]
+openers = ["SandboxNav_facility"]
+
+[[screen]]
+id = "orders"
+scene = ["orders"]
+openers = ["SandboxNav_orders"]
+
+[[screen]]
+id = "ledger"
+scene = ["ledger"]
+openers = ["SandboxNav_ledger"]
+
+[[screen]]
+id = "planet"
+scene = ["planet"]
+openers = ["SandboxNav_planet"]
