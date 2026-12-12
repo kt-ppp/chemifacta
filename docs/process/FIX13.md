@@ -53,3 +53,50 @@
 ### 2.5 文
 
 下の 4 章の鍵で「（仮）」を付けて足す。
+
+## 3. できたもの
+
+コーディネーターの返答（2026-12-12）：2.1〜2.4 はすべて推奨どおり。**2.2 の距離の値はすべて暫定**（ゲーム上の設定。出典のある値ではない）。
+
+| 項目 | 場所 |
+|---|---|
+| 兆候の計算（整数だけ、保存しない） | `crates/chemifacta-world/src/prospect.rs`（`Region::prospect_signs`）。距離の定数はここ |
+| 報告への追加（`signs`：強さ・方角・文・露頭の点） | `crates/chemifacta-godot/src/world_session.rs` |
+| 森の分布（セルごとの割合） | `WorldSession.forest_shares()` |
+| 地図：森・川・湖・矢印・×、露頭の点に吸着、右の欄の文 | `game/scripts/region_map.gd`、`region.gd` |
+| 3D：地面の濃い緑 | `game/scripts/region_world.gd`、`game/assets/shaders/region_ground.gdshader` |
+
+開始地域は乾燥盆地なので、森は川沿いだけに出る（`data/world/forest.toml` の規則どおりで、変えていない）。
+
+画面の写し（1280×720、llvmpipe）：
+
+![地図](../godot/screenshots/fix13-map.png)
+![3D](../godot/screenshots/fix13-3d.png)
+
+## 4. 足した文の鍵（すべて「（仮）」。`game/text/ja.csv`）
+
+| 鍵 | 文 |
+|---|---|
+| `RUST_WORLD_SIGN_OUTCROP` | （仮）{dir}へ約 {m} m のところに、{name}の露頭が見える。 |
+| `RUST_WORLD_SIGN_NEAR` | （仮）{dir}の方へ行くほど、{name}のかけらが大きく、多くなる。 |
+| `RUST_WORLD_SIGN_RIVER` | （仮）川の砂に{name}の小片が混じる。上流（{dir}）から運ばれてきたらしい。 |
+| `RUST_WORLD_SIGN_FAR` | （仮）{dir}の方に、{name}のかけらがわずかに見つかる。 |
+| `region_map.legend_text.forest` | （仮）緑：森林（伐採所を建てられます） ／ 青：川・湖 |
+| `region_map.legend_text.signs` | （仮）白い矢印：鉱床の兆候の方角（長いほど近い） ／ ×：露頭（押すと地点を選べます） |
+| `region_map.location_text.outcrop` | （仮）露頭が見えた地点です。試料を採ると、鉱物を確かめられます。 |
+| `region.legend.forest` | （仮）濃い緑の地面：森林 |
+
+方角の語 `RUST_WORLD_BEARING_N`〜`_NW`（北・北東・東・南東・南・南西・西・北西）は、上の文に差し込む語（「（仮）」は付けていない）。鉱物の名前は既存の `RUST_WORLD_MINERAL_*`。
+
+## 5. 確かめたこと
+
+- `cargo test -p chemifacta-world --lib --test all`（`prospect::` 4 本を含む）：種 8141 の 3 つの鉱床の位置と母岩が変わらない、近づくほど強い兆候になる、川の転石が出る、10 km おきの格子から兆候をたどって 3 つの鉱床の試料が採れる、兆候の計算は世界を変えない。
+- `cargo test -p chemifacta-godot --lib world_session`：石炭の近くの報告に兆候が出る、セーブに兆候が入らない、森の分布。
+- `cargo clippy -p chemifacta-world -p chemifacta-godot --all-targets -- -D warnings`、`cargo fmt --all -- --check`、`python3 tools/check-ui-text.py`。
+- 古いセーブ：main（1184193c）の版（拡張ライブラリも基準版を /dev/shm で作った）で試料を採ったセーブを作り、基準版と今の版で読んで 40 日進めて書き直したものがバイト単位で一致した。
+
+## 6. 残ること
+
+- 距離の値は暫定。実際に遊んで、探す手間を調整する。
+- 矢印と × は、近い点どうしでは重なる（見た目の調整の一覧へ）。
+- 遠隔の地域の鉱床にも同じ兆候が出る。到達の試験は開始地域だけ。

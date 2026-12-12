@@ -912,6 +912,7 @@ region.legend.water,青緑：湖・河道
 region.legend.sea,青：海
 region.legend.city,建物群：都市
 region.legend.facility,青緑の施設の表示：クリックで施設画面へ
+region.legend.forest,（仮）濃い緑の地面：森林
 region.legend.controls,"移動：WASD またはドラッグ
 ズーム：ホイール
 回転：右ドラッグまたは Q/E
@@ -953,6 +954,8 @@ region_map.legend_text.text_4,"灰：未調査 ／ ●：観測報告 ／ ◇：
 試料の分析は、採取した点だけのものです（半径 0 m）。周囲には広げて当てはめません。
 「値 ± 絶対不確かさ」の ± は区間の幅で、統計的な信頼区間ではありません。
 鉱床の全量や深さは、測った報告がなければ分かりません。"
+region_map.legend_text.forest,（仮）緑：森林（伐採所を建てられます） ／ 青：川・湖
+region_map.legend_text.signs,（仮）白い矢印：鉱床の兆候の方角（長いほど近い） ／ ×：露頭（押すと地点を選べます）
 region_map.legend_text.text_5,"○：都市 ／ □：研究拠点 ／ ◇：設備
 塩湖施設：地域のパイロット区画。クリックすると施設画面を開きます。
 人口と需要は、ゲームのために設定した値です。需要は kg/日で表示します。
@@ -967,6 +970,7 @@ region_map.location_text.lines,東 %.2f km ／ 南 %.2f km
 region_map.location_text.text_3,この地点の推定値はありません。
 region_map.location_text.text_4,未調査：この地点の資源測定値はありません。
 region_map.location_text.text_5,灰色は、資源がないという意味ではありません。
+region_map.location_text.outcrop,（仮）露頭が見えた地点です。試料を採ると、鉱物を確かめられます。
 region_map.location_text.text_6,調査予定（結果はまだありません）
 region_map.location_text.text_7,地表の標高 %.1f m（周囲の地形データからの補間値）
 region_map.location_text.text_8,地質区分：
@@ -1768,6 +1772,18 @@ RUST_WORLD_GEOLOGY_VOLCANIC,火山岩
 RUST_WORLD_GEOLOGY_GRANITE,花崗岩
 RUST_WORLD_SURVEY_GROUND_SUMMARY,地表は{name}です。主な成分：{components}。
 RUST_WORLD_SURVEY_WATER_SUMMARY,水の試料：塩分 {} mg/L（±{} mg/L）。
+RUST_WORLD_SIGN_OUTCROP,（仮）{dir}へ約 {m} m のところに、{name}の露頭が見える。
+RUST_WORLD_SIGN_NEAR,（仮）{dir}の方へ行くほど、{name}のかけらが大きく、多くなる。
+RUST_WORLD_SIGN_RIVER,（仮）川の砂に{name}の小片が混じる。上流（{dir}）から運ばれてきたらしい。
+RUST_WORLD_SIGN_FAR,（仮）{dir}の方に、{name}のかけらがわずかに見つかる。
+RUST_WORLD_BEARING_N,北
+RUST_WORLD_BEARING_NE,北東
+RUST_WORLD_BEARING_E,東
+RUST_WORLD_BEARING_SE,南東
+RUST_WORLD_BEARING_S,南
+RUST_WORLD_BEARING_SW,南西
+RUST_WORLD_BEARING_W,西
+RUST_WORLD_BEARING_NW,北西
 RUST_WORLD_ERROR_INTEGER_RANGE,データに問題が見つかりました。直前の保存から再開してください。
 RUST_WORLD_ERROR_NOT_STARTED,地域がまだ用意されていません。保存データを読み込むか、はじめから始めてください。
 RUST_INDUSTRY_FLOW_COMPARISON,"

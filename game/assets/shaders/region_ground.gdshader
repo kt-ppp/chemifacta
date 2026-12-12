@@ -4,6 +4,9 @@ uniform float lake_level = 320.0;
 // W3.1 shore of the region's water body (display only): 0 = none (fresh or
 // brackish lake, river), 1 = salt lake (white evaporite band), 2 = sea (sand).
 uniform int shore = 1;
+// FIX13 woodland share of each terrain cell (display only; black without it).
+uniform sampler2D forest_mask : filter_linear, repeat_disable, hint_default_black;
+uniform float forest_extent = 40000.0;
 varying vec3 world;
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float grain(vec2 p) {
@@ -34,6 +37,9 @@ void fragment() {
 	}
 	float strata=sin(world.y*0.045+broad*2.0)*0.012;
 	color=mix(color,vec3(0.39,0.36,0.30)+strata,smoothstep(650.0,1350.0,world.y));
+	float woodland=texture(forest_mask,world.xz/forest_extent).r*smoothstep(0.0,3.0,bank);
+	float canopy=mix(0.75,1.25,grain(world.xz*0.004));
+	color=mix(color,vec3(0.055,0.12,0.050),clamp(woodland*1.3*canopy,0.0,0.7));
 	color*=mix(0.96,1.04,fine);
 	ALBEDO=color;
 	ROUGHNESS=0.94;

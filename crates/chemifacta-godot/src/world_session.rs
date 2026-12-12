@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use chemifacta_world::{
     AssayProtocol, Cell, Facility, FieldSample, Geology, Grams, MassInventory, Measurement,
-    Position, Property, Region, Site, SiteId, SiteKind, Substance, SurfaceObservation, SurveyId,
-    SurveyMethod, SurveyReport, SurveyTarget, WaterLiters,
+    Position, Property, ProspectSign, Region, SignLevel, Site, SiteId, SiteKind, Substance,
+    SurfaceObservation, SurveyId, SurveyMethod, SurveyReport, SurveyTarget, WaterLiters,
 };
 use godot::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -1052,7 +1052,13 @@ impl WorldState {
                 "x_m":report.area.center.x_m,"z_m":report.area.center.z_m,
                 "radius_m":report.area.radius_m,"day":report.day,
                 "method":method_name(report.method),"measurements":measurements,
-                "surface":report.surface,"summary":survey_summary(report)}));
+                "surface":report.surface,"summary":survey_summary(report),
+                "signs":report.surface.map_or_else(Vec::new, |_| self
+                    .region
+                    .prospect_signs(report.area.center)
+                    .iter()
+                    .map(sign_view)
+                    .collect::<Vec<_>>())}));
             for measurement in &report.measurements {
                 let mut estimate = measurement_view(measurement);
                 estimate["target"] = json!(target_name(report.target));
@@ -1125,6 +1131,18 @@ fn tally(total: &mut BTreeMap<Substance, Grams>, sample: &MassInventory) -> Resu
     Ok(())
 }
 
+fn forest_shares(region: &Region) -> Result<Vec<u8>, String> {
+    let cell_m2 = u64::from(region.truth().terrain().spacing_m())
+        .pow(2)
+        .max(1);
+    Ok(region
+        .forest_cells()
+        .map_err(reason)?
+        .iter()
+        .map(|c| (c.woodland_m2 * 100 / cell_m2).min(100) as u8)
+        .collect())
+}
+
 fn distance_squared(a: Position, b: Position) -> u128 {
     u128::from(a.x_m.abs_diff(b.x_m)).pow(2) + u128::from(a.z_m.abs_diff(b.z_m)).pow(2)
 }
@@ -1169,6 +1187,122 @@ fn measurement_view(measurement: &Measurement) -> Value {
         "lower":lower,"upper":upper})
 }
 
+fn mineral_name(mineral: chemifacta_world::Mineral) -> &'static str {
+    match mineral {
+        chemifacta_world::Mineral::Limestone => {
+            crate::translation::source("RUST_WORLD_MINERAL_LIMESTONE")
+        }
+        chemifacta_world::Mineral::Coal => crate::translation::source("RUST_WORLD_MINERAL_COAL"),
+        chemifacta_world::Mineral::NativeSulfur => {
+            crate::translation::source("RUST_WORLD_MINERAL_SULFUR")
+        }
+        chemifacta_world::Mineral::Hematite => {
+            crate::translation::source("RUST_WORLD_MINERAL_HEMATITE")
+        }
+        chemifacta_world::Mineral::Pyrite => {
+            crate::translation::source("RUST_WORLD_MINERAL_PYRITE")
+        }
+        chemifacta_world::Mineral::Pumice => {
+            crate::translation::source("RUST_WORLD_MINERAL_PUMICE")
+        }
+        chemifacta_world::Mineral::Clay => crate::translation::source("RUST_WORLD_MINERAL_CLAY"),
+        chemifacta_world::Mineral::RiverSand => {
+            crate::translation::source("RUST_WORLD_MINERAL_RIVER_SAND")
+        }
+        chemifacta_world::Mineral::Nitratine => {
+            crate::translation::source("RUST_WORLD_MINERAL_NITRATINE")
+        }
+        chemifacta_world::Mineral::Borax => crate::translation::source("RUST_WORLD_MINERAL_BORAX"),
+        chemifacta_world::Mineral::Atacamite => {
+            crate::translation::source("RUST_WORLD_MINERAL_ATACAMITE")
+        }
+        // MET3a-2: the name is a TODO until the coordinator writes it.
+        chemifacta_world::Mineral::Galena => {
+            crate::translation::source("RUST_WORLD_MINERAL_GALENA")
+        }
+        // MET2b-2: the name is a TODO until the coordinator writes it.
+        chemifacta_world::Mineral::Chalcopyrite => {
+            crate::translation::source("RUST_WORLD_MINERAL_CHALCOPYRITE")
+        }
+        // NUC1d: the names are TODO until the coordinator writes them.
+        chemifacta_world::Mineral::Uraninite => {
+            crate::translation::source("RUST_WORLD_MINERAL_URANINITE")
+        }
+        chemifacta_world::Mineral::Monazite => {
+            crate::translation::source("RUST_WORLD_MINERAL_MONAZITE")
+        }
+        // ADV1f: the names are TODO until the coordinator writes them.
+        chemifacta_world::Mineral::Pyrolusite => {
+            crate::translation::source("RUST_WORLD_MINERAL_PYROLUSITE")
+        }
+        chemifacta_world::Mineral::Millerite => {
+            crate::translation::source("RUST_WORLD_MINERAL_MILLERITE")
+        }
+        // ELEC4d: the name is a TODO until the coordinator writes it.
+        chemifacta_world::Mineral::Bauxite => {
+            crate::translation::source("RUST_WORLD_MINERAL_BAUXITE")
+        }
+        // MET4: the name is a TODO until the coordinator writes it.
+        chemifacta_world::Mineral::Sphalerite => {
+            crate::translation::source("RUST_WORLD_MINERAL_SPHALERITE")
+        }
+        // MET5: the names are TODOs until the coordinator writes them.
+        chemifacta_world::Mineral::Cassiterite => {
+            crate::translation::source("RUST_WORLD_MINERAL_CASSITERITE")
+        }
+        // GEO1c: TODO text until the coordinator writes it.
+        chemifacta_world::Mineral::CassiteriteSand => {
+            crate::translation::source("RUST_WORLD_MINERAL_CASSITERITE_SAND")
+        }
+        chemifacta_world::Mineral::Cinnabar => {
+            crate::translation::source("RUST_WORLD_MINERAL_CINNABAR")
+        }
+        // MET6: the name is a TODO until the coordinator writes it.
+        chemifacta_world::Mineral::Acanthite => {
+            crate::translation::source("RUST_WORLD_MINERAL_ACANTHITE")
+        }
+        // GEO1d-4: TODO text until the coordinator writes it.
+        chemifacta_world::Mineral::Pegmatite => {
+            crate::translation::source("RUST_WORLD_MINERAL_PEGMATITE")
+        }
+    }
+}
+
+const BEARING_KEYS: [&str; 8] = [
+    "RUST_WORLD_BEARING_N",
+    "RUST_WORLD_BEARING_NE",
+    "RUST_WORLD_BEARING_E",
+    "RUST_WORLD_BEARING_SE",
+    "RUST_WORLD_BEARING_S",
+    "RUST_WORLD_BEARING_SW",
+    "RUST_WORLD_BEARING_W",
+    "RUST_WORLD_BEARING_NW",
+];
+
+/// FIX13: the signs seen at a report's sampling point, derived on every view
+/// from the saved positions; nothing is stored.
+fn sign_view(sign: &ProspectSign) -> Value {
+    let key = match sign.level {
+        SignLevel::Outcrop => "RUST_WORLD_SIGN_OUTCROP",
+        SignLevel::Near => "RUST_WORLD_SIGN_NEAR",
+        SignLevel::River => "RUST_WORLD_SIGN_RIVER",
+        SignLevel::Far => "RUST_WORLD_SIGN_FAR",
+    };
+    let text = crate::translation::format_source(
+        key,
+        &[
+            ("{name}", mineral_name(sign.mineral).to_string()),
+            (
+                "{dir}",
+                crate::translation::source(BEARING_KEYS[usize::from(sign.bearing % 8)]).to_string(),
+            ),
+            ("{m}", sign.distance_m.unwrap_or_default().to_string()),
+        ],
+    );
+    json!({"level":sign.level.code(),"bearing":sign.bearing,"text":text,
+        "outcrop":sign.outcrop.map(|p| json!({"x_m":p.x_m,"z_m":p.z_m}))})
+}
+
 // This formatter accepts observed knowledge only, never RegionTruth or samples.
 fn survey_summary(report: &SurveyReport) -> String {
     let measurement = |property| report.measurements.iter().find(|m| m.property == property);
@@ -1178,90 +1312,7 @@ fn survey_summary(report: &SurveyReport) -> String {
             let Some(m) = measurement(Property::MassFractionPpm(component)) else {
                 return String::new();
             };
-            let name = match mineral {
-                chemifacta_world::Mineral::Limestone => {
-                    crate::translation::source("RUST_WORLD_MINERAL_LIMESTONE")
-                }
-                chemifacta_world::Mineral::Coal => {
-                    crate::translation::source("RUST_WORLD_MINERAL_COAL")
-                }
-                chemifacta_world::Mineral::NativeSulfur => {
-                    crate::translation::source("RUST_WORLD_MINERAL_SULFUR")
-                }
-                chemifacta_world::Mineral::Hematite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_HEMATITE")
-                }
-                chemifacta_world::Mineral::Pyrite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_PYRITE")
-                }
-                chemifacta_world::Mineral::Pumice => {
-                    crate::translation::source("RUST_WORLD_MINERAL_PUMICE")
-                }
-                chemifacta_world::Mineral::Clay => {
-                    crate::translation::source("RUST_WORLD_MINERAL_CLAY")
-                }
-                chemifacta_world::Mineral::RiverSand => {
-                    crate::translation::source("RUST_WORLD_MINERAL_RIVER_SAND")
-                }
-                chemifacta_world::Mineral::Nitratine => {
-                    crate::translation::source("RUST_WORLD_MINERAL_NITRATINE")
-                }
-                chemifacta_world::Mineral::Borax => {
-                    crate::translation::source("RUST_WORLD_MINERAL_BORAX")
-                }
-                chemifacta_world::Mineral::Atacamite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_ATACAMITE")
-                }
-                // MET3a-2: the name is a TODO until the coordinator writes it.
-                chemifacta_world::Mineral::Galena => {
-                    crate::translation::source("RUST_WORLD_MINERAL_GALENA")
-                }
-                // MET2b-2: the name is a TODO until the coordinator writes it.
-                chemifacta_world::Mineral::Chalcopyrite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_CHALCOPYRITE")
-                }
-                // NUC1d: the names are TODO until the coordinator writes them.
-                chemifacta_world::Mineral::Uraninite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_URANINITE")
-                }
-                chemifacta_world::Mineral::Monazite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_MONAZITE")
-                }
-                // ADV1f: the names are TODO until the coordinator writes them.
-                chemifacta_world::Mineral::Pyrolusite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_PYROLUSITE")
-                }
-                chemifacta_world::Mineral::Millerite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_MILLERITE")
-                }
-                // ELEC4d: the name is a TODO until the coordinator writes it.
-                chemifacta_world::Mineral::Bauxite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_BAUXITE")
-                }
-                // MET4: the name is a TODO until the coordinator writes it.
-                chemifacta_world::Mineral::Sphalerite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_SPHALERITE")
-                }
-                // MET5: the names are TODOs until the coordinator writes them.
-                chemifacta_world::Mineral::Cassiterite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_CASSITERITE")
-                }
-                // GEO1c: TODO text until the coordinator writes it.
-                chemifacta_world::Mineral::CassiteriteSand => {
-                    crate::translation::source("RUST_WORLD_MINERAL_CASSITERITE_SAND")
-                }
-                chemifacta_world::Mineral::Cinnabar => {
-                    crate::translation::source("RUST_WORLD_MINERAL_CINNABAR")
-                }
-                // MET6: the name is a TODO until the coordinator writes it.
-                chemifacta_world::Mineral::Acanthite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_ACANTHITE")
-                }
-                // GEO1d-4: TODO text until the coordinator writes it.
-                chemifacta_world::Mineral::Pegmatite => {
-                    crate::translation::source("RUST_WORLD_MINERAL_PEGMATITE")
-                }
-            };
+            let name = mineral_name(mineral);
             crate::translation::format_source(
                 "RUST_WORLD_SURVEY_ORE_SUMMARY",
                 &[
@@ -1475,6 +1526,16 @@ impl WorldSession {
                 .ok_or_else(no_region)
                 .and_then(WorldState::view),
         )
+    }
+
+    /// FIX13: the woodland of each terrain cell for the map and the 3D view,
+    /// percent of the cell (row-major, side²). Empty without a region.
+    #[func]
+    fn forest_shares(&self) -> PackedByteArray {
+        self.state
+            .as_ref()
+            .and_then(|s| forest_shares(&s.region).ok())
+            .map_or_else(PackedByteArray::new, |v| PackedByteArray::from(&v[..]))
     }
 
     #[func]
@@ -1993,6 +2054,30 @@ mod tests {
                 .all(|m| m["absolute_uncertainty"].as_u64().unwrap() > 0)
         );
         assert!(state.region.conservation_audit().unwrap().is_balanced());
+    }
+
+    #[test]
+    fn a_sample_near_the_coal_reports_its_signs_without_saving_them() {
+        let mut state = WorldState::generate(8141).unwrap();
+        // 600 m east of the coal deposit, on the ground.
+        state.request_survey(14_100, 30_750).unwrap();
+        state.advance_days(2).unwrap();
+        let view = state.view().unwrap();
+        let signs = view["knowledge"]["reports"][0]["signs"].as_array().unwrap();
+        let first = &signs[0];
+        assert_eq!(first["level"], "outcrop");
+        assert_eq!(first["bearing"], 6);
+        assert_eq!(first["outcrop"], json!({"x_m":13_500,"z_m":30_750}));
+        let text = first["text"].as_str().unwrap();
+        for piece in crate::translation::segments("RUST_WORLD_SIGN_OUTCROP") {
+            assert!(text.contains(piece));
+        }
+        assert!(text.contains(crate::translation::source("RUST_WORLD_MINERAL_COAL")));
+        assert!(!state.save_json().unwrap().contains("signs"));
+        let forest = forest_shares(&state.region).unwrap();
+        assert_eq!(forest.len(), 161 * 161);
+        assert!(forest.iter().any(|&v| v > 0) && forest.contains(&0));
+        assert!(forest.iter().all(|&v| v <= 100));
     }
 
     #[test]

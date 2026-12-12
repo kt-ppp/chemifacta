@@ -35,6 +35,10 @@ func accept(result: Dictionary) -> Dictionary:
 	last_error = ""
 	# Explicit adapter; persistence JSON is never read to construct a map.
 	var terrain: Dictionary = result.terrain
+	# FIX13: the woodland of the shown region never changes; read it once.
+	var forest: PackedByteArray = dto.get("forest", PackedByteArray())
+	if forest.is_empty() or dto.get("seed") != result.seed:
+		forest = (session if region == 1 or view == null else view).forest_shares()
 	dto = {"ok":true,"region":region,"seed":result.seed,"day":result.day,"side":terrain.side,"spacing_m":float(terrain.spacing_m),"extent_m":float(terrain.extent_m),"elevations_m":PackedFloat32Array(terrain.elevations_m),"geology":terrain.geology,"lakes":result.lakes,"rivers":[],"cities":[],"sites":result.sites,"facilities":result.facilities,"knowledge":[],"pending_surveys":result.pending_surveys,"lake_level_m":0.0}
 	if not dto.lakes.is_empty():
 		dto.lake_level_m = float(dto.lakes[0].surface_elevation_m)
@@ -53,6 +57,7 @@ func accept(result: Dictionary) -> Dictionary:
 		for measurement in item.measurements:
 			measurement.uncertainty = measurement.absolute_uncertainty
 		dto.knowledge.append(item)
+	dto.forest = forest
 	dto.facility_marker = _facility_marker(dto)
 	dto.water_body = _water_body(result)
 	return result
