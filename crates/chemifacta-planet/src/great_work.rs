@@ -104,6 +104,9 @@ pub struct GreatWorkData {
     /// facility code (the funds check of 「建てる資金が足りません。」).
     #[serde(default)]
     pub construction_silver: BTreeMap<String, u64>,
+    /// PH1g: below this many silver the card names a good to sell (0: never).
+    #[serde(default)]
+    pub low_funds_silver: u64,
 }
 
 impl GreatWorkData {

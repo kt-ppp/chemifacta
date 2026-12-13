@@ -1371,6 +1371,12 @@ impl Economy {
         soap_market::view(&self.data, region, current_hardness_mg_l)
     }
 
+    /// PH1g: the river hardness that leaves region `region`'s tallow to the
+    /// city's soap makers (None: the water is not the cause).
+    pub fn soap_hard_water_mg_l(&self, region: u32) -> Option<f64> {
+        soap_market::hard_water_takes_tallow(&self.data, region)
+    }
+
     /// FAT1d: configure daily purchase target (kg/day, 0 stops) of tallow or coconut oil.
     pub fn set_soap_feed_order(
         &mut self,

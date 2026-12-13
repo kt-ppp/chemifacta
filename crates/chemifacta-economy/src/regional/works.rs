@@ -2322,6 +2322,19 @@ impl Works {
             WorksStatus::Running
         }
     }
+    /// PH1g: the standing daily orders this works takes from, by the order's
+    /// code: the crops `grain`, `root` and `tuber`, `hide`, `bone`, `meat`,
+    /// `milk`, `rubber`, `tallow`, `coconut_oil`, `phosphate_rock` and
+    /// `bone_ash`.
+    pub fn order_codes(&self) -> Vec<&'static str> {
+        match self.kind {
+            WorksKind::SoapWorks => vec!["tallow", "coconut_oil"],
+            WorksKind::SuperphosphateWorks => vec!["phosphate_rock", "bone_ash"],
+            WorksKind::CaseinPlasticWorks => vec!["milk"],
+            WorksKind::RubberWorks => vec!["rubber"],
+            _ => self.ferm.as_ref().map_or_else(Vec::new, ferm::order_codes),
+        }
+    }
 }
 /// Where a released lot went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

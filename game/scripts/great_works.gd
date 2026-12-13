@@ -98,13 +98,17 @@ func refresh() -> void:
 	_phase_title.text = Words.phase_title(current)
 	for number in range(1, data.phases.size() + 1):
 		_render_phase(number, current)
-	if shown_phase > current:
+	var shown: Array = data.works.filter(func(work): return int(work.phase) == shown_phase)
+	if shown.is_empty():
+		var preparing := View.label(tr("great_work.screen.preparing"), "MutedLabel", true)
+		preparing.name = "GreatWorkPreparing"
+		_cards.add_child(preparing)
+	elif shown_phase > current:
 		var future := View.label(tr("great_work.screen.future"), "MutedLabel", true)
 		future.name = "GreatWorkFuture"
 		_cards.add_child(future)
-	for work: Dictionary in data.works:
-		if int(work.phase) == shown_phase:
-			_render_work(work)
+	for work: Dictionary in shown:
+		_render_work(work)
 	_render_next(current)
 
 

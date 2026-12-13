@@ -60,6 +60,7 @@ var missing_explosive_line: Label
 var repair_button: Button
 ## CER1d: a sand pit's washing note (the coordinator's answer to question 2).
 var wash_note: Label
+var auto_issue_note: Label
 var pause_button: Button
 var remove_button: Button
 var result: Label
@@ -141,6 +142,9 @@ func _init() -> void:
 	output_box.add_child(yard_line)
 	yard_button = View.button(output_box, tr("mine.output.issue"), move_yard)
 	yard_button.name = "MineYardIssue"
+	auto_issue_note = View.label(tr("mine.output.auto_issue"), "MutedLabel", true)
+	auto_issue_note.name = "MineAutoIssue"
+	output_box.add_child(auto_issue_note)
 	wash_note = View.label(tr("mine.note.sand_washing"), "MutedLabel", true)
 	wash_note.name = "MineWashNote"
 	output_box.add_child(wash_note)
@@ -334,6 +338,7 @@ func _render_mine() -> void:
 	yard_line.text = tr("mine.output.yard") % Map._tonnes(yard)
 	yard_line.visible = yard > 0.0 or str(mine.get("output", "")) == "lots"
 	yard_button.visible = yard > 0.0
+	auto_issue_note.visible = bool(mine.get("auto_issue", false))
 	wash_note.visible = str(mine.get("mineral", "")) == "river_sand"
 	var ex_code := str(mine.get("explosive", "none"))
 	View.choose(explosive_choice, ex_code)
