@@ -564,6 +564,15 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
         }));
         if let (Some(key), Some(row)) = (expedition_refusal, regions.last_mut()) {
             row["expedition_refusal"] = json!(key);
+            // PH1d: the first phase that opens the region, for the sentence.
+            row["expedition_phase"] = json!(
+                world
+                    .great_work_data()
+                    .phases
+                    .iter()
+                    .find(|p| p.survey_regions.contains(&n))
+                    .map(|p| p.number)
+            );
         }
     }
     let mut routes = Vec::new();

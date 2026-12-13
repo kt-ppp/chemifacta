@@ -1055,6 +1055,13 @@ const ORDER_CLIENTS := {
 	"交易都市のガラス工房組合": "saved_text.order.client_glass_guild_city",
 	"交易都市の石けん職人組合": "saved_text.order.client_soap_guild_city",
 }
+## PH1c: the clients later phases add, stored as keys. In the founding region
+## the name stands alone, as the card of the phase announces it.
+const LATER_CLIENTS := {
+	"great_work.client.harbour_shipowners": "great_work.client.phase_2",
+	"great_work.client.capital_offices": "great_work.client.phase_3",
+	"great_work.client.state_granary": "great_work.client.phase_4",
+}
 ## The salt-lake challenge's inspecting client (its notebook method line).
 const CHALLENGE_CLIENT := "交易都市の塩商組合"
 
@@ -1064,6 +1071,9 @@ const REGIONAL_ORDER_CLIENTS := [
 	["地域{region}の塩商組合", "saved_text.order.client_salt_guild_city"],
 	["地域{region}のガラス工房組合", "saved_text.order.client_glass_guild_city"],
 	["地域{region}の石けん職人組合", "saved_text.order.client_soap_guild_city"],
+	["great_work.client.harbour_shipowners@{region}", "saved_text.order.client_harbour_shipowners_city"],
+	["great_work.client.capital_offices@{region}", "saved_text.order.client_capital_offices_city"],
+	["great_work.client.state_granary@{region}", "saved_text.order.client_state_granary_city"],
 ]
 ## City name keys of the planet region slots (data/planet/planet.toml).
 const REGION_CITY_KEYS := {1: "planet.city.salt_basin", 2: "planet.city.coastal_port", 3: "planet.city.coal_iron_hills",
@@ -1593,6 +1603,8 @@ static func _value(value: String, kind: String) -> Variant:
 static func _client(text: String) -> Variant:
 	if ORDER_CLIENTS.has(text):
 		return _tr(ORDER_CLIENTS[text]).format({"city": _tr(REGION_CITY_KEYS[1])})
+	if LATER_CLIENTS.has(text):
+		return _tr(LATER_CLIENTS[text])
 	return _regional_client(text)
 
 

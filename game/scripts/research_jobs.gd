@@ -20,8 +20,6 @@ const FINISHED_ROWS := 10
 const REFUSALS := {
 	"researcher_working": "research_work.refusal.researcher_working",
 	"researcher_limit": "research_work.refusal.researcher_limit",
-	# PH1c: the phase's limit on the whole institute. TODO PH1d: its own wording.
-	"great_work.refusal.researcher_limit": "research_work.refusal.researcher_limit",
 	"bench_limit": "research_work.refusal.bench_limit",
 	"bench_running": "research_work.refusal.bench_running",
 	"queue_limit": "research_work.refusal.queue_limit",
@@ -135,6 +133,9 @@ static func preparing_label(anchor: Control) -> Label:
 static func refusal_text(response: Dictionary) -> String:
 	var error: Dictionary = response.get("error", {})
 	var code := str(error.get("code", ""))
+	# PH1c: the phase's limit on the whole institute, with its number.
+	if code == "great_work.refusal.researcher_limit":
+		return str(TranslationServer.translate("great_work.refusal.researcher_limit")) % int(error.get("limit", 0))
 	if REFUSALS.has(code):
 		return str(TranslationServer.translate(REFUSALS[code]))
 	return str(error.get("message", ""))
@@ -347,5 +348,7 @@ func _confirm(text: String, command: String, lab: int, target: int) -> void:
 
 func _command(command: String, lab: int, target: int) -> void:
 	var response := SandboxWorkspace.research_command(command, lab, target)
+	if not response.get("ok", false):
+		response.get("error", {})["limit"] = int(SandboxWorkspace.research_state().get("institute_researcher_limit", 0))
 	show_status("" if response.get("ok", false) else refusal_text(response))
 	refresh()

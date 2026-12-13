@@ -122,6 +122,7 @@ func run() -> void:
 	await the_screen()
 	await the_card()
 	await deliveries()
+	await society()
 
 	if failed:
 		printerr("PH1D FAIL: %d checks" % checks)
@@ -137,7 +138,7 @@ func the_screen() -> void:
 	await frames(30)
 	check(text("SandboxPhase") == tr("great_work.phase.badge") % 1, "the badge of phase 1")
 	check(not (find("SandboxPhaseProgress") as Control).visible, "no bar while nothing is chosen")
-	check(find("SandboxNav_great_works") != null, "the navigation has 大事業")
+	check(find("SandboxNav_great_works") != null, "the navigation has the great works")
 	check(text("GreatWorkCurrentPhase").begins_with(tr("great_work.phase.badge") % 1), "the current phase beside the heading")
 	for key in [SALT, WATER, "p1_infirmary"]:
 		check(find("GreatWork_" + key) != null, "a card of " + key)
@@ -149,7 +150,7 @@ func the_screen() -> void:
 	await press("GreatWorkPick", find("GreatWork_" + SALT))
 	check(str(works().selected) == SALT, "the salt store is chosen")
 	var pick := find("GreatWorkPick", find("GreatWork_" + SALT)) as Button
-	check(pick.disabled and pick.text == tr("great_work.card.choosing"), "選んでいます")
+	check(pick.disabled and pick.text == tr("great_work.card.choosing"), "the choosing button")
 	var card := find("GreatWorkCard") as Control
 	check(card.visible, "the guidance card appears")
 	check(text("GreatWorkCardTitle") == tr("great_work.guide.heading") % tr("great_work.work.salt_store.name"), "its heading")
@@ -159,7 +160,7 @@ func the_screen() -> void:
 	await press("GreatWorkShow")
 	await frames(10)
 	var frame: Control = card.get("_frame")
-	check(frame.visible and frame.get_global_rect().intersects((find("SandboxNav_location_study") as Control).get_global_rect()), "地図で示す frames 立地")
+	check(frame.visible and frame.get_global_rect().intersects((find("SandboxNav_location_study") as Control).get_global_rect()), "the map button frames the location study")
 	# Another one is confirmed before it replaces the choice.
 	await press("GreatWorkPick", find("GreatWork_" + WATER))
 	var dialog := find("GreatWorkSwitchConfirmation") as ConfirmationDialog
@@ -228,7 +229,7 @@ func deliveries() -> void:
 	var dialog := find("GreatWorkDeliverConfirmation") as ConfirmationDialog
 	if not check(dialog != null, "the delivery is confirmed first"):
 		return
-	check(dialog.dialog_text.contains(tr("great_work.item.salt")) and dialog.dialog_text.contains("銀"), "amount, freight and days: " + dialog.dialog_text)
+	check(dialog.dialog_text.contains(tr("great_work.item.salt")) and dialog.dialog_text.contains(tr("great_work.guide.deliver_confirm").get_slice("%s", 3).strip_edges().left(1)), "amount, freight and days: " + dialog.dialog_text)
 	dialog.confirmed.emit()
 	await frames()
 	check(float(work(SALT).goods[0].in_transit_kg) > 150.0, "salt is on the way")
@@ -257,13 +258,13 @@ func deliveries() -> void:
 	var card := find("GreatWorkPhaseCard", sandbox)
 	if not check(card != null, "the card of the next phase"):
 		return
-	check(text("GreatWorkPhaseCardTitle", card) == tr("great_work.phase.title") % [2, tr("great_work.phase.name_2")], "フェーズ 2")
+	check(text("GreatWorkPhaseCardTitle", card) == tr("great_work.phase.title") % [2, tr("great_work.phase.name_2")], "the title of phase 2")
 	check(told.contains("600,000"), "the reward is told: " + told)
 	await shot("ph1d-phase.png")
 	check(int(world._great_work().get("stage", -1)) == 2 and bool(world._great_work().get("sign", false)), "complete, with its sign")
 	await press("GreatWorkPhaseSee", card)
 	await frames(20)
-	check(current_scene.scene_file_path.ends_with("great_works.tscn"), "大事業を見る")
+	check(current_scene.scene_file_path.ends_with("great_works.tscn"), "see the great works")
 	check(find("GreatWorkPhaseCard", sandbox) == null, "the card closed")
 	check(text("SandboxPhase") == tr("great_work.phase.badge") % 2, "the badge of phase 2")
 	check(find("GreatWork_p2_iron_bridge") != null and find("GreatWorkPick", find("GreatWork_p2_iron_bridge")) != null, "phase 2 can be chosen")
@@ -274,3 +275,39 @@ func deliveries() -> void:
 	for node: Node in current_scene.find_children("*", "Label", true, false):
 		shown = shown or str(node.get("text")).contains(tr("great_work.ledger.reward"))
 	check(shown, "the ledger names the reward")
+
+
+## A stored order title of `client`, as the saved-text table writes it.
+func stored(saved: Script, key: String, client: String) -> String:
+	for entry: Array in saved.ORDER_TEMPLATES:
+		if str(entry[1]) == key:
+			return str(entry[0]).format({"client": client})
+	return ""
+
+
+## PH1c's limits in a new game, with PH1d's sentences: a closed region, the
+## institute's researchers and the clients of later phases.
+func society() -> void:
+	check(sandbox.start_new(123, null, 8141, true).get("ok", false), "a new game with the phases' limits")
+	change_scene_to_file("res://scenes/planet.tscn")
+	await frames(30)
+	current_scene.select_region(2)
+	await frames()
+	check(text("ExpeditionRefusal") == tr("great_work.refusal.region_locked") % 2, "region 2 opens in phase 2: " + text("ExpeditionRefusal"))
+	check(find("SendExpedition") == null, "no survey party to a closed region")
+
+	var jobs: Script = load("res://scripts/research_jobs.gd")
+	var window: CanvasLayer = jobs.open(current_scene)
+	await frames()
+	var lab := int(sandbox.research_state().laboratories[0].id)
+	for _i in 8:
+		window._command("hire", lab, 0)
+		if text("ResearchJobsStatus") != "":
+			break
+	await frames()
+	check(text("ResearchJobsStatus") == tr("great_work.refusal.researcher_limit") % 4, "the institute's limit: " + text("ResearchJobsStatus"))
+	window.close()
+
+	var saved: Script = load("res://scripts/saved_text.gd")
+	check(saved.order(stored(saved, "saved_text.order.soda_title", "great_work.client.harbour_shipowners")) == tr("saved_text.order.soda_title").format({"client": tr("great_work.client.phase_2")}), "a later client by name")
+	check(saved.order(stored(saved, "saved_text.order.salt_title", "great_work.client.state_granary@3")) == tr("saved_text.order.salt_title").format({"client": tr("saved_text.order.client_state_granary_city").format({"city": tr("planet.city.coal_iron_hills")})}), "and in another city")

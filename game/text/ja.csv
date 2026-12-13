@@ -1851,6 +1851,9 @@ saved_text.ledger.material_recovered_acid,回収した塩酸
 saved_text.order.client_salt_guild_city,{city}の塩商組合
 saved_text.order.client_glass_guild_city,{city}のガラス工房組合
 saved_text.order.client_soap_guild_city,{city}の石けん職人組合
+saved_text.order.client_harbour_shipowners_city,{city}の港の船主組合
+saved_text.order.client_capital_offices_city,{city}の都の役所
+saved_text.order.client_state_granary_city,{city}の国の倉
 saved_text.order.salt_title,{client}向けの塩
 saved_text.order.soda_title,{client}向けのソーダ灰
 saved_text.order.salt_request,{client}で使う塩が足りない。{quantity} を {deadline} 日以内に納めてほしい。質は {quality} 以上で頼む。
@@ -7947,3 +7950,5 @@ tutorial.great_works.choose.body,作れそうな品の大事業を選びまし�
 tutorial.great_works.next.title,次のフェーズ
 tutorial.great_works.next.body,右に、次のフェーズで開くものが出ます。
 great_work.next.separator,・
+great_work.refusal.region_locked,この地域へは、フェーズ %d に進むと調査隊を送れます。大事業を納めてフェーズを進めましょう。
+great_work.refusal.researcher_limit,研究員は、今のフェーズでは %d 人までです。大事業を納めてフェーズを進めると増やせます。
