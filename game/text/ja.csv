@@ -7877,7 +7877,7 @@ great_work.card.choose,この大事業を選ぶ
 great_work.card.choosing,選んでいます
 great_work.card.done,完成
 great_work.card.done_mark,✓ %s
-great_work.card.switch_confirm,「%s」に切り替えます。これまで納めた分は残りますが、毎日の送り出しは止まります。
+great_work.card.switch_confirm,「%s」に切り替えます。これまで納めた分は残りますが、毎日の送り出しと、この大事業のための定期便は止まります。
 great_work.quality.at_least,%s 以上
 great_work.next.heading,次のフェーズで開くもの
 great_work.next.regions,調査隊を送れる地域：%s
