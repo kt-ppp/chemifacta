@@ -9,7 +9,7 @@
 # 「研究所の作業」 is a window over any screen.
 [[screen]]
 id = "research_jobs"
-scene = ["region", "region_map", "location_study", "facility", "lab_bench", "research_notebook", "orders", "ledger", "planet"]
+scene = ["region", "region_map", "location_study", "facility", "lab_bench", "research_notebook", "great_works", "orders", "ledger", "planet"]
 visible = "ResearchJobsPanel"
 openers = ["SandboxResearch"]
 
@@ -149,6 +149,11 @@ openers = ["SandboxNav_facility"]
 id = "orders"
 scene = ["orders"]
 openers = ["SandboxNav_orders"]
+
+[[screen]]
+id = "great_works"
+scene = ["great_works"]
+openers = ["SandboxNav_great_works"]
 
 [[screen]]
 id = "ledger"

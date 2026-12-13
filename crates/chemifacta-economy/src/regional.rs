@@ -937,6 +937,25 @@ impl Factory {
     pub fn product(&self) -> FactoryProduct {
         self.method.product()
     }
+    /// PH1d: kg of product of the last day (0 while it does not work): a
+    /// saltworks' salt as it is stored, else the design output.
+    pub fn last_output_kg(&self) -> Result<f64> {
+        if !self.enabled || self.status != FactoryStatus::Running || self.produced_days == 0 {
+            return Ok(0.0);
+        }
+        if self.product() != FactoryProduct::Salt {
+            return Ok(self.product_kg_per_day);
+        }
+        Ok(
+            match self
+                .outputs
+                .get(chemifacta_industry::saltworks::PRODUCT_PORT)
+            {
+                Some(stock) => mass(stock)? as f64 / 1e9,
+                None => 0.0,
+            },
+        )
+    }
     /// The design a quote of this factory would take.
     pub fn design(&self) -> Result<FactoryDesign> {
         Ok(

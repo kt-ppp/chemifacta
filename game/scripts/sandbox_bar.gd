@@ -6,6 +6,7 @@ static var NAVIGATION: Array:
 			[str(TranslationServer.translate("sandbox_bar.navigation.planet")), "planet"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text")), "region"], [str(TranslationServer.translate("sandbox_bar.navigation.text_2")), "region_map"], [str(TranslationServer.translate("sandbox_bar.navigation.text_3")), "location_study"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text_4")), "facility"], [str(TranslationServer.translate("sandbox_bar.navigation.text_5")), "lab_bench"], [str(TranslationServer.translate("sandbox_bar.navigation.text_6")), "research_notebook"],
+			[str(TranslationServer.translate("great_work.nav")), "great_works"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text_7")), "orders"], [str(TranslationServer.translate("sandbox_bar.navigation.text_8")), "ledger"], [str(TranslationServer.translate("sandbox_bar.navigation.text_9")), "title"],
 		]
 const SPEEDS := [0, 1, 2, 4]
@@ -28,6 +29,12 @@ var region_choice: OptionButton
 var _region_numbers: Array = []
 ## RT1b-2: 「研究 %d 件作業中 ／ %d 件待ち」, opening 「研究所の作業」.
 var research_button: Button
+var _region_label: Label
+## PH1d: 「フェーズ %d」 with the chosen great work's progress under it.
+var phase_button: Button
+var _phase_bar: ProgressBar
+var _phase_box: VBoxContainer
+var _phase_wanted := false
 var _notices: PanelContainer
 ## UI3: 「日を進めています…」 beside the date while a long day is calculated.
 var _advancing: Label
@@ -174,6 +181,7 @@ func _ready() -> void:
 	shown.add_theme_color_override("font_color", Color("93A1B0"))
 	shown.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	navigation.add_child(shown)
+	_region_label = shown
 	region_choice = OptionButton.new()
 	region_choice.name = "SandboxRegion"
 	region_choice.tooltip_text = tr("sandbox_bar.region.tooltip")
@@ -197,6 +205,7 @@ func _ready() -> void:
 		button.toggle_mode = true
 		button.set_pressed_no_signal(destination == current_screen)
 		navigation_buttons[destination] = button
+	_add_phase_badge(navigation)
 	advisor_button = _button(navigation, tr("tutorial.ui.advisor_button"), open_advisor)
 	advisor_button.name = "SandboxAdvisor"
 	advisor_button.tooltip_text = tr("tutorial.ui.advisor")
@@ -212,6 +221,35 @@ func _ready() -> void:
 		source.connect("advancing_changed", _refresh_advancing)
 		source.connect("notices_changed", _refresh_research)
 	refresh()
+
+
+func _process(_delta: float) -> void:
+	_fit_width()
+
+
+## PH1d: with 「大事業」 and the phase's badge the bar keeps 1280 px by leaving
+## out, only when they do not fit and in this order: the label of the region
+## choice (its tooltip stays), the balance of the day (帳簿 has it), the badge
+## (「大事業」 opens the same screen).
+func _fit_width() -> void:
+	if _region_label == null or _balance == null or _phase_box == null or not is_inside_tree():
+		return
+	# Not `size.x`: the bar grows with what it holds.
+	var room := get_viewport_rect().size.x
+	var parts: Array = [[_region_label, 4.0], [_balance, 6.0]]
+	if _phase_wanted:
+		parts.append([_phase_box, 4.0])
+	var need := get_combined_minimum_size().x
+	for part: Array in parts:
+		if not (part[0] as Control).visible:
+			need += (part[0] as Control).get_combined_minimum_size().x + float(part[1])
+	for part: Array in parts:
+		var control: Control = part[0]
+		var fits := need <= room
+		if control.visible != fits:
+			control.visible = fits
+		if not fits:
+			need -= control.get_combined_minimum_size().x + float(part[1])
 
 
 func refresh() -> void:
@@ -237,6 +275,61 @@ func refresh() -> void:
 	_refresh_research()
 	_refresh_advancing()
 	_refresh_advisor()
+	_refresh_phase()
+
+
+func _add_phase_badge(parent: Node) -> void:
+	_phase_box = VBoxContainer.new()
+	_phase_box.add_theme_constant_override("separation", 1)
+	_phase_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_phase_box.visible = false
+	parent.add_child(_phase_box)
+	phase_button = _button(_phase_box, "", func(): get_tree().change_scene_to_file("res://scenes/great_works.tscn"))
+	phase_button.name = "SandboxPhase"
+	phase_button.custom_minimum_size.y = 24
+	phase_button.add_theme_color_override("font_color", Color("E4EAF1"))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var style: StyleBoxFlat = phase_button.get_theme_stylebox(state).duplicate()
+		style.border_color = Color("93A1B0")
+		style.set_corner_radius_all(4)
+		style.content_margin_left = 6
+		style.content_margin_right = 6
+		style.content_margin_top = 0
+		style.content_margin_bottom = 0
+		phase_button.add_theme_stylebox_override(state, style)
+	_phase_bar = ProgressBar.new()
+	_phase_bar.name = "SandboxPhaseProgress"
+	_phase_bar.show_percentage = false
+	_phase_bar.max_value = 1.0
+	_phase_bar.step = 0.0
+	_phase_bar.custom_minimum_size.y = 3
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("2E3A48")
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("3BC4B0")
+	_phase_bar.add_theme_stylebox_override("background", track)
+	_phase_bar.add_theme_stylebox_override("fill", fill)
+	_phase_box.add_child(_phase_bar)
+
+
+## PH1d: the badge of the phase (sandbox only); no bar while nothing is chosen.
+func _refresh_phase() -> void:
+	if _phase_box == null:
+		return
+	var source := workspace(self)
+	var session: Variant = source.get("session") if source != null and bool(source.get("active")) else null
+	var summary: Dictionary = session.call("great_work_summary") if session != null and session.has_method("great_work_summary") else {}
+	_phase_wanted = current_screen != "title" and summary.get("ok", false)
+	if not _phase_wanted:
+		_phase_box.visible = false
+		return
+	var number := int(summary.phase)
+	phase_button.text = tr("great_work.phase.badge") % number
+	# Loaded here: the words preload this bar for its number formats.
+	phase_button.tooltip_text = load("res://scripts/great_works_text.gd").phase_title(number)
+	_phase_bar.visible = summary.get("selected") != null
+	if _phase_bar.visible:
+		_phase_bar.value = float(summary.progress)
 
 
 ## TUT1: shown once the first steps are done, or with the tutorial off.
@@ -280,9 +373,7 @@ func _refresh_research() -> void:
 	research_button.text = tr("research_work.bar.idle") if running + waiting == 0 else tr("research_work.bar.status") % [running, waiting]
 	research_button.tooltip_text = ""
 	# RT1b-3: with the arrears notice the bar keeps 1280 px with the short form;
-	# UI3: so too with 「日を進めています…」. TUT1b: with both at once the
-	# balance of the day waits too (帳簿 has it).
-	_balance.visible = not (_arrears.visible and _advancing != null and _advancing.visible)
+	# UI3: so too with 「日を進めています…」.
 	if _arrears.visible or (_advancing != null and _advancing.visible):
 		research_button.text = tr("research_work.bar.short") % [running, waiting]
 		research_button.tooltip_text = tr("research_work.bar.tooltip") % [running, waiting]

@@ -300,6 +300,10 @@ func _render_rumor(item: Dictionary) -> void:
 		pending.name = "ExpeditionPending"
 		panel.add_child(pending)
 		return
+	if item.has("expedition_refusal") and item.get("expedition_phase") != null:
+		var closed := View.label(tr("great_work.refusal.region_locked") % int(item.expedition_phase), "MutedLabel", true)
+		closed.name = "ExpeditionRefusal"
+		panel.add_child(closed)
 	var quote: Variant = item.get("expedition_quote")
 	if quote is Dictionary:
 		var button := View.button(panel, tr("planet.panel.send_expedition") % [Bar.grouped(str(int(quote.cost))), int(quote.days)], send_expedition.bind(int(item.region)))

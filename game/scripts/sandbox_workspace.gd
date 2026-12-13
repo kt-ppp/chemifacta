@@ -10,6 +10,8 @@ var last_error := ""
 ## RT1b-2: sentences of research notices not shown yet (the top bar shows
 ## and clears them). Display only, not saved.
 var research_notices: Array[String] = []
+## PH1d: the goods last left in the warehouse for their quality.
+var _great_work_rejected: Array[String] = []
 ## Research takes days (RT1). Off only in tests that check the bench's and
 ## the tool panels' chemistry from before RT1 at once; the game never turns
 ## it off and it is not saved.
@@ -104,6 +106,7 @@ func start_new(seed: int = 123, institution_name: Variant = null, region_seed: i
 	FacilityWorkspace.data.set_scale("LAB")
 	session = candidate
 	active = true
+	_great_work_rejected.clear()
 	speed = 0
 	elapsed_hours = 0.0
 	NotebookWorkspace.intro_page = 3
@@ -196,9 +199,48 @@ func _after_day(tick: Dictionary) -> Dictionary:
 	# factory readouts (prediction bases, not pilot evidence).
 	var acid: Dictionary = session.call("record_factory_acid", NotebookWorkspace.notebook)
 	if not acid.get("ok", false): return acid
+	great_works_after(tick)
 	# RT1b-2: finished research work reaches the notebook, the bench and
 	# the tool panels on the day it ends.
 	return research_after()
+
+## PH1d: the notices of the great works' day, and the card of a new phase.
+## A good left in the warehouse for its quality is told once, until it goes.
+func great_works_after(tick: Dictionary) -> void:
+	var day: Dictionary = tick.get("great_works", {})
+	var words: Script = load("res://scripts/great_works_text.gd")
+	var arrived := {}
+	for shipment: Dictionary in day.get("arrived", []):
+		var key := [str(shipment.work), str(shipment.item)]
+		arrived[key] = float(arrived.get(key, 0.0)) + float(shipment.kg)
+	for key: Array in arrived:
+		research_notices.append(str(TranslationServer.translate("great_work.notice.arrived")) % [
+			words.work_name(key[0]), words.item_name(key[1]), words.amount(arrived[key])])
+	var rejected: Array[String] = []
+	for row: Dictionary in day.get("rejected", []):
+		var mark := "%s/%s" % [row.work, row.item]
+		rejected.append(mark)
+		if not mark in _great_work_rejected:
+			research_notices.append(str(TranslationServer.translate("great_work.notice.rejected")) % [
+				words.item_name(str(row.item)), words.quality(str(row.item), row.min_fraction)])
+	_great_work_rejected = rejected
+	for work: Dictionary in day.get("completed", []):
+		var bar: Script = load("res://scripts/sandbox_bar.gd")
+		research_notices.append(str(TranslationServer.translate("great_work.notice.completed")) % [
+			words.work_name(str(work.key)), bar.grouped(str(int(work.reward)))])
+	if day.get("phase") != null:
+		show_phase_card(int(day.phase))
+
+func show_phase_card(phase: int) -> void:
+	var data: Dictionary = session.call("great_works", RegionWorkspace.session)
+	if not data.get("ok", false): return
+	var old := get_node_or_null("GreatWorkPhaseCard")
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	var card: CanvasLayer = load("res://scripts/great_work_advance_card.gd").new()
+	card.build(data, phase)
+	add_child(card)
 
 ## UI3: advance `days` days off the main thread, one after another;
 ## `done` receives the last day's result (or the first error). Refused (with

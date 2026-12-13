@@ -42,6 +42,8 @@ pub(crate) struct DayOutcome {
     notices: Vec<PlanetNotice>,
     market_flows: BTreeMap<u32, BTreeMap<chemifacta_logistics::LinkId, transport::MarketFlow>>,
     produced: bool,
+    /// PH1d: what the day did for the great works.
+    great_works: Option<Value>,
 }
 
 /// A day being calculated, with the world session it commits into.
@@ -104,6 +106,7 @@ impl EconomySession {
             notices,
             market_flows,
             produced,
+            great_works,
         } = outcome;
         // The shown region chosen while the day was calculated.
         if let Some(live) = &self.planet
@@ -119,10 +122,15 @@ impl EconomySession {
         self.planet = Some(planet);
         self.notices = notices;
         self.market_flows = market_flows;
-        if !with_view {
-            return Ok(json!({"ok": true, "produced": produced}));
+        let mut value = if !with_view {
+            json!({"ok": true, "produced": produced})
+        } else {
+            json!({"ok":true,"produced":produced,"state":self.player_view()?})
+        };
+        if let Some(great_works) = great_works {
+            value["great_works"] = great_works;
         }
-        Ok(json!({"ok":true,"produced":produced,"state":self.player_view()?}))
+        Ok(value)
     }
 }
 
@@ -177,6 +185,7 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
     let day = planet
         .advance_day_with_host(equipment, &mut freight_states)
         .map_err(planet_error)?;
+    let great_works = super::great_works::day_value(&planet, &day.great_works);
     let report = day
         .home_report()
         .ok_or(crate::translation::source("RUST_COMMON_ERROR_DATA"))?;
@@ -420,6 +429,7 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
         notices,
         market_flows,
         produced,
+        great_works,
     })
 }
 

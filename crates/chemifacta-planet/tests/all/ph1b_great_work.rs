@@ -27,7 +27,7 @@ const WATERWORKS: &str = "p1_waterworks";
 pub(crate) struct Home {
     pub(crate) world: World,
     pub(crate) mine: u64,
-    saltworks: u64,
+    pub(crate) saltworks: u64,
 }
 
 pub(crate) fn step(world: &mut World, mine: u64) {
@@ -174,13 +174,13 @@ fn audits(world: &World) {
 }
 
 /// The bundled data with other amounts, under the same keys.
-fn data(edit: impl FnOnce(&mut Vec<GreatWorkDefinition>)) -> GreatWorkData {
+pub(crate) fn data(edit: impl FnOnce(&mut Vec<GreatWorkDefinition>)) -> GreatWorkData {
     let mut data = (*GreatWorkData::bundled().unwrap()).clone();
     edit(&mut data.works);
     data
 }
 
-fn good(item: &str, kg: u64, min_fraction: Option<f64>) -> GreatWorkGood {
+pub(crate) fn good(item: &str, kg: u64, min_fraction: Option<f64>) -> GreatWorkGood {
     GreatWorkGood {
         item: item.into(),
         kg,
@@ -188,7 +188,7 @@ fn good(item: &str, kg: u64, min_fraction: Option<f64>) -> GreatWorkGood {
     }
 }
 
-fn set_goods(works: &mut [GreatWorkDefinition], key: &str, goods: Vec<GreatWorkGood>) {
+pub(crate) fn set_goods(works: &mut [GreatWorkDefinition], key: &str, goods: Vec<GreatWorkGood>) {
     works.iter_mut().find(|w| w.key == key).unwrap().goods = goods;
 }
 

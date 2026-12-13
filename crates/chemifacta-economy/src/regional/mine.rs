@@ -1097,6 +1097,17 @@ impl RegionalIndustry {
             .find(|d| self.mine_site(region, d.id, d.mineral).is_ok())
             .map(|d| d.id)
     }
+    /// PH1d: where the deposits of `mineral` lie that the player has found
+    /// (a mine of each can be built), in the order of the region's deposits.
+    pub fn found_deposits(&self, region: &Region, mineral: Mineral) -> Vec<Position> {
+        region
+            .truth()
+            .deposits()
+            .iter()
+            .filter(|d| d.mineral == mineral && self.mine_site(region, d.id, d.mineral).is_ok())
+            .map(|d| d.position)
+            .collect()
+    }
     /// Where a mine of `deposit` stands on the freight network. A lots-only
     /// mine (MET1d-2: hematite) sends nothing by road, so it needs no
     /// deposit terminal: the player must have assayed the deposit's mineral,

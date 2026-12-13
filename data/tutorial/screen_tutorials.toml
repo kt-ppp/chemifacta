@@ -832,3 +832,46 @@ title = "tutorial.exp_advanced.read.title"
 body = "tutorial.exp_advanced.read.body"
 target = "AdvResults|Adv_ph_density|ChemPanel"
 advance = "next"
+
+# PH1d (docs/design/ph1d-screens.md 9): the advisor's card on the great works
+# (never starts by itself) and the three steps of the screen.
+[[tutorial]]
+id = "great_work_intro"
+list = "advisor"
+group = "market"
+title = "tutorial.great_work.title"
+
+[[tutorial.step]]
+kind = "center"
+title = "tutorial.great_work.title"
+body = "tutorial.great_work.body"
+advance = "next"
+
+[[tutorial]]
+id = "great_works"
+list = "screen"
+group = "screen"
+title = "tutorial.great_works.title"
+screen = "great_works"
+dot = "SandboxNav_great_works"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.great_works.phase.title"
+body = "tutorial.great_works.phase.body"
+target = "GreatWorkPhases"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.great_works.choose.title"
+body = "tutorial.great_works.choose.body"
+target = "GreatWorkPick|GreatWorkCards"
+advance = "next"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.great_works.next.title"
+body = "tutorial.great_works.next.body"
+target = "GreatWorkNextPhase"
+advance = "next"

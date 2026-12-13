@@ -325,3 +325,13 @@ kind = "center"
 title = "tutorial.first_planet.end.title"
 body = "tutorial.first_planet.end.body"
 advance = "next"
+
+# PH1d: then the great works, to choose now or later.
+[[tutorial.step]]
+kind = "center"
+title = "tutorial.great_work.title"
+body = "tutorial.great_work.body"
+advance = "next"
+accept = "tutorial.great_work.choose"
+accept_screen = "great_works"
+decline = "tutorial.great_work.later"

@@ -100,6 +100,10 @@ pub struct GreatWorkData {
     pub classification: String,
     pub phases: Vec<PhaseData>,
     pub works: Vec<GreatWorkDefinition>,
+    /// PH1d: the guidance card's reference construction costs, silver, by
+    /// facility code (the funds check of 「建てる資金が足りません。」).
+    #[serde(default)]
+    pub construction_silver: BTreeMap<String, u64>,
 }
 
 impl GreatWorkData {
@@ -337,11 +341,14 @@ pub(crate) fn refuse(refusal: GreatWorkRefusal) -> PlanetError {
 }
 
 /// What one planet day did to the great works (report only).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct GreatWorkDay {
     pub arrived: Vec<GreatWorkShipment>,
     /// Sent by 「毎日、倉庫にある分を送る」.
     pub sent: Vec<GreatWorkShipment>,
+    /// PH1d: (work, item, least fraction) of a good the daily sending left in
+    /// the warehouse because its quality misses the condition.
+    pub rejected: Vec<(String, String, f64)>,
     pub completed: Vec<String>,
     /// The new phase, when one began today.
     pub phase: Option<u8>,
@@ -694,6 +701,15 @@ impl World {
                     // Nothing to send today: the day goes on.
                     Err(PlanetError::GreatWork(_) | PlanetError::InsufficientFunds { .. }) => {}
                     Err(e) => return Err(e),
+                }
+                if let Some(min) = good.min_fraction
+                    && let Some(city_good) = CityGood::from_code(&good.item)
+                    && let Some(region) = self.regions().get(&work.region)
+                {
+                    let stock = region.industry().city_stock(city_good, Some(min))?;
+                    if stock.held_ug.saturating_sub(stock.passing_ug) >= GREAT_WORK_TOLERANCE_UG {
+                        day.rejected.push((key.clone(), good.item.clone(), min));
+                    }
                 }
             }
         }

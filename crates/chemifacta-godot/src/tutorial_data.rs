@@ -69,6 +69,14 @@ struct Step {
     via: String,
     #[serde(default, rename(deserialize = "task"))]
     tasks: Vec<Task>,
+    /// PH1d: a center card with a choice: `accept` (opening the screen
+    /// `accept_screen`) or `decline`; both go on.
+    #[serde(default)]
+    accept: String,
+    #[serde(default)]
+    accept_screen: String,
+    #[serde(default)]
+    decline: String,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -152,9 +160,11 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
     for t in &all {
         let at = &t.id;
         check(seen.insert(at.as_str()), || format!("{at}: duplicate id"))?;
-        check(["first", "screen"].contains(&t.list.as_str()), || {
-            format!("{at}: unknown list")
-        })?;
+        // "advisor": read in the advisor only; it never starts by itself.
+        check(
+            ["first", "screen", "advisor"].contains(&t.list.as_str()),
+            || format!("{at}: unknown list"),
+        )?;
         check(GROUPS.contains(&t.group.as_str()), || {
             format!("{at}: unknown group")
         })?;
@@ -178,6 +188,15 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
             check(key(&step.title) && (bodyless || key(&step.body)), || {
                 format!("{at}: step text is not a key")
             })?;
+            let choice = [&step.accept, &step.accept_screen, &step.decline];
+            check(
+                choice.iter().all(|c| c.is_empty())
+                    || (step.kind == "center"
+                        && key(&step.accept)
+                        && key(&step.decline)
+                        && ids.contains(step.accept_screen.as_str())),
+                || format!("{at}: a choice is a center card with two keys and a screen"),
+            )?;
             check(step.needs.is_empty() == step.via.is_empty(), || {
                 format!("{at}: needs and via go together")
             })?;
@@ -271,7 +290,7 @@ mod tests {
                 "first_planet",
             ]
         );
-        assert_eq!(data.tutorials.len() - first.len(), 28);
+        assert_eq!(data.tutorials.len() - first.len(), 30);
         let json = serde_json::to_value(&data).unwrap();
         assert_eq!(
             json["tutorials"][0]["steps"][1]["tasks"][0]["done"],

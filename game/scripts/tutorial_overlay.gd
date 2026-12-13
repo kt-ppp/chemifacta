@@ -351,6 +351,18 @@ func _pages(parent: Node, model: Dictionary, confirm: bool = false) -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
+## PH1d: the two answers of a card with a choice, instead of 「わかった」.
+func _choice(parent: Node, model: Dictionary) -> void:
+	var line := _row(parent, 8)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	_button(line, "TutorialPrev", "◀", manager.back).disabled = not model.back
+	var accept := _button(line, "TutorialAccept", str(model.accept), manager.accept)
+	accept.theme_type_variation = "AccentButton"
+	for state in ["normal", "hover", "pressed", "focus"]:
+		accept.remove_theme_stylebox_override(state)
+	_button(line, "TutorialDecline", str(model.decline), manager.forward)
+
+
 func _page_model(step: Dictionary) -> Dictionary:
 	var body := str(step.get("body", ""))
 	return {"id": manager.active_id, "title": tr(str(step.title)), "body": "" if body.is_empty() else tr(body),
@@ -458,13 +470,20 @@ func _present_center(shown: bool, step: Dictionary, area: Vector2) -> void:
 	var model := _page_model(step)
 	var steps: Array = manager.definition(manager.active_id).steps
 	# 「わかった」 ends a run of cards.
-	model["confirm"] = manager.view + 1 >= steps.size() or str(steps[manager.view + 1].kind) != "center"
+	model["confirm"] = manager.view + 1 >= steps.size() or str(steps[manager.view + 1].kind) != "center" \
+		or not str(steps[manager.view + 1].get("accept", "")).is_empty()
+	var accept := str(step.get("accept", ""))
+	model["accept"] = "" if accept.is_empty() else tr(accept)
+	model["decline"] = "" if accept.is_empty() else tr(str(step.get("decline", "")))
 	if _changed("center", model, center_card):
 		var column := _column(center_card, 10)
 		column.custom_minimum_size.x = CARD_WIDTH - PADDING * 2.0
 		_header(column, model.title, model.closable)
 		_body(column, model.body, CARD_WIDTH - PADDING * 2.0)
-		_pages(column, model, model.confirm)
+		if str(model.accept).is_empty():
+			_pages(column, model, model.confirm)
+		else:
+			_choice(column, model)
 	_fit(center_card, CARD_WIDTH)
 	center_card.position = ((area - center_card.size) * 0.5).round()
 

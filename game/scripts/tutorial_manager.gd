@@ -244,6 +244,14 @@ func forward() -> void:
 		advance()
 
 
+## PH1d: the card's first answer: go on, and open the screen it offers.
+func accept() -> void:
+	var screen := str(current_step().get("accept_screen", ""))
+	advance()
+	if not screen.is_empty():
+		get_tree().change_scene_to_file("res://scenes/" + screen + ".tscn")
+
+
 func advance() -> void:
 	if active_id.is_empty():
 		return
