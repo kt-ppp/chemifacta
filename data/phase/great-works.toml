@@ -1,0 +1,108 @@
+# PH1b great works (大事業), docs/design/ph1-phases.md and docs/process/PH1.md.
+# Every number here is a provisional game setting ([暫定]); PH1f measures and
+# revises them. Not historical data: no amount, price or reward is taken from
+# a source. No display text: the screens name phases, works and goods by these
+# keys. A save keeps only what was delivered, so revised amounts apply to
+# games already running (a completed work stays completed).
+schema = 1
+classification = "provisional"
+
+# What each phase opens. PH1b only records them: PH1c enforces them (regions
+# an expedition may survey, the institute's researchers, the size of special
+# orders). ph1-phases.md 「PH1a の答え」 3.
+[[phases]]
+number = 1
+survey_regions = [1]
+researcher_limit = 4
+order_multiplier = 1
+
+[[phases]]
+number = 2
+survey_regions = [1, 2, 3, 5]
+researcher_limit = 8
+order_multiplier = 3
+
+[[phases]]
+number = 3
+survey_regions = [1, 2, 3, 4, 5, 6]
+researcher_limit = 16
+order_multiplier = 10
+
+[[phases]]
+number = 4
+survey_regions = [1, 2, 3, 4, 5, 6]
+researcher_limit = 32
+order_multiplier = 30
+
+# Goods: `salt` and `soda_ash` are factory products (warehouses and depot);
+# every other code is a works item of the warehouse. `min_fraction` is on the
+# dry basis (NaCl or Na2CO3 over the lot's mass less water).
+# `region` is the region whose city takes the goods.
+
+# Phase 1: the amounts of ph1-phases.md 「フェーズ 1 の大事業」.
+[[works]]
+key = "p1_salt_store"
+phase = 1
+region = 1
+reward = 600000
+goods = [
+    { item = "salt", kg = 12000, min_fraction = 0.90 },
+    { item = "preserved_food", kg = 4000 },
+]
+
+[[works]]
+key = "p1_waterworks"
+phase = 1
+region = 1
+reward = 600000
+goods = [
+    { item = "quicklime", kg = 50000 },
+    { item = "charcoal", kg = 6000 },
+]
+
+[[works]]
+key = "p1_infirmary"
+phase = 1
+region = 1
+reward = 600000
+goods = [
+    { item = "dried_starch", kg = 5000 },
+    { item = "animal_glue", kg = 300 },
+    { item = "preserved_food", kg = 3000 },
+]
+
+# Phase 2: the amounts of PH1.md section 3, all provisional. Names, texts and
+# cities are decided before PH1d [暫定: region 1, except the windows]. Glass
+# is not shipped between regions and river sand lies in region 5 only, so the
+# windows are built where the glass can be made: the city of region 5.
+[[works]]
+key = "p2_capital_windows"
+phase = 2
+region = 5
+reward = 3000000
+goods = [
+    { item = "glass", kg = 80000 },
+    { item = "soda_ash", kg = 30000, min_fraction = 0.95 },
+]
+
+[[works]]
+key = "p2_iron_bridge"
+phase = 2
+region = 1
+reward = 3000000
+goods = [
+    { item = "pig_iron", kg = 150000 },
+    { item = "coke", kg = 40000 },
+]
+
+[[works]]
+key = "p2_town_sanitation"
+phase = 2
+region = 1
+reward = 3000000
+goods = [
+    { item = "soap", kg = 15000 },
+    { item = "salt", kg = 30000, min_fraction = 0.97 },
+]
+
+# Phases 3 and 4: decided after PH1f's measurements.

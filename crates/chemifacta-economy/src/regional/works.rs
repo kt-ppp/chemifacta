@@ -56,6 +56,7 @@ use std::{
 pub mod ammonia;
 pub mod cellulose;
 pub mod chlor_alkali;
+pub mod delivery;
 pub mod explosives;
 mod kilns;
 pub mod nitric;

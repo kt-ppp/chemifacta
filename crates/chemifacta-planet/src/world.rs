@@ -8,6 +8,7 @@
 //! regions plus lots in transit. City markets (W3) advance inside the
 //! economy's day update, founding region first, then by region number.
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use chemifacta_economy::regional::raw::RawSource;
 use chemifacta_economy::{
@@ -31,9 +32,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use crate::{
-    Arrival, BaseKind, EstablishedBase, Expedition, HOME_REGION, InterRegionNetwork,
-    KnowledgeStage, PlanetConfig, PlanetError, PlanetKnowledge, RegionNumber, RegionSummary,
-    Result, RouteKind, ShipmentQuote, ensure,
+    Arrival, BaseKind, EstablishedBase, Expedition, GreatWorkData, GreatWorkDay, GreatWorks,
+    HOME_REGION, InterRegionNetwork, KnowledgeStage, PlanetConfig, PlanetError, PlanetKnowledge,
+    RegionNumber, RegionSummary, Result, RouteKind, ShipmentQuote, ensure,
 };
 
 const SAVE_VERSION: u32 = 1;
@@ -88,6 +89,8 @@ pub struct PlanetDayReport {
     pub arrivals: Vec<Arrival>,
     /// Regions whose expedition report arrived today.
     pub surveyed: Vec<RegionNumber>,
+    /// PH1b: what the day did to the great works.
+    pub great_works: GreatWorkDay,
 }
 
 impl PlanetDayReport {
@@ -135,6 +138,10 @@ pub struct World {
     regions: BTreeMap<RegionNumber, RegionState>,
     economy: Economy,
     network: InterRegionNetwork,
+    /// PH1b: the great works (absent, and not saved, until one is chosen).
+    pub(crate) great_works: Option<GreatWorks>,
+    /// PH1b: the data the great works are read from (never saved).
+    pub(crate) great_work_data: Arc<GreatWorkData>,
     /// Screen state only: which region the player is looking at. No
     /// simulation step reads it.
     displayed: Option<RegionNumber>,
@@ -398,6 +405,8 @@ impl World {
             regions: BTreeMap::from([(HOME_REGION, RegionState { region, industry })]),
             economy,
             network: InterRegionNetwork::default(),
+            great_works: None,
+            great_work_data: GreatWorkData::bundled()?,
             displayed: Some(HOME_REGION),
             execution: Execution::default(),
         };
@@ -448,6 +457,8 @@ impl World {
             regions: BTreeMap::from([(HOME_REGION, RegionState { region, industry })]),
             economy,
             network: InterRegionNetwork::default(),
+            great_works: None,
+            great_work_data: GreatWorkData::bundled()?,
             displayed: Some(HOME_REGION),
             execution: Execution::default(),
         };
@@ -460,6 +471,7 @@ impl World {
         ensure(
             self.regions.len() == 1
                 && self.network.shipments().is_empty()
+                && self.great_works.is_none()
                 && self.knowledge == PlanetKnowledge::new(&self.config),
             "planet has more than the founding region",
         )?;
@@ -4174,6 +4186,7 @@ impl World {
         }
         // City markets (W3) rolled their supply and raised their orders in
         // the economy's day update above, region by region.
+        let great_works = self.advance_great_works()?;
         ensure(
             self.conservation_audit()?.balanced,
             "planet material conservation",
@@ -4199,6 +4212,7 @@ impl World {
             economy,
             arrivals,
             surveyed,
+            great_works,
         })
     }
 
@@ -4404,6 +4418,9 @@ impl World {
             )?;
         }
         self.network.validate(&self.config, self.today())?;
+        if let Some(great_works) = &self.great_works {
+            great_works.validate(&self.great_work_data, self.today())?;
+        }
         for s in self.network.shipments().values() {
             ensure(
                 self.regions.contains_key(&s.quote.from) && self.regions.contains_key(&s.quote.to),
@@ -4451,6 +4468,8 @@ impl World {
             knowledge: &'a PlanetKnowledge,
             network: &'a InterRegionNetwork,
             #[serde(skip_serializing_if = "Option::is_none")]
+            great_works: Option<&'a GreatWorks>,
+            #[serde(skip_serializing_if = "Option::is_none")]
             displayed: Option<RegionNumber>,
             economy: Box<RawValue>,
             regions: Vec<RegionOut>,
@@ -4487,6 +4506,7 @@ impl World {
             config: &self.config,
             knowledge: &self.knowledge,
             network: &self.network,
+            great_works: self.great_works.as_ref(),
             displayed: self.displayed,
             economy: raw(serde_json::to_vec(&self.economy)
                 .map_err(|e| PlanetError::Invalid(e.to_string()))?)?,
@@ -4515,6 +4535,8 @@ impl World {
             config: PlanetConfig,
             knowledge: PlanetKnowledge,
             network: InterRegionNetwork,
+            #[serde(default)]
+            great_works: Option<GreatWorks>,
             #[serde(default)]
             displayed: Option<RegionNumber>,
             economy: Box<RawValue>,
@@ -4554,6 +4576,8 @@ impl World {
             regions,
             economy,
             network: save.network,
+            great_works: save.great_works,
+            great_work_data: GreatWorkData::bundled()?,
             displayed: save.displayed,
             execution: Execution::default(),
         };

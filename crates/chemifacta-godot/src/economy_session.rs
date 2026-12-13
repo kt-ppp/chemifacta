@@ -31,6 +31,7 @@ pub(crate) mod dyestuff_works;
 pub(crate) mod electro_works;
 pub(crate) mod explosives;
 pub(crate) mod ferm_works;
+pub(crate) mod great_works;
 pub(crate) mod lead_works;
 pub(crate) mod limestone;
 pub(crate) mod mines;
@@ -2118,6 +2119,7 @@ fn restore_planet(
 fn single_region(planet: &World) -> bool {
     planet.regions().len() == 1
         && planet.network().shipments().is_empty()
+        && planet.great_works().is_none()
         && *planet.knowledge() == chemifacta_planet::PlanetKnowledge::new(planet.config())
 }
 /// Region 1's M10 world, M14 runtime and the economy of a planet.
