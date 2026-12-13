@@ -60,7 +60,20 @@ func accept(result: Dictionary) -> Dictionary:
 	dto.forest = forest
 	dto.facility_marker = _facility_marker(dto)
 	dto.water_body = _water_body(result)
+	dto.intake = _town_intake()
 	return result
+
+## FIX14: {position, downstream} of the shown region's town intake, for the
+## maps' mark (empty without a planet). Display only.
+func _town_intake() -> Dictionary:
+	if not SandboxWorkspace.active or SandboxWorkspace.session == null or not SandboxWorkspace.session.has_method("town_intake_in"):
+		return {}
+	var read: Dictionary = SandboxWorkspace.session.call("town_intake_in", region)
+	if not read.get("ok", false) or not read.get("intake") is Dictionary:
+		return {}
+	var intake: Dictionary = read.intake
+	return {"position": Vector2(float(intake.x_m), float(intake.z_m)),
+		"downstream": Vector2(float(intake.downstream_x_m), float(intake.downstream_z_m))}
 
 ## W3.1: {sea, salt_lake} of the shown region's water body for the 3D shore
 ## band and legend. Once a base's environment owns the lake, its salinity is

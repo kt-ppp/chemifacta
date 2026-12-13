@@ -4,6 +4,7 @@ use crate::{
 };
 use chemifacta_world::{Cell, Position, RegionTruth};
 use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -95,7 +96,70 @@ impl HardWater {
     }
 }
 
+/// FIX14 (docs/process/FIX14.md): how large a river a town draws its water
+/// from. A town keeps a channel node whose daily flow is at least
+/// `flow_ratio` times its daily demand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TownWater {
+    /// Daily demand per inhabitant, litres. 45 = Rankine, A Manual of Civil
+    /// Engineering (1862), Art. 490 p. 731: average domestic use of towns,
+    /// 10 imperial gallons.
+    pub liters_per_person_day: u32,
+    /// Daily flow at the intake over the daily demand (provisional).
+    pub flow_ratio: u32,
+}
+
 impl Environment {
+    /// FIX14: move each city's intake to the channel node nearest the city
+    /// whose daily flow (the node's water, one day of runoff at the start)
+    /// covers `rule`; where no channel is that large, to the largest (ties:
+    /// nearest, then node id). The lake is not a candidate. Only the intake
+    /// changes: no water or salt moves.
+    pub fn with_town_water(mut self, truth: &RegionTruth, rule: &TownWater) -> Result<Self> {
+        let side = truth.terrain().side();
+        let channel: BTreeSet<u32> = truth
+            .rivers()
+            .iter()
+            .flat_map(|r| r.path.iter().map(|c| c.z * side + c.x))
+            .collect();
+        let lake = self.lake_node();
+        let mut intakes = Vec::new();
+        for city in truth.cities() {
+            let need_ug = u128::from(city.population)
+                * u128::from(rule.liters_per_person_day)
+                * u128::from(rule.flow_ratio)
+                * 1_000_000_000;
+            // (flow counted up to the need, squared distance, node)
+            let mut best: Option<(u128, i128, u32)> = None;
+            for &id in &channel {
+                let (false, Some(stock), Some(at)) = (
+                    lake == Some(id),
+                    self.water_node_stock(id),
+                    self.water_node_position(id),
+                ) else {
+                    continue;
+                };
+                let flow = stock.water_mass().0.min(need_ug);
+                let dx = i128::from(at.x_m) - i128::from(city.position.x_m);
+                let dz = i128::from(at.z_m) - i128::from(city.position.z_m);
+                let distance = dx * dx + dz * dz;
+                if best.is_none_or(|(f, d, n)| (f, -d, Reverse(n)) < (flow, -distance, Reverse(id)))
+                {
+                    best = Some((flow, distance, id));
+                }
+            }
+            let (_, _, water_node) =
+                best.ok_or_else(|| Error::Invalid("city has no river intake candidate".into()))?;
+            intakes.push(Intake {
+                city_id: city.id,
+                water_node,
+            });
+        }
+        intakes.sort_by_key(|i| i.city_id);
+        self.intakes = Arc::new(intakes);
+        Ok(self)
+    }
     /// One-time transfer/snapshot of a single M10 closed basin. This object
     /// subsequently owns its lake, channel and land inventories; do not also
     /// advance/extract the same physical water in a separate world simulation.

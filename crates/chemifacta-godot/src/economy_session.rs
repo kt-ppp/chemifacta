@@ -2833,7 +2833,13 @@ pub(crate) fn assemble_planet(
 /// establishes later. Games saved before RES3b never come through here: their
 /// runtime is loaded from the document, without bicarbonates (FIX11).
 fn new_game_runtime(region: &mut chemifacta_world::Region) -> Result<RegionalIndustry, String> {
-    RegionalIndustry::new_with(region, planet_config()?.hard_water.as_ref()).map_err(regional_error)
+    let config = planet_config()?;
+    RegionalIndustry::new_with(
+        region,
+        config.hard_water.as_ref(),
+        config.town_water.as_ref(),
+    )
+    .map_err(regional_error)
 }
 fn single_region_planet(
     region: chemifacta_world::Region,
@@ -3781,6 +3787,7 @@ mod tests {
         // configuration keeps no `hard_water`).
         let mut legacy_config = planet_config().unwrap().clone();
         legacy_config.hard_water = None;
+        legacy_config.town_water = None;
         let expected = World::from_single_region(
             legacy_config,
             region.clone(),
@@ -3790,6 +3797,7 @@ mod tests {
         .unwrap();
         assert_eq!(planet.save_json().unwrap(), expected.save_json().unwrap());
         assert!(planet.config().hard_water.is_none());
+        assert!(planet.config().town_water.is_none());
         assert!(!BICARBONATE_FORMULAS.iter().any(|f| {
             String::from_utf8(planet.save_json().unwrap())
                 .unwrap()

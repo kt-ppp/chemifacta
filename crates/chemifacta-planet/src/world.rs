@@ -396,7 +396,11 @@ impl World {
         config.validate()?;
         ensure(economy.day() == 1, "a new planet starts on economy day 1")?;
         let mut region = config.generate_region(seed, HOME_REGION)?;
-        let industry = RegionalIndustry::new_with(&mut region, config.hard_water.as_ref())?;
+        let industry = RegionalIndustry::new_with(
+            &mut region,
+            config.hard_water.as_ref(),
+            config.town_water.as_ref(),
+        )?;
         let knowledge = PlanetKnowledge::new(&config);
         let mut world = Self {
             config,
@@ -493,6 +497,7 @@ impl World {
         // without them, in the regions it establishes later too.
         let mut config = config;
         config.hard_water = None;
+        config.town_water = None;
         let region = Region::load_json(region_json)?;
         let industry = RegionalIndustry::load_json(runtime_json, &region)?;
         let economy: Economy = serde_json::from_slice(economy_json)
@@ -2922,7 +2927,8 @@ impl World {
         })
     }
     /// FAT1d: city river intake water hardness (`mg/L` as `CaCO3`). Generated for
-    /// unestablished slots with the exact same `Environment::from_region` function.
+    /// unestablished slots with the exact same `Environment::from_region` function
+    /// (FIX14: with the town intake rule, as the region would be established).
     pub fn city_water_hardness_mg_l(&self, number: RegionNumber) -> Result<f64> {
         if let Some(state) = self.regions.get(&number) {
             return Ok(crate::soap_site::region_city_intake_hardness(
@@ -2932,7 +2938,15 @@ impl World {
             .1);
         }
         let region = self.config.generate_region(self.seed, number)?;
-        let env = chemifacta_environment::Environment::from_region(region.truth())?;
+        let env = match &self.config.town_water {
+            Some(rule) => chemifacta_environment::Environment::from_region_with(
+                region.truth(),
+                chemifacta_environment::AirModel::bundled()?,
+                self.config.hard_water.as_ref(),
+            )?
+            .with_town_water(region.truth(), rule)?,
+            None => chemifacta_environment::Environment::from_region(region.truth())?,
+        };
         Ok(crate::soap_site::region_city_intake_hardness(&region, &env)?.1)
     }
     /// FAT1d: whether region `number`'s city water intake target has been
@@ -3857,8 +3871,11 @@ impl World {
                 for _ in 0..self.day() {
                     region.advance_day()?;
                 }
-                let industry =
-                    RegionalIndustry::new_with(&mut region, self.config.hard_water.as_ref())?;
+                let industry = RegionalIndustry::new_with(
+                    &mut region,
+                    self.config.hard_water.as_ref(),
+                    self.config.town_water.as_ref(),
+                )?;
                 RegionState { region, industry }
             }
         };

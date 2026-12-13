@@ -82,6 +82,11 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // Every region produced on every measured day, as in the W1.2 measurement.
     let legacy = parallel.save_json_legacy().unwrap();
     // Explicit developer-only fixture output; normal checks never rewrite it.
+    // FIX14 re-pin (base main 47833a2d): a new planet's configuration carries
+    // `[town_water]`, so each town's intake is on a river large enough for it.
+    // Only the config (the new `town_water` part) and each region's intake
+    // node changed (8 parts); no water, salt, deposit or factory did. Old
+    // saves have no `town_water` and keep their intake (docs/process/FIX14.md).
     // FIX10 re-pin (RES3b, base main 610899ef): a new planet's configuration carries
     // `[hard_water]`, so each region's rivers start with Ca(HCO3)2 and Mg(HCO3)2.
     // Only the config (the new `hard_water` part) and each region's environment
@@ -143,7 +148,7 @@ fn six_regions_preserve_determinism_and_match_proc5_archive_parts() {
     // mass inventory changed; checked against the base commit's save, and an
     // old save loads and runs 33 days byte for byte (ledger hash aside).
     if let Some(path) = std::env::var_os("PROC5_W4_SNAPSHOT") {
-        let manifest = serde_json::json!({"revision":"GEO1d-4 re-pin (pegmatite of region 2 added)","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
+        let manifest = serde_json::json!({"revision":"FIX14 re-pin (town intake rule)","scenario":"W4 six regions; same seed/config,33 measured days","economy":"legacy archive schema2","depth":support::archive_parts::DEPTH,"parts":parts(&legacy)});
         std::fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
     }
     assert_same_parts(&expected_parts(), &legacy);

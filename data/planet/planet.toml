@@ -29,6 +29,17 @@ base_mg_per_liter = 30
 carbonate_mg_per_liter = 250
 magnesium_per_mille = 150
 
+# FIX14 (docs/process/FIX14.md): a town draws its water from the nearest
+# channel whose daily flow is at least flow_ratio times its daily demand,
+# else from the largest channel of the region. 45 L per person and day:
+# Rankine, A Manual of Civil Engineering (1862), Art. 490 p. 731, average
+# domestic use of towns (10 imperial gallons). Ratio 2 (the town takes at most
+# half the flow) is PROVISIONAL, as the default factory intake (OPS1). A game
+# saved before FIX14 has no [town_water] and keeps the intake nearest the city.
+[town_water]
+liters_per_person_day = 45
+flow_ratio = 2
+
 [expedition]
 # A survey party travels the shortest route from region 1 and back.
 base_cost_silver = 400

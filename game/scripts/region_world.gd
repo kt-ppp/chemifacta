@@ -10,6 +10,9 @@ var camera: Camera3D
 var data: Dictionary
 var chunks: Array = []
 var markers: Node3D
+## FIX14: the colour and the drawn point of the town intake's mark.
+const INTAKE := Color("5AA8E6")
+var intake_site := Vector3.INF
 var water: MeshInstance3D
 var low_quality := true
 var lake_level := 320.0
@@ -329,6 +332,7 @@ func _build_markers() -> void:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		river.material_override = mat
 		markers.add_child(river)
+	_build_intake()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8191
 	for city in data.cities:
@@ -394,9 +398,50 @@ func _build_markers() -> void:
 		markers.add_child(tank)
 	_label(site_position+Vector3.UP*45,tr("region_world.build_markers.label_7"),Color("63e2cc"),Vector2(0,24))
 
+## FIX14: the town's water intake: a blue dot beside the river with a short
+## line to it.
+func _build_intake() -> void:
+	intake_site = Vector3.INF
+	var intake: Dictionary = data.get("intake", {})
+	if intake.is_empty():
+		return
+	var at: Vector2 = intake.position
+	var flow: Vector2 = intake.downstream - at
+	var side := flow.orthogonal().normalized() if flow.length() > 0.01 else Vector2.UP
+	if not data.cities.is_empty() and side.dot(Vector2(float(data.cities[0].x_m), float(data.cities[0].z_m)) - at) < 0.0:
+		side = -side
+	var beside := at + side * 260.0
+	var river := Vector3(at.x, maxf(lake_level, height_at(at.x, at.y)) + 8.0, at.y)
+	var dot := Vector3(beside.x, maxf(lake_level, height_at(beside.x, beside.y)) + 30.0, beside.y)
+	var line := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(24, 6, river.distance_to(dot))
+	line.mesh = mesh
+	var material_line := _mat(INTAKE)
+	material_line.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	line.material_override = material_line
+	line.transform = Transform3D(Basis.looking_at(dot - river, Vector3.UP), (river + dot) * 0.5)
+	line.name = "TownIntakeLine"
+	markers.add_child(line)
+	_label(dot, "●", INTAKE)
+	(markers.get_child(markers.get_child_count() - 1) as Label3D).font_size = 18
+	intake_site = dot
+
+
+## The intake under a click: on its dot or on the river end of its line.
+func intake_hit(position: Vector2) -> bool:
+	if not intake_site.is_finite():
+		return false
+	var at: Vector2 = data.intake.position
+	for point: Vector3 in [intake_site, Vector3(at.x, height_at(at.x, at.y), at.y)]:
+		if not camera.is_position_behind(point) and camera.unproject_position(point).distance_to(position) < 12.0:
+			return true
+	return false
+
+
 ## What the markers were built from.
 func _marker_snapshot() -> String:
-	return JSON.stringify([data.get("regional_factories", []), _great_work()])
+	return JSON.stringify([data.get("regional_factories", []), _great_work(), str(data.get("intake", {}))])
 
 
 ## PH1d: the building of the chosen great work when it stands in this region:

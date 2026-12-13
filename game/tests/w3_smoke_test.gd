@@ -1816,6 +1816,18 @@ func fat1d_soapworks() -> void:
 			river_entries.append({"d": best_d, "pt": best_pt, "mid": mid})
 	river_entries.sort_custom(func(a: Dictionary, b: Dictionary): return float(a.d) < float(b.d))
 	check(not river_entries.is_empty(), "FAT1d R2 has rivers to sample")
+	# FIX14: the town's intake is marked on the map; a sample taken there
+	# reads the town's water. A click on the dot picks the intake itself.
+	var intake: Dictionary = region.dto.get("intake", {})
+	if not check(not intake.is_empty(), "FIX14 R2 town intake on the map"): return
+	for index in range(4): await process_frame
+	check(view.map._pick_position(view.map.intake_mark()) == intake.position, "FIX14 the intake dot picks the intake")
+	view.select_position(intake.position)
+	for index in range(4): await process_frame
+	check(view.details.text.contains(tr("region_map.location_text.town_intake") % region.city_name(2)), "FIX14 intake text: " + view.details.text)
+	check(view.legend.text.contains(tr("region_map.legend_text.town_intake")), "FIX14 intake legend")
+	await capture(view.details, "fix14-map-intake.png")
+	check(region.survey(intake.position).get("ok", false), "FIX14 survey R2 town intake")
 	for idx in range(mini(2, river_entries.size())):
 		check(region.survey(river_entries[idx].pt).get("ok", false), "FAT1d survey R2 river #%d" % idx)
 

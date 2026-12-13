@@ -34,6 +34,10 @@ const WARNING := Color("F0B44A")
 ## PET1b: the brown of the anticline and outcrop marks.
 const OIL_BROWN := Color("C8935A")
 const WATER := Color("5FB4F0")
+## FIX14: the town's water intake (docs/design/fix14-town-intake.md): a blue
+## dot of 8 px beside the river, with a short line to it.
+const INTAKE := Color("5AA8E6")
+const INTAKE_OFFSET := 12.0
 const UNKNOWN := Color("51575E")
 ## FIX13: woodland, channels and the outcrop mark of the 資源の調査 mode.
 const FOREST := Color("5CB86A")
@@ -161,6 +165,13 @@ func select_position(pos: Vector2) -> void:
 
 
 func legend_text() -> String:
+	var text := _mode_legend_text()
+	if intake_position().is_finite():
+		text += "\n" + tr("region_map.legend_text.town_intake")
+	return text
+
+
+func _mode_legend_text() -> String:
 	match mode:
 		"environment":
 			return (tr("region_map.legend_text.text") if environment_mode == "land" else "") + ENVIRONMENT_NOTE + radon_legend()
@@ -188,6 +199,8 @@ func location_text(pos: Vector2) -> String:
 			and pos != _clamp_position(pos):
 		return tr("region_map.location_text.text_2")
 	var lines := PackedStringArray([tr("region_map.location_text.lines") % [pos.x / 1000.0, pos.y / 1000.0]])
+	if _near_position(pos, intake_position()):
+		lines.append(tr("region_map.location_text.town_intake") % RegionWorkspace.city_name())
 	if mode == "environment":
 		var point := environment_point(pos)
 		if point.is_empty():
@@ -419,10 +432,14 @@ func _draw() -> void:
 	_draw_grid(map)
 	_label_boxes.append(Rect2(map.position + Vector2(map.size.x - 43, 14), Vector2(30, 55)))
 	if mode == "transport": _draw_transport()
+	# The labels keep clear of the intake's dot.
+	if _on_map(intake_position()):
+		_label_boxes.append(Rect2(intake_mark() - Vector2(6, 6), Vector2(12, 12)))
 	if mode == "resources":
 		_draw_reports()
 	else:
 		_draw_settlements()
+	_draw_intake()
 	if mode == "transport": _draw_line_ends()
 	if mode == "environment": _draw_environment()
 	_draw_selection()
@@ -516,6 +533,33 @@ func _draw_settlements() -> void:
 		if _on_map(pos):
 			_draw_diamond(_screen(pos), ACCENT)
 			_place_label(_screen(pos), tr("region_map.draw_settlements.label_5") + factory_method_name(factory), ACCENT)
+
+
+## FIX14: the town's intake on the river, or Vector2.INF.
+func intake_position() -> Vector2:
+	return _position(_data.get("intake", {}))
+
+
+## Screen centre of the intake's dot: beside the river, on the town's side.
+func intake_mark() -> Vector2:
+	var at := _screen(intake_position())
+	var flow := _screen(_position(_data.intake.get("downstream"))) - at
+	var side := flow.orthogonal().normalized() if flow.length() > 0.01 else Vector2.UP
+	var cities: Array = _data.get("cities", [])
+	if not cities.is_empty() and side.dot(_screen(_position(cities[0])) - at) < 0.0:
+		side = -side
+	return at + side * INTAKE_OFFSET
+
+
+func _draw_intake() -> void:
+	if not _on_map(intake_position()):
+		return
+	var at := _screen(intake_position())
+	var center := intake_mark()
+	draw_line(center, at, Color("11151B"), 4.0, true)
+	draw_line(center, at, INTAKE, 2.0, true)
+	draw_circle(center, 5.5, Color("11151B"), true, -1, true)
+	draw_circle(center, 4.0, INTAKE, true, -1, true)
 
 
 ## FIX13: the outcrops the reports have seen, one per point.
@@ -1230,6 +1274,9 @@ func _pick_position(screen_pos: Vector2) -> Vector2:
 		if distance <= closest:
 			closest = distance
 			pos = candidate_pos
+	# FIX14: the intake's dot and the end of its line both pick the intake.
+	if _on_map(intake_position()) and minf(screen_pos.distance_to(intake_mark()), screen_pos.distance_to(_screen(intake_position()))) <= closest:
+		pos = intake_position()
 	return pos
 
 

@@ -326,6 +326,8 @@ func legend_text(dto: Dictionary) -> String:
 		lines.append(tr("region.legend.sea"))
 	if not dto.get("cities", []).is_empty():
 		lines.append(tr("region.legend.city"))
+	if not dto.get("intake", {}).is_empty():
+		lines.append(tr("region_map.legend_text.town_intake"))
 	var marker: Variant = dto.get("facility_marker", Vector2.INF)
 	if marker is Vector2 and (marker as Vector2).is_finite():
 		lines.append(tr("region.legend.facility"))
@@ -423,5 +425,7 @@ func _viewport_input(event: InputEvent) -> void:
 			open_facility()
 			return
 		var point: Vector2 = world.pick(event.position)
+		# FIX14: a click on the intake's mark picks the intake itself.
+		if world.intake_hit(event.position): point = world.data.intake.position
 		if point.x>=0: select_position(point)
 	world.camera.handle_event(event)
