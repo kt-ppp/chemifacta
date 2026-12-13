@@ -87,7 +87,7 @@ pub mod saved;
 use market::MarketState;
 pub use market::{
     CityMarketSettings, DemandMultiplier, MarketSettings, MarketView, ProductDemand,
-    RemoteMarketView,
+    RemoteMarketView, SocietyScale,
 };
 
 use chemifacta_challenge::{ChallengeSession, InspectionReport, InspectionValue};
@@ -637,6 +637,11 @@ enum Command {
     /// game's; an older save never has it).
     AdoptNewMethods {
         settings: NewMethodSettings,
+    },
+    /// PH1c: turn on the phase limits of a new game, or follow a new phase or
+    /// revised phase data: the size and clients of special orders.
+    SetSocietyScale {
+        scale: SocietyScale,
     },
     /// HP1e-2: sell nitric acid (by its pure HNO3) into a city's nitric acid
     /// market.
@@ -1875,6 +1880,21 @@ impl Economy {
         Ok(true)
     }
 
+    /// PH1c: the phase limits of this game (None: it has none).
+    pub fn society_scale(&self) -> Option<SocietyScale> {
+        self.data.state.market.as_ref().and_then(|m| m.society)
+    }
+
+    /// PH1c: turn the phase limits on, or record a new phase or revised phase
+    /// data (one replayed command). Returns whether anything changed.
+    pub fn set_society_scale(&mut self, scale: SocietyScale) -> Result<bool, EconomyError> {
+        if self.society_scale() == Some(scale) {
+            return Ok(false);
+        }
+        self.commit(Command::SetSocietyScale { scale })?;
+        Ok(true)
+    }
+
     /// ECON4d: whether the save has the new methods.
     pub fn new_methods_started(&self) -> bool {
         new_method::started(&self.data)
@@ -2819,6 +2839,21 @@ fn apply(data: &mut SaveData, command: &Command) -> Result<ResultData, EconomyEr
         }
         Command::AdoptNewMethods { settings } => {
             new_method::adopt(data, settings.clone())?;
+            Ok(ResultData::Updated)
+        }
+        Command::SetSocietyScale { scale } => {
+            require(
+                scale.phase >= 1 && scale.order_multiplier >= 1,
+                "society scale",
+            )?;
+            let market = data.state.market.as_mut().ok_or_else(|| {
+                EconomyError::Invalid("the phase limits need the demand model".into())
+            })?;
+            require(
+                market.society.is_none_or(|old| old.phase <= scale.phase),
+                "the phase never goes back",
+            )?;
+            market.society = Some(*scale);
             Ok(ResultData::Updated)
         }
         Command::SellNitricAcid {

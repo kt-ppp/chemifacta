@@ -496,11 +496,20 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
             json!({"departure_day": e.departure_day, "arrival_day": e.arrival_day,
                 "cost": e.cost_silver, "distance_km": e.distance_km, "outbound_days": outbound})
         });
+        let mut expedition_refusal = None;
         let expedition_quote = match (summary.stage, &knowledge.expedition) {
-            (KnowledgeStage::Rumor, None) => world.quote_expedition(n).ok().map(|e| {
-                json!({"cost": e.cost_silver, "days": e.arrival_day - e.departure_day,
-                    "distance_km": e.distance_km})
-            }),
+            (KnowledgeStage::Rumor, None) => match world.quote_expedition(n) {
+                Ok(e) => Some(
+                    json!({"cost": e.cost_silver, "days": e.arrival_day - e.departure_day,
+                    "distance_km": e.distance_km}),
+                ),
+                // PH1c: not in this phase; PH1d words the key.
+                Err(PlanetError::GreatWork(reason)) => {
+                    expedition_refusal = Some(reason.key());
+                    None
+                }
+                Err(_) => None,
+            },
             _ => None,
         };
         let report = match &summary.report {
@@ -553,6 +562,9 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
             "analysis_days": world.regions().contains_key(&n)
                 .then(|| crate::economy_session::regions::analysis_days(world, n)).transpose()?,
         }));
+        if let (Some(key), Some(row)) = (expedition_refusal, regions.last_mut()) {
+            row["expedition_refusal"] = json!(key);
+        }
     }
     let mut routes = Vec::new();
     for r in &config.routes {

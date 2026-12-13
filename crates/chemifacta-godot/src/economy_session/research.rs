@@ -57,6 +57,13 @@ impl State {
     }
 }
 
+/// PH1c: the researchers the institute may employ (None: no phase limits).
+fn institute_researcher_limit(economy: &Economy) -> Result<Option<u32>, String> {
+    Ok(chemifacta_planet::GreatWorkData::bundled()
+        .map_err(planet_error)?
+        .researcher_limit(economy))
+}
+
 fn research_view(state: &State) -> Result<Value, String> {
     let research = state
         .research_work
@@ -68,7 +75,7 @@ fn research_view(state: &State) -> Result<Value, String> {
         .iter()
         .filter(|j| j.status == chemifacta_research::work::JobStatus::Running)
         .count();
-    Ok(json!({
+    let mut view = json!({
         "ok": true,
         "day": work.day(),
         "daily_wage": work.config().daily_wage,
@@ -91,7 +98,13 @@ fn research_view(state: &State) -> Result<Value, String> {
             .map(|d| json!({"job": d.job, "panel": d.panel, "cancelled": d.cancelled,
                 "completed_day": d.completed_day, "has_result": d.after.is_some()}))
             .collect::<Vec<_>>(),
-    }))
+    });
+    // PH1c: only a game with phase limits has the two fields.
+    if let Some(limit) = institute_researcher_limit(&state.economy)? {
+        view["institute_researchers"] = json!(work.institute_researchers());
+        view["institute_researcher_limit"] = json!(limit);
+    }
+    Ok(view)
 }
 
 /// A JSON array of strings (the panel's exports after each stage).
@@ -524,6 +537,8 @@ impl EconomySession {
             let target = u64::try_from(target).map_err(err)?;
             let position = usize::try_from(position).map_err(err)?;
             let command = command.to_string();
+            // PH1c: the institute's researcher limit of the current phase.
+            let limit = institute_researcher_limit(&next.economy)?;
             let research = next
                 .research_work
                 .as_mut()
@@ -534,7 +549,10 @@ impl EconomySession {
                 }
                 "hire" | "dismiss" | "cancel" | "earlier" | "later" | "reorder" | "clear" => {
                     research.command(&mut next.economy, |w| match command.as_str() {
-                        "hire" => w.hire(lab),
+                        "hire" => match limit {
+                            Some(limit) => w.hire_within(lab, limit),
+                            None => w.hire(lab),
+                        },
                         "dismiss" => w.dismiss(lab),
                         "cancel" => w.cancel(target),
                         "earlier" => w.shift(target, true),

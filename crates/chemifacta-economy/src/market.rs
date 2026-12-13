@@ -285,6 +285,22 @@ pub(crate) struct MarketState {
     /// Omitted before the first sale.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) raw_sales: std::collections::BTreeMap<String, crate::raw_sale::RawSaleState>,
+    /// PH1c: the size of the society's demands in the game's phase (absent:
+    /// no phase limits — older saves and games that did not turn them on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) society: Option<SocietyScale>,
+}
+
+/// PH1c (docs/design/ph1-phases.md): what the game's phase makes of special
+/// orders. Captured from the phase data by a command, so that a replay never
+/// reads newer defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SocietyScale {
+    /// The phase of the game, from 1: which extra clients raise orders.
+    pub phase: u8,
+    /// The factor on the size of generated special orders.
+    pub order_multiplier: u32,
 }
 
 impl MarketState {
@@ -375,6 +391,7 @@ impl MarketState {
             mint: None,
             new_methods: None,
             raw_sales: Default::default(),
+            society: None,
         }
     }
 }
@@ -1220,7 +1237,11 @@ fn generated_definition(
     // More unmet demand means a larger lot, stricter quality, longer deadline,
     // and higher per-kg premium. All coefficients are game settings (S2_1.md).
     let coverage_days = 1.0 + 2.0 * shortage_fraction;
-    let quantity = (v.unmet_previous_day_kg * coverage_days).ceil();
+    // PH1c: the phase of a game with phase limits makes the order larger; the
+    // deadline and reward below follow the quantity.
+    let society = data.state.market.as_ref().and_then(|m| m.society);
+    let multiplier = society.map_or(1, |s| s.order_multiplier);
+    let quantity = (v.unmet_previous_day_kg * coverage_days * f64::from(multiplier)).ceil();
     let deadline = 14 + (quantity / v.demand_kg_per_day * 7.0).ceil() as u64;
     use crate::saved;
     use chemifacta_core::saved_text::fill;
@@ -1238,18 +1259,47 @@ fn generated_definition(
             saved::CLIENT_SOAP_GUILD_IN,
         ),
     };
-    let (client, title, request, base_quality) = if v.component == "NaCl" {
-        (salt, saved::ORDER_SALT_TITLE, saved::ORDER_SALT_REQUEST, 97)
-    } else {
-        let clients = [glass, soap];
-        let client = clients[((draw >> 32) % clients.len() as u64) as usize];
+    // PH1c: later phases add clients to draw from (keys, not wording). Without
+    // them the draw is as before.
+    let phase = society.map_or(1, |s| s.phase);
+    let extra = [
         (
-            client,
+            2,
+            saved::CLIENT_HARBOUR_SHIPOWNERS,
+            saved::CLIENT_HARBOUR_SHIPOWNERS_IN,
+        ),
+        (
+            3,
+            saved::CLIENT_CAPITAL_OFFICES,
+            saved::CLIENT_CAPITAL_OFFICES_IN,
+        ),
+        (
+            4,
+            saved::CLIENT_STATE_GRANARY,
+            saved::CLIENT_STATE_GRANARY_IN,
+        ),
+    ];
+    let extra = extra
+        .iter()
+        .filter(|(from, _, _)| phase >= *from)
+        .map(|(_, home, city)| if region.is_none() { *home } else { *city });
+    let (mut clients, title, request, base_quality) = if v.component == "NaCl" {
+        (
+            vec![salt],
+            saved::ORDER_SALT_TITLE,
+            saved::ORDER_SALT_REQUEST,
+            97,
+        )
+    } else {
+        (
+            vec![glass, soap],
             saved::ORDER_SODA_TITLE,
             saved::ORDER_SODA_REQUEST,
             95,
         )
     };
+    clients.extend(extra);
+    let client = clients[((draw >> 32) % clients.len() as u64) as usize];
     let region_text = region.map(|n| n.to_string()).unwrap_or_default();
     let client_text = fill(client, &[("region", &region_text)]);
     let client = client_text.as_str();

@@ -20,6 +20,8 @@ const FINISHED_ROWS := 10
 const REFUSALS := {
 	"researcher_working": "research_work.refusal.researcher_working",
 	"researcher_limit": "research_work.refusal.researcher_limit",
+	# PH1c: the phase's limit on the whole institute. TODO PH1d: its own wording.
+	"great_work.refusal.researcher_limit": "research_work.refusal.researcher_limit",
 	"bench_limit": "research_work.refusal.bench_limit",
 	"bench_running": "research_work.refusal.bench_running",
 	"queue_limit": "research_work.refusal.queue_limit",

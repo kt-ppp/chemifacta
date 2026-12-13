@@ -130,7 +130,7 @@ func start_new() -> void:
 	if not is_instance_valid(_name_input) or not _name_input.is_inside_tree():
 		show_name()
 		return
-	var result := Bar.invoke(self, "start_new", [123, _name_input.text])
+	var result := Bar.invoke(self, "start_new", [123, _name_input.text, 8141, true])
 	_name_error.visible = result.get("error", {}).get("kind", "") == "institution_name"
 	if _name_error.visible: return
 	if _result(result):
