@@ -15,7 +15,7 @@ pub use air::*;
 pub use indicators::*;
 pub use material::*;
 pub use radon::*;
-pub use world::{HardWater, WorldGrid};
+pub use world::{HardWater, TownWater, WorldGrid};
 
 use serde::{Deserialize, Serialize};
 use std::{

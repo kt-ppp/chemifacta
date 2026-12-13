@@ -32,10 +32,24 @@ pub(crate) fn setup_world(regions: &[RegionNumber], analyze_water: bool) -> Worl
 }
 
 fn setup_world_seeded(seed: u64, regions: &[RegionNumber], analyze_water: bool) -> World {
+    setup_world_with(
+        PlanetConfig::bundled().unwrap(),
+        seed,
+        regions,
+        analyze_water,
+    )
+}
+
+fn setup_world_with(
+    config: PlanetConfig,
+    seed: u64,
+    regions: &[RegionNumber],
+    analyze_water: bool,
+) -> World {
     let mut eco = Economy::new(12).unwrap();
     eco.credit(LedgerCategory::Sale, 800_000_000, "FAT1d test capital")
         .unwrap();
-    let mut world = World::new(PlanetConfig::bundled().unwrap(), seed, eco).unwrap();
+    let mut world = World::new(config, seed, eco).unwrap();
     // Ensure HOME_REGION (1) also has surveys + water analysis when active.
     let home_fresh = world
         .config()
@@ -797,7 +811,12 @@ fn solvay_effluent_hardens_olde_port_intake_and_reduces_soap_washes() {
     // Seed 8141 Olde Port (Region 2): city water intake begins soft, then receives
     // Solvay CaCl2 effluent when the soda factory operates on the city intake reach,
     // sharply raising CaCO3-equivalent hardness and reducing soap market washes/value.
-    let mut world = setup_world_seeded(8141, &[2], true);
+    // A planet without FIX14's [town_water]: the intake is the small stream
+    // beside the city, into which the works' waste runs. With the rule the
+    // town draws from a larger river (fix14_town_water has that case).
+    let mut config = PlanetConfig::bundled().unwrap();
+    config.town_water = None;
+    let mut world = setup_world_with(config, 8141, &[2], true);
     let h_natural = world.city_water_hardness_mg_l(2).unwrap();
     assert!(
         h_natural > 10.0 && h_natural < 80.0,

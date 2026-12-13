@@ -1914,23 +1914,28 @@ fn validate_recovery_hardware(conditions: Option<&RecoveryConditions>) -> Result
 }
 impl RegionalIndustry {
     pub fn new(region: &mut Region) -> Result<Self> {
-        Self::new_with(region, None)
+        Self::new_with(region, None, None)
     }
-    /// `new` with the bicarbonates of RES3b in the rivers (`None`: none).
+    /// `new` with the bicarbonates of RES3b in the rivers (`None`: none) and
+    /// the town intake rule of FIX14 (`None`: the channel node nearest the city).
     pub fn new_with(
         region: &mut Region,
         hard_water: Option<&chemifacta_environment::HardWater>,
+        town_water: Option<&chemifacta_environment::TownWater>,
     ) -> Result<Self> {
         ensure(
             !region.water_is_delegated(),
             "regional runtime required for delegated world",
         )?;
         let topology = PublicScenario::build(region, region.knowledge()).map_err(error)?;
-        let environment = Environment::from_region_with(
+        let mut environment = Environment::from_region_with(
             region.truth(),
             chemifacta_environment::AirModel::bundled()?,
             hard_water,
         )?;
+        if let Some(rule) = town_water {
+            environment = environment.with_town_water(region.truth(), rule)?;
+        }
         if region.truth().day() == 0 {
             let _ = salt::local_traditional_salt_in(&environment, region);
         }

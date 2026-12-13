@@ -333,6 +333,12 @@ pub struct PlanetConfig {
     /// bicarbonate. A new game takes it from the bundled configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hard_water: Option<chemifacta_environment::HardWater>,
+    /// FIX14: the river a town draws its water from is large enough for its
+    /// population. Absent in every planet saved before FIX14 (their embedded
+    /// copy), and then absent stays: those games keep the intake nearest the
+    /// city, also in regions established later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub town_water: Option<chemifacta_environment::TownWater>,
 }
 
 /// BAL6 P9 (user decision, BAL5 case B): a city merchant's freight to the
@@ -387,6 +393,12 @@ impl PlanetConfig {
                     && h.magnesium_per_mille <= 1000
             }),
             "hard water rule",
+        )?;
+        ensure(
+            self.town_water.as_ref().is_none_or(|t| {
+                (1..=1000).contains(&t.liters_per_person_day) && (1..=100).contains(&t.flow_ratio)
+            }),
+            "town water rule",
         )?;
         let kinds: BTreeSet<_> = self.bases.iter().map(|b| b.kind).collect();
         ensure(

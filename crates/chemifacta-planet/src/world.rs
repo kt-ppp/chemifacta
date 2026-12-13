@@ -396,7 +396,11 @@ impl World {
         config.validate()?;
         ensure(economy.day() == 1, "a new planet starts on economy day 1")?;
         let mut region = config.generate_region(seed, HOME_REGION)?;
-        let industry = RegionalIndustry::new_with(&mut region, config.hard_water.as_ref())?;
+        let industry = RegionalIndustry::new_with(
+            &mut region,
+            config.hard_water.as_ref(),
+            config.town_water.as_ref(),
+        )?;
         let knowledge = PlanetKnowledge::new(&config);
         let mut world = Self {
             config,
@@ -493,6 +497,7 @@ impl World {
         // without them, in the regions it establishes later too.
         let mut config = config;
         config.hard_water = None;
+        config.town_water = None;
         let region = Region::load_json(region_json)?;
         let industry = RegionalIndustry::load_json(runtime_json, &region)?;
         let economy: Economy = serde_json::from_slice(economy_json)
@@ -2911,7 +2916,8 @@ impl World {
         })
     }
     /// FAT1d: city river intake water hardness (`mg/L` as `CaCO3`). Generated for
-    /// unestablished slots with the exact same `Environment::from_region` function.
+    /// unestablished slots with the exact same `Environment::from_region` function
+    /// (FIX14: with the town intake rule, as the region would be established).
     pub fn city_water_hardness_mg_l(&self, number: RegionNumber) -> Result<f64> {
         if let Some(state) = self.regions.get(&number) {
             return Ok(crate::soap_site::region_city_intake_hardness(
@@ -2921,11 +2927,24 @@ impl World {
             .1);
         }
         let region = self.config.generate_region(self.seed, number)?;
-        let env = chemifacta_environment::Environment::from_region(region.truth())?;
+        let env = match &self.config.town_water {
+            Some(rule) => chemifacta_environment::Environment::from_region_with(
+                region.truth(),
+                chemifacta_environment::AirModel::bundled()?,
+                self.config.hard_water.as_ref(),
+            )?
+            .with_town_water(region.truth(), rule)?,
+            None => chemifacta_environment::Environment::from_region(region.truth())?,
+        };
         Ok(crate::soap_site::region_city_intake_hardness(&region, &env)?.1)
     }
     /// FAT1d: whether region `number`'s city water intake target has been
     /// analyzed (`CaCl2` and `MgCl2`) in `region.knowledge()`.
+    ///
+    /// FIX14: where the intake is on a larger river away from the town (not
+    /// shown on any screen), an analysis of the stream beside the town counts
+    /// too, as it did when that stream was the intake: the survey party is in
+    /// the town and takes the town's water with its samples.
     pub fn city_water_analyzed(&self, number: RegionNumber) -> Result<bool> {
         let Some(state) = self.regions.get(&number) else {
             return Ok(false);
@@ -2934,9 +2953,21 @@ impl World {
         let (intake_node, _) = crate::soap_site::region_city_intake_hardness(&state.region, env)?;
         let node_targets = crate::soap_site::water_targets_by_node(&state.region, env)?;
         let analyzed = crate::soap_site::analyzed_water_targets(&state.region);
-        Ok(node_targets
-            .get(&intake_node)
-            .is_some_and(|ts| ts.iter().any(|t| analyzed.contains(t))))
+        let beside = match (
+            &self.config.town_water,
+            state.region.truth().cities().first(),
+        ) {
+            (Some(_), Some(city)) => env.nearest_channel_node(state.region.truth(), city.position),
+            _ => None,
+        };
+        Ok([Some(intake_node), beside]
+            .into_iter()
+            .flatten()
+            .any(|node| {
+                node_targets
+                    .get(&node)
+                    .is_some_and(|ts| ts.iter().any(|t| analyzed.contains(t)))
+            }))
     }
     /// FAT1d: analyzed city river water hardness (`None` until analyzed).
     pub fn analyzed_city_water_hardness_mg_l(&self, number: RegionNumber) -> Result<Option<f64>> {
@@ -3841,8 +3872,11 @@ impl World {
                 for _ in 0..self.day() {
                     region.advance_day()?;
                 }
-                let industry =
-                    RegionalIndustry::new_with(&mut region, self.config.hard_water.as_ref())?;
+                let industry = RegionalIndustry::new_with(
+                    &mut region,
+                    self.config.hard_water.as_ref(),
+                    self.config.town_water.as_ref(),
+                )?;
                 RegionState { region, industry }
             }
         };

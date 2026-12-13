@@ -152,6 +152,7 @@ fn a_new_planet_matches_the_legacy_single_region_start() {
     let mut runtime = RegionalIndustry::new_with(
         &mut region,
         PlanetConfig::bundled().unwrap().hard_water.as_ref(),
+        PlanetConfig::bundled().unwrap().town_water.as_ref(),
     )
     .unwrap();
     let mut account = economy;
@@ -201,6 +202,7 @@ fn a_migrated_pre_w1_archive_keeps_rivers_without_bicarbonates() {
     )
     .unwrap();
     assert!(world.config().hard_water.is_none());
+    assert!(world.config().town_water.is_none());
     let reloaded = World::load_json(&world.save_json().unwrap()).unwrap();
     assert!(reloaded.config().hard_water.is_none());
 }

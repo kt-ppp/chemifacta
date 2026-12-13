@@ -427,6 +427,7 @@ fn region_content_does_not_depend_on_establishment_order() {
     let mut runtime = chemifacta_economy::regional::RegionalIndustry::new_with(
         &mut standalone,
         c.config().hard_water.as_ref(),
+        c.config().town_water.as_ref(),
     )
     .unwrap();
     c.establish(3, BaseKind::FactorySite).unwrap();
