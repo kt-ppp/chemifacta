@@ -66,6 +66,9 @@ use chemifacta_planet::*;
 use chemifacta_process::soda::{SodaRoute, SodaSettings};
 use chemifacta_world::{Mineral, Position};
 
+#[path = "ph1f_play/phase34.rs"]
+mod phase34;
+
 type Args = BTreeMap<String, String>;
 
 fn arg<'a>(args: &'a Args, key: &str, default: &'a str) -> &'a str {
@@ -1734,6 +1737,13 @@ fn phase2(args: &Args) {
         &p.steps[..p.steps.len().min(30)]
     );
     assert!(p.world.conservation_audit().unwrap().balanced);
+    // PH2a: phase 3 goes on from here.
+    if let Some(path) = args.get("save")
+        && done.is_some()
+    {
+        std::fs::write(path, p.world.save_json().unwrap()).unwrap();
+        println!("saved {path}");
+    }
 }
 
 /// The player stops the facilities of the finished phase-1 work.
@@ -1804,6 +1814,7 @@ fn main() {
     match mode.as_str() {
         "p1" => phase1(&args),
         "p2" => phase2(&args),
+        "p34" => phase34::run(&args),
         "adv" => advance_save(&args),
         "card" => card_only(&args),
         other => panic!("unknown mode {other}"),

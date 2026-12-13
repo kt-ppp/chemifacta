@@ -147,7 +147,7 @@ func the_screen() -> void:
 	check(find("GreatWorkFuture") != null and find("GreatWork_p2_iron_bridge") != null, "a later phase shows its works")
 	check(find("GreatWorkPick") == null, "a later phase has no choice")
 	await press("GreatWorkPhase_3")
-	check(text("GreatWorkPreparing") == tr("great_work.screen.preparing") and find("GreatWorkFuture") == null, "a phase without works says so")
+	check(find("GreatWorkFuture") != null and find("GreatWork_p3_farmland") != null and find("GreatWorkPreparing") == null, "the third phase shows its works")
 	await press("GreatWorkPhase_1")
 	await press("GreatWorkPick", find("GreatWork_" + SALT))
 	check(str(works().selected) == SALT, "the salt store is chosen")

@@ -244,7 +244,7 @@ fn the_bundled_great_works_name_goods_of_the_game() {
         }
     }
     let count = |p| data.works.iter().filter(|w| w.phase == p).count();
-    assert_eq!([count(1), count(2), count(3), count(4)], [3, 3, 0, 0]);
+    assert_eq!([count(1), count(2), count(3), count(4)], [3, 3, 3, 3]);
     // The phase-1 amounts of PH1f.md.
     let store = data.work(SALT_STORE).unwrap();
     assert_eq!(
@@ -269,7 +269,7 @@ fn a_game_that_never_chose_one_keeps_no_state() {
     assert!(!saved.contains("great_work"));
     // The screens can list the works before any choice.
     let statuses = world.great_work_statuses().unwrap();
-    assert_eq!(statuses.len(), 6);
+    assert_eq!(statuses.len(), 12);
     assert!(
         statuses
             .iter()
