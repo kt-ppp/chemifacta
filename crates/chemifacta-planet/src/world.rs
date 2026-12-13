@@ -2951,11 +2951,6 @@ impl World {
     }
     /// FAT1d: whether region `number`'s city water intake target has been
     /// analyzed (`CaCl2` and `MgCl2`) in `region.knowledge()`.
-    ///
-    /// FIX14: where the intake is on a larger river away from the town (not
-    /// shown on any screen), an analysis of the stream beside the town counts
-    /// too, as it did when that stream was the intake: the survey party is in
-    /// the town and takes the town's water with its samples.
     pub fn city_water_analyzed(&self, number: RegionNumber) -> Result<bool> {
         let Some(state) = self.regions.get(&number) else {
             return Ok(false);
@@ -2964,21 +2959,9 @@ impl World {
         let (intake_node, _) = crate::soap_site::region_city_intake_hardness(&state.region, env)?;
         let node_targets = crate::soap_site::water_targets_by_node(&state.region, env)?;
         let analyzed = crate::soap_site::analyzed_water_targets(&state.region);
-        let beside = match (
-            &self.config.town_water,
-            state.region.truth().cities().first(),
-        ) {
-            (Some(_), Some(city)) => env.nearest_channel_node(state.region.truth(), city.position),
-            _ => None,
-        };
-        Ok([Some(intake_node), beside]
-            .into_iter()
-            .flatten()
-            .any(|node| {
-                node_targets
-                    .get(&node)
-                    .is_some_and(|ts| ts.iter().any(|t| analyzed.contains(t)))
-            }))
+        Ok(node_targets
+            .get(&intake_node)
+            .is_some_and(|ts| ts.iter().any(|t| analyzed.contains(t))))
     }
     /// FAT1d: analyzed city river water hardness (`None` until analyzed).
     pub fn analyzed_city_water_hardness_mg_l(&self, number: RegionNumber) -> Result<Option<f64>> {

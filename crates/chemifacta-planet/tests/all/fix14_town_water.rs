@@ -6,14 +6,6 @@ use chemifacta_environment::{
     water_hardness_caco3_mg_l,
 };
 use chemifacta_planet::PlanetConfig;
-use chemifacta_world::{AssayProtocol, Grams, SurveyId, SurveyTarget, WaterLiters};
-
-fn protocol() -> AssayProtocol {
-    AssayProtocol {
-        grade_resolution_ppm: 1000,
-        salinity_resolution_mg_per_water_liter: 100,
-    }
-}
 
 /// Daily flow (m3), distance from the city (km) and hardness (mg/L `CaCO3`).
 fn intake(env: &Environment, city_x: u32, city_z: u32) -> (f64, f64, f64) {
@@ -164,59 +156,4 @@ fn a_large_works_upstream_still_hardens_the_towns_water() {
     println!("outfall upstream: {before:.0} -> {after:.0} mg/L");
     assert!(after > before + 100.0, "{before} {after}");
     assert!(env.conservation_audit().unwrap().balanced);
-}
-
-/// The intake is shown on no screen: analysing the stream beside the town
-/// still gives the town's water, as before the intake moved.
-#[test]
-fn analysing_the_stream_beside_the_town_still_reads_the_towns_water() {
-    let mut world = super::support::planet(8141);
-    assert!(!world.city_water_analyzed(1).unwrap());
-    let state = world.region(1).unwrap();
-    let env = state.industry().environment();
-    let truth = state.region().truth();
-    let beside = env
-        .nearest_channel_node(truth, truth.cities()[0].position)
-        .unwrap();
-    assert_ne!(beside, env.intakes()[0].water_node);
-    // A river through that node, sampled where the survey reads it as itself.
-    let side = truth.terrain().side();
-    let mut fresh = world.config().generate_region(8141, 1).unwrap();
-    for _ in 0..truth.day() {
-        fresh.advance_day().unwrap();
-    }
-    let (river, at) = fresh
-        .truth()
-        .rivers()
-        .iter()
-        .filter(|r| r.path.iter().any(|c| c.z * side + c.x == beside))
-        .find_map(|r| {
-            r.path
-                .iter()
-                .filter_map(|c| fresh.truth().terrain().position(*c))
-                .find(|p| {
-                    fresh
-                        .surface_target(*p)
-                        .is_ok_and(|t| t == SurveyTarget::River(r.id))
-                })
-                .map(|p| (r.id, p))
-        })
-        .expect("a river by the town");
-    let report = fresh
-        .sample_surface(at, Grams(1000), WaterLiters(10))
-        .unwrap()
-        .analyse(SurveyId(900), protocol())
-        .unwrap();
-    assert_eq!(report.target, SurveyTarget::River(river));
-    world
-        .with_region(1, |r, industry, _| {
-            industry.apply_survey(r, report.clone())?;
-            Ok(())
-        })
-        .unwrap();
-    assert!(world.city_water_analyzed(1).unwrap());
-    assert_eq!(
-        world.analyzed_city_water_hardness_mg_l(1).unwrap(),
-        Some(world.city_water_hardness_mg_l(1).unwrap())
-    );
 }
