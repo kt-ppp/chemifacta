@@ -1851,9 +1851,9 @@ saved_text.ledger.material_recovered_acid,回収した塩酸
 saved_text.order.client_salt_guild_city,{city}の塩商組合
 saved_text.order.client_glass_guild_city,{city}のガラス工房組合
 saved_text.order.client_soap_guild_city,{city}の石けん職人組合
-saved_text.order.client_harbour_shipowners_city,{city}の港の船主組合
-saved_text.order.client_capital_offices_city,{city}の都の役所
-saved_text.order.client_state_granary_city,{city}の国の倉
+saved_text.order.client_harbour_shipowners_city,{city}の船主組合
+saved_text.order.client_capital_offices_city,{city}の役所
+saved_text.order.client_state_granary_city,国の倉（{city}）
 saved_text.order.salt_title,{client}向けの塩
 saved_text.order.soda_title,{client}向けのソーダ灰
 saved_text.order.salt_request,{client}で使う塩が足りない。{quantity} を {deadline} 日以内に納めてほしい。質は {quality} 以上で頼む。
@@ -7715,7 +7715,7 @@ tutorial.planet.title,惑星
 tutorial.planet.region.title,地域を選ぶ
 tutorial.planet.region.body,惑星の地図で地域を押すと、地質・気候・都市の概要が出ます。
 tutorial.planet.expedition.title,調査隊を送る
-tutorial.planet.expedition.body,まだよく知らない地域へ調査隊を送ります。[b]日数と費用[/b] がかかります。
+tutorial.planet.expedition.body,まだよく知らない地域へ調査隊を送ります。[b]日数と費用[/b] がかかります。新しいゲームでは、[b]大事業[/b] でフェーズを進めると、送れる地域が増えます。
 tutorial.planet.base.title,拠点を置く
 tutorial.planet.base.body,研究支所・パイロット拠点・工場用地を置けます。
 tutorial.planet.ship.title,物を送る
@@ -7919,7 +7919,7 @@ great_work.step.build_preserved_food,町に [b]保存食の工場[/b] を建て�
 great_work.step.build_quicklime,石灰石の鉱床に [b]採掘所[/b] を、近くに [b]石灰窯[/b] を建てましょう。窯の燃料は薪か木炭で足ります。
 great_work.step.build_charcoal,森に [b]伐採所[/b] を、近くに [b]炭焼き窯[/b] を建てましょう。森は切り続けると尽きるので、時々ほかの森へ移します。
 great_work.step.build_dried_starch,町に [b]前処理所[/b] を建てて、丸芋からでんぷんを取りましょう。
-great_work.step.build_animal_glue,町に [b]膠の工場[/b] を建てましょう。町の生皮の量で、作れる量が決まります。
+great_work.step.build_animal_glue,町に [b]膠とゼラチンの工場[/b] を建てましょう。町の生皮の量で、作れる量が決まります。
 great_work.notice.arrived,大事業「%s」に %s が %s 届きました。
 great_work.notice.rejected,%s は品位が足りないため、受け取られませんでした（%s 以上が要ります）。倉庫に残っています。
 great_work.notice.completed,大事業「%s」が完成しました。報酬 %s 銀。
