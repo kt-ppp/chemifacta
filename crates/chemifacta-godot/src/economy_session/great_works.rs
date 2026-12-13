@@ -17,6 +17,11 @@ fn shipment_value(s: &GreatWorkShipment) -> Value {
         "arrival_day": s.arrival_day})
 }
 
+/// The catalog key of region `number`'s name.
+fn region_key(planet: &World, number: chemifacta_planet::RegionNumber) -> Option<String> {
+    Some(planet.config().slot(number).ok()?.name_key.clone())
+}
+
 /// PH1d: the guidance card of the chosen work (null: none).
 fn guidance(planet: &World) -> Result<Value, Refusal> {
     let Some(card) = planet.great_work_guidance().map_err(refusal)? else {
@@ -33,6 +38,8 @@ fn guidance(planet: &World) -> Result<Value, Refusal> {
             "need": s.need, "supplier": s.supplier.map(|(code, _)| code),
             "supplier_build": s.supplier.map(|(_, build)| build),
             "hardness_mg_l": s.hardness_mg_l,
+            "from_key": region_key(planet, s.region),
+            "to": s.to, "to_key": s.to.and_then(|n| region_key(planet, n)),
             "x_m": s.position.map(|p| p.x_m), "z_m": s.position.map(|p| p.z_m)})
     });
     Ok(json!({"work": card.work, "goods": goods, "step": step, "surplus": card.surplus}))

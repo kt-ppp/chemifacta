@@ -620,6 +620,25 @@ func send_shipment(from: int, to: int, mode: String, source: String, kg: float) 
 	changed.emit()
 	return result
 
+## LOG1: standing shipments between regions.
+func add_standing_shipment(from: int, to: int, mode: String, source: String, rule: String, kg: float) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("add_standing_shipment", RegionWorkspace.session, from, to, mode, source, rule, kg)
+	changed.emit()
+	return result
+
+func set_standing_paused(id: int, paused: bool) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("set_standing_paused", RegionWorkspace.session, id, paused)
+	changed.emit()
+	return result
+
+func remove_standing_shipment(id: int) -> Dictionary:
+	RegionWorkspace.ensure_data()
+	var result: Dictionary = session.call("remove_standing_shipment", RegionWorkspace.session, id)
+	changed.emit()
+	return result
+
 func set_displayed_region(region: int) -> Dictionary:
 	ensure_session()
 	return session.call("set_displayed_region", region)

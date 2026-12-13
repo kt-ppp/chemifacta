@@ -1900,6 +1900,76 @@ impl EconomySession {
             Ok(value)
         }))
     }
+    /// 「定期便にする」: the good of `source` goes from `from` to `to` every
+    /// day by `rule` ("daily": send `kg` a day; "above": send what is over
+    /// `kg`).
+    #[func]
+    #[allow(clippy::too_many_arguments)] // The screen's fields.
+    fn add_standing_shipment(
+        &mut self,
+        world: Gd<WorldSession>,
+        from: i64,
+        to: i64,
+        kind: GString,
+        source: GString,
+        rule: GString,
+        kg: f64,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        planet_response(self.planet_command(world, |planet| {
+            let from = region_number(from)?;
+            let to = region_number(to)?;
+            let kind = crate::planet_view::parse_route(&kind.to_string())?;
+            let source: chemifacta_economy::regional::ShipmentSource =
+                serde_json::from_str(&source.to_string()).map_err(err)?;
+            if !(0.0..1e12).contains(&kg) {
+                return Err(err("shipment amount").into());
+            }
+            let grams = (kg * 1000.0).round() as u64;
+            let rule = match rule.to_string().as_str() {
+                "daily" => chemifacta_planet::StandingRule::Daily { grams },
+                "above" => chemifacta_planet::StandingRule::Above { grams },
+                _ => return Err(err("standing rule").into()),
+            };
+            let id = planet
+                .add_standing_shipment(from, to, kind, &source, rule)
+                .map_err(crate::planet_view::refusal)?;
+            Ok(json!({"id": id}))
+        }))
+    }
+    /// 「止める」「再開する」
+    #[func]
+    fn set_standing_paused(
+        &mut self,
+        world: Gd<WorldSession>,
+        id: i64,
+        paused: bool,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        planet_response(self.planet_command(world, |planet| {
+            planet
+                .set_standing_paused(u64::try_from(id).map_err(err)?, paused)
+                .map_err(crate::planet_view::refusal)?;
+            Ok(json!({"id": id}))
+        }))
+    }
+    /// 「消す」
+    #[func]
+    fn remove_standing_shipment(&mut self, world: Gd<WorldSession>, id: i64) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        planet_response(self.planet_command(world, |planet| {
+            planet
+                .remove_standing_shipment(u64::try_from(id).map_err(err)?)
+                .map_err(crate::planet_view::refusal)?;
+            Ok(json!({"id": id}))
+        }))
+    }
     /// Screen state only (which region the player looks at); no simulation
     /// step reads it. Saved with the planet.
     #[func]

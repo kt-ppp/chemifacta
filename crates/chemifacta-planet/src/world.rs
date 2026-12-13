@@ -91,6 +91,8 @@ pub struct PlanetDayReport {
     pub surveyed: Vec<RegionNumber>,
     /// PH1b: what the day did to the great works.
     pub great_works: GreatWorkDay,
+    /// LOG1: what the day's standing shipments did.
+    pub standing: crate::StandingDay,
 }
 
 impl PlanetDayReport {
@@ -536,6 +538,9 @@ impl World {
     }
     pub fn network(&self) -> &InterRegionNetwork {
         &self.network
+    }
+    pub(crate) fn network_mut(&mut self) -> &mut InterRegionNetwork {
+        &mut self.network
     }
     pub fn regions(&self) -> &BTreeMap<RegionNumber, RegionState> {
         &self.regions
@@ -3989,7 +3994,7 @@ impl World {
     }
     /// PET1d-2: the item the crude in region `from`'s tank of `well` travels
     /// as: its region and family.
-    fn crude_tank_item(&self, from: RegionNumber, well: u64) -> Result<&'static str> {
+    pub(crate) fn crude_tank_item(&self, from: RegionNumber, well: u64) -> Result<&'static str> {
         let state = self.region(from)?;
         let family = state.industry.crude_tank_family(&state.region, well)?;
         chemifacta_economy::regional::works::crude_item(from, family)
@@ -4036,6 +4041,17 @@ impl World {
         max_kg: f64,
     ) -> Result<u64> {
         let amount = self.lot_size(from, &source, max_kg)?;
+        self.send_micrograms(from, to, kind, source, amount)
+    }
+    /// `send` of exactly `amount` µg (no more than the source holds).
+    pub(crate) fn send_micrograms(
+        &mut self,
+        from: RegionNumber,
+        to: RegionNumber,
+        kind: RouteKind,
+        source: ShipmentSource,
+        amount: u128,
+    ) -> Result<u64> {
         let mut industry = self.region(from)?.industry.clone();
         let (lot, metal_lot, quote) = if Self::lot_source(&source) {
             // MET1d-3 (decision 2): hauled from its places to the city, then
@@ -4233,6 +4249,8 @@ impl World {
         // City markets (W3) rolled their supply and raised their orders in
         // the economy's day update above, region by region.
         let great_works = self.advance_great_works()?;
+        // LOG1: after the great works, which take from their own region first.
+        let standing = self.advance_standing_shipments()?;
         ensure(
             self.conservation_audit()?.balanced,
             "planet material conservation",
@@ -4259,6 +4277,7 @@ impl World {
             arrivals,
             surveyed,
             great_works,
+            standing,
         })
     }
 
@@ -4464,6 +4483,7 @@ impl World {
             )?;
         }
         self.network.validate(&self.config, self.today())?;
+        self.validate_standing_shipments()?;
         if let Some(great_works) = &self.great_works {
             great_works.validate(&self.great_work_data, self.today())?;
         }

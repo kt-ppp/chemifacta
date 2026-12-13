@@ -45,6 +45,11 @@ const NEEDS := {
 	"rubber": "works.item.crude_rubber", "tallow": "works.item.tallow",
 	"coconut_oil": "works.item.coconut_oil", "phosphate_rock": "works.item.phosphate_rock",
 	"bone_ash": "works.item.bone_ash",
+	# LOG1: materials another region could send.
+	"soda_ash": "great_work.item.soda_ash", "river_sand": "planet.resource.river_sand",
+	"salt": "great_work.item.salt", "quicklime": "great_work.item.quicklime",
+	"coke": "great_work.item.coke", "pig_iron": "great_work.item.pig_iron",
+	"hematite_ore": "planet.resource.hematite",
 }
 const REFUSALS := [
 	"great_work.refusal.amount", "great_work.refusal.city_not_open", "great_work.refusal.completed",
@@ -176,6 +181,9 @@ static func step_text(step: Dictionary) -> String:
 			return t("great_work.step.coal") % facility_name(str(step.get("facility", "")))
 		"hard_water":
 			return hard_water_text(float(step.get("hardness_mg_l", 0.0)))
+		"ship_standing":
+			var good := item_name(item) if step.get("need") == null else need_name(str(step.need))
+			return t("great_work.step.ship_standing") % [t(str(step.get("from_key", ""))), good, t(str(step.get("to_key", "")))]
 	return ""
 
 

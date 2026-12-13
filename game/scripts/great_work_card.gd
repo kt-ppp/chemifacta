@@ -8,6 +8,7 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Words = preload("res://scripts/great_works_text.gd")
 const Overlay = preload("res://scripts/tutorial_overlay.gd")
+const PlanetScreen = preload("res://scripts/planet.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
 const TEAL := Color("3BC4B0")
 const GREEN := Color("7CDB5A")
@@ -339,6 +340,14 @@ func show_on_map() -> void:
 			_point_named("SandboxNav_lab_bench")
 		"find_resource":
 			_on_region(step)
+		"ship_standing":
+			# LOG1: the planet screen, at the region the goods are in.
+			PlanetScreen.pending_send = step
+			var scene := get_tree().current_scene
+			if scene != null and scene.scene_file_path.ends_with("planet.tscn"):
+				scene.call("show_pending_send")
+			else:
+				get_tree().change_scene_to_file("res://scenes/planet.tscn")
 		"order":
 			# The orders stand in the warehouse of the region screen.
 			_point_named("SandboxNav_region")
