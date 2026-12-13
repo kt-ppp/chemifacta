@@ -2557,7 +2557,7 @@ works.camp.growth,年の成長 %s t
 works.camp.auto_move,伐り尽くしたら、近くの森へ移る
 works.camp.days_left,この区画の木：あと約 %d 日分
 works.camp.moved,伐採所が、%s 先の森へ移りました（%d 日で伐り始めます）。
-works.camp.status_moving,移設中（仮）
+works.camp.status_moving,移設中
 works.camp.distance_m,%d m
 works.camp.distance_km,%s km
 works.reason.no_forest_nearby,近くに伐れる森が残っていません。木が戻るのを待つか、ほかの森に伐採所を建てましょう。
