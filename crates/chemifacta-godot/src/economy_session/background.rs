@@ -185,7 +185,7 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
     let day = planet
         .advance_day_with_host(equipment, &mut freight_states)
         .map_err(planet_error)?;
-    let great_works = super::great_works::day_value(&planet, &day.great_works);
+    let great_works = super::great_works::day_value(&day.great_works);
     let report = day
         .home_report()
         .ok_or(crate::translation::source("RUST_COMMON_ERROR_DATA"))?;

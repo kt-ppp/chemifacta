@@ -1,6 +1,7 @@
 # PH1b great works (大事業), docs/design/ph1-phases.md and docs/process/PH1.md.
 # Every number here is a provisional game setting ([暫定]); the amounts and
-# rewards are those measured in docs/process/PH1f.md. Not historical data: no
+# rewards are those measured in docs/process/PH1f.md (phases 1 and 2) and
+# docs/process/PH2a.md (phases 3 and 4). Not historical data: no
 # amount, price or reward is taken from a source. No display text: the screens
 # name phases, works and goods by these keys. A save keeps only what was
 # delivered, so revised amounts apply to games already running (a completed
@@ -125,4 +126,70 @@ goods = [
     { item = "salt", kg = 75000, min_fraction = 0.97 },
 ]
 
-# Phases 3 and 4: not decided yet (docs/process/PH1f.md has the daily outputs).
+# Phases 3 and 4: the amounts and rewards of docs/process/PH2a.md, all
+# provisional. PH2a section 5: the reward is paid in installments as the goods
+# arrive (PH2b), or the straightforward runs cannot pay their way.
+[[works]]
+key = "p3_farmland"
+phase = 3
+region = 1
+reward = 8000000
+goods = [
+    { item = "superphosphate", kg = 700000 },
+    { item = "ammonium_sulfate", kg = 15000 },
+]
+
+[[works]]
+key = "p3_dyeworks"
+phase = 3
+region = 1
+reward = 16000000
+goods = [
+    { item = "bleaching_powder", kg = 100000 },
+    { item = "alizarin_paste", kg = 2200 },
+]
+
+[[works]]
+key = "p3_telegraph"
+phase = 3
+region = 1
+reward = 10000000
+goods = [
+    { item = "refined_copper", kg = 60000 },
+    { item = "lead_bullion", kg = 100000 },
+]
+
+# Nitric acid, aluminium and refined copper are not shipped between regions, so
+# these two works take their goods in region 3, where both goods are made.
+[[works]]
+key = "p4_air_nitrogen"
+phase = 4
+region = 3
+reward = 18000000
+goods = [
+    { item = "liquid_ammonia", kg = 250000 },
+    { item = "nitric_acid", kg = 300000 },
+]
+
+# PH1.md's silicon metal is left out: the silicon furnace takes no carbon the
+# game can make (PH2a section 2).
+[[works]]
+key = "p4_electric_age"
+phase = 4
+region = 3
+reward = 15000000
+goods = [
+    { item = "aluminium", kg = 30000 },
+    { item = "refined_copper", kg = 100000 },
+]
+
+[[works]]
+key = "p4_petroleum_polymers"
+phase = 4
+region = 1
+reward = 36000000
+goods = [
+    { item = "lamp_oil", kg = 300000 },
+    { item = "rubber_goods", kg = 20000 },
+    { item = "phenolic_resin", kg = 10000 },
+]

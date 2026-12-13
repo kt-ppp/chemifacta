@@ -47,7 +47,7 @@ fn guidance(planet: &World) -> Result<Value, Refusal> {
 
 /// What the day did for the great works (None: nothing), for the notices and
 /// the card of the next phase.
-pub(super) fn day_value(planet: &World, day: &GreatWorkDay) -> Option<Value> {
+pub(super) fn day_value(day: &GreatWorkDay) -> Option<Value> {
     if day.arrived.is_empty()
         && day.completed.is_empty()
         && day.phase.is_none()
@@ -59,9 +59,20 @@ pub(super) fn day_value(planet: &World, day: &GreatWorkDay) -> Option<Value> {
         .completed
         .iter()
         .map(|key| {
-            let reward = planet.great_work_data().work(key).map_or(0, |w| w.reward);
+            // PH2b: the notice names what was paid last, the rest of the reward.
+            let reward = day
+                .payments
+                .iter()
+                .find(|p| p.completion && &p.work == key)
+                .map_or(0, |p| p.silver);
             json!({"key": key, "reward": reward})
         })
+        .collect();
+    let installments: Vec<Value> = day
+        .payments
+        .iter()
+        .filter(|p| !p.completion)
+        .map(|p| json!({"work": p.work, "silver": p.silver}))
         .collect();
     let rejected: Vec<Value> = day
         .rejected
@@ -70,6 +81,7 @@ pub(super) fn day_value(planet: &World, day: &GreatWorkDay) -> Option<Value> {
         .collect();
     Some(json!({
         "arrived": day.arrived.iter().map(shipment_value).collect::<Vec<_>>(),
+        "installments": installments,
         "completed": completed,
         "phase": day.phase,
         "rejected": rejected,
@@ -97,7 +109,7 @@ fn view(planet: &World) -> Result<Value, Refusal> {
                 })
                 .collect();
             json!({"key": w.key, "phase": w.phase, "region": w.region,
-                "reward": w.reward, "unlocked": w.unlocked, "selected": w.selected,
+                "reward": w.reward, "paid": w.paid, "unlocked": w.unlocked, "selected": w.selected,
                 "city_open": w.city_open, "completed_day": w.completed_day,
                 "goods": goods})
         })

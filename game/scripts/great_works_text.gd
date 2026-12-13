@@ -13,6 +13,12 @@ const WORKS := {
 	"p2_capital_windows": ["great_work.work.capital_windows.name", "great_work.work.capital_windows.client", "great_work.work.capital_windows.body"],
 	"p2_iron_bridge": ["great_work.work.iron_bridge.name", "great_work.work.iron_bridge.client", "great_work.work.iron_bridge.body"],
 	"p2_town_sanitation": ["great_work.work.town_sanitation.name", "great_work.work.town_sanitation.client", "great_work.work.town_sanitation.body"],
+	"p3_farmland": ["great_work.work.farmland.name", "great_work.work.farmland.client", "great_work.work.farmland.body"],
+	"p3_dyeworks": ["great_work.work.dyeworks.name", "great_work.work.dyeworks.client", "great_work.work.dyeworks.body"],
+	"p3_telegraph": ["great_work.work.telegraph.name", "great_work.work.telegraph.client", "great_work.work.telegraph.body"],
+	"p4_air_nitrogen": ["great_work.work.air_nitrogen.name", "great_work.work.air_nitrogen.client", "great_work.work.air_nitrogen.body"],
+	"p4_electric_age": ["great_work.work.electric_age.name", "great_work.work.electric_age.client", "great_work.work.electric_age.body"],
+	"p4_petroleum_polymers": ["great_work.work.petroleum_polymers.name", "great_work.work.petroleum_polymers.client", "great_work.work.petroleum_polymers.body"],
 }
 const ITEMS := {
 	"salt": "great_work.item.salt", "preserved_food": "great_work.item.preserved_food",
@@ -21,6 +27,13 @@ const ITEMS := {
 	"glass": "great_work.item.glass", "soda_ash": "great_work.item.soda_ash",
 	"pig_iron": "great_work.item.pig_iron", "coke": "great_work.item.coke",
 	"soap": "great_work.item.soap",
+	# The works catalog already names these goods.
+	"superphosphate": "works.item.superphosphate", "ammonium_sulfate": "works.item.ammonium_sulfate",
+	"bleaching_powder": "works.item.bleaching_powder", "alizarin_paste": "works.item.alizarin_paste",
+	"refined_copper": "works.item.refined_copper", "lead_bullion": "works.item.lead_bullion",
+	"liquid_ammonia": "works.item.liquid_ammonia", "nitric_acid": "works.item.nitric_acid",
+	"aluminium": "works.item.aluminium", "lamp_oil": "works.market_item.lamp_oil",
+	"rubber_goods": "works.item.rubber_goods", "phenolic_resin": "works.item.phenolic_resin",
 }
 ## The formula a quality condition is stated on.
 const QUALITY_FORMULAS := {"salt": "NaCl", "soda_ash": "Na2CO3"}

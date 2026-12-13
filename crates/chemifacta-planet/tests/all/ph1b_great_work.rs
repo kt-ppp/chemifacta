@@ -211,6 +211,7 @@ fn refusal(result: Result<GreatWorkShipment>) -> GreatWorkRefusal {
     }
 }
 
+/// Every payment of the work's reward in the ledger.
 fn rewards(world: &World, key: &str) -> Vec<i64> {
     let memo = format!("great_work.{key}");
     world
@@ -244,7 +245,7 @@ fn the_bundled_great_works_name_goods_of_the_game() {
         }
     }
     let count = |p| data.works.iter().filter(|w| w.phase == p).count();
-    assert_eq!([count(1), count(2), count(3), count(4)], [3, 3, 0, 0]);
+    assert_eq!([count(1), count(2), count(3), count(4)], [3, 3, 3, 3]);
     // The phase-1 amounts of PH1f.md.
     let store = data.work(SALT_STORE).unwrap();
     assert_eq!(
@@ -269,7 +270,7 @@ fn a_game_that_never_chose_one_keeps_no_state() {
     assert!(!saved.contains("great_work"));
     // The screens can list the works before any choice.
     let statuses = world.great_work_statuses().unwrap();
-    assert_eq!(statuses.len(), 6);
+    assert_eq!(statuses.len(), 12);
     assert!(
         statuses
             .iter()
@@ -479,7 +480,10 @@ fn completion_pays_opens_the_next_phase_and_the_rest_can_follow() {
     assert_eq!(completed, [(SALT_STORE.to_owned(), Some(2))]);
     let state = home.world.great_works().unwrap();
     assert_eq!(state.completed_day(SALT_STORE), Some(home.world.today()));
-    assert_eq!(rewards(&home.world, SALT_STORE), [600_000]);
+    assert_eq!(
+        rewards(&home.world, SALT_STORE).iter().sum::<i64>(),
+        600_000
+    );
     assert!(state.delivered_ug(SALT_STORE, "salt") >= 199_999_000_000);
     home.audits();
     // A complete work takes nothing and cannot be chosen again.
@@ -502,14 +506,127 @@ fn completion_pays_opens_the_next_phase_and_the_rest_can_follow() {
     }
     assert_eq!(completed.last(), Some(&(WATERWORKS.to_owned(), None)));
     assert_eq!(home.world.great_work_phase(), 2);
-    assert_eq!(rewards(&home.world, WATERWORKS), [900_000]);
-    assert_eq!(rewards(&home.world, SALT_STORE), [600_000]);
+    assert_eq!(
+        rewards(&home.world, WATERWORKS).iter().sum::<i64>(),
+        900_000
+    );
+    assert_eq!(
+        rewards(&home.world, SALT_STORE).iter().sum::<i64>(),
+        600_000
+    );
     home.audits();
     // The completed state survives a save.
     let saved = home.world.save_json().unwrap();
     let loaded = World::load_json(&saved).unwrap();
     assert_eq!(loaded.great_works(), home.world.great_works());
     assert_eq!(loaded.save_json().unwrap(), saved);
+}
+
+/// Advance until nothing is on the way; the day's payments of `key`.
+fn arrive(world: &mut World, mine: u64, key: &str) -> Vec<(u64, bool)> {
+    let mut paid = Vec::new();
+    while !world.great_works().unwrap().shipments.is_empty() {
+        world
+            .with_region(HOME_REGION, |_, industry, _| {
+                if industry.mine_yard(mine).is_some() {
+                    industry.move_mine_yard_to_depot(mine)?;
+                }
+                Ok(())
+            })
+            .unwrap();
+        let report = world.advance_day().unwrap();
+        paid.extend(
+            report
+                .great_works
+                .payments
+                .iter()
+                .filter(|p| p.work == key)
+                .map(|p| (p.silver, p.completion)),
+        );
+    }
+    paid
+}
+
+fn status_paid(world: &World, key: &str) -> u64 {
+    world
+        .great_work_statuses()
+        .unwrap()
+        .iter()
+        .find(|s| s.key == key)
+        .unwrap()
+        .paid
+}
+
+/// PH2b: the reward is paid as the goods arrive; the payments add up to it,
+/// survive a change of great work and a save, and replay the same.
+#[test]
+fn the_reward_is_paid_in_installments_as_the_goods_arrive() {
+    let run = || {
+        let mut home = home();
+        let mine = home.mine;
+        let world = &mut home.world;
+        world.select_great_work(SALT_STORE).unwrap();
+        world.set_great_work_data(small()).unwrap();
+        let sent = world.deliver_great_work(SALT_STORE, "salt", 100.0).unwrap();
+        // Nothing is paid, or saved, before a lot arrives.
+        let saved = String::from_utf8(world.save_json().unwrap()).unwrap();
+        assert!(!saved.contains("\"paid\""));
+        assert!(rewards(world, SALT_STORE).is_empty());
+        // Half of one of two goods: a quarter of the reward.
+        let first = arrive(world, mine, SALT_STORE);
+        let quarter = (600_000 * u128::from(sent.micrograms) / 200_000_000_000 / 2) as u64;
+        assert!((149_990..=150_000).contains(&quarter), "{quarter}");
+        assert_eq!(first, [(quarter, false)]);
+        assert_eq!(rewards(world, SALT_STORE), [quarter as i64]);
+        assert_eq!(status_paid(world, SALT_STORE), quarter);
+        home.audits();
+        // Another great work: what was paid stays, and only its own goods pay.
+        let world = &mut home.world;
+        world.select_great_work(WATERWORKS).unwrap();
+        world
+            .deliver_great_work(WATERWORKS, "quicklime", 30.0)
+            .unwrap();
+        arrive(world, mine, WATERWORKS);
+        let half = status_paid(world, WATERWORKS);
+        assert!((449_990..=450_000).contains(&half), "{half}");
+        assert_eq!(status_paid(world, SALT_STORE), quarter);
+        // A save keeps what was paid.
+        let saved = world.save_json().unwrap();
+        let mut loaded = World::load_json(&saved).unwrap();
+        assert_eq!(loaded.save_json().unwrap(), saved);
+        assert_eq!(status_paid(&loaded, SALT_STORE), quarter);
+        loaded.set_great_work_data(small()).unwrap();
+        // Back to the first work, to the end, in both.
+        let mut payments = Vec::new();
+        for w in [&mut *world, &mut loaded] {
+            w.select_great_work(SALT_STORE).unwrap();
+            w.deliver_great_work(SALT_STORE, "salt", 1_000.0).unwrap();
+            w.deliver_great_work(SALT_STORE, "charcoal", 1_000.0)
+                .unwrap();
+            payments.push(arrive(w, mine, SALT_STORE));
+        }
+        assert_eq!(payments[0], payments[1]);
+        assert_eq!(
+            world.save_json().unwrap(),
+            loaded.save_json().unwrap(),
+            "the loaded game goes on the same"
+        );
+        // The completion pays exactly what was left.
+        let (last, completion) = *payments[0].last().unwrap();
+        assert!(completion && last > 0);
+        assert!(
+            world
+                .great_works()
+                .unwrap()
+                .completed_day(SALT_STORE)
+                .is_some()
+        );
+        assert_eq!(rewards(world, SALT_STORE).iter().sum::<i64>(), 600_000);
+        assert_eq!(status_paid(world, SALT_STORE), 600_000);
+        home.audits();
+        home.world.save_json().unwrap()
+    };
+    assert_eq!(run(), run());
 }
 
 pub(crate) fn step_report(world: &mut World, mine: u64, completed: &mut Vec<(String, Option<u8>)>) {

@@ -147,7 +147,7 @@ func the_screen() -> void:
 	check(find("GreatWorkFuture") != null and find("GreatWork_p2_iron_bridge") != null, "a later phase shows its works")
 	check(find("GreatWorkPick") == null, "a later phase has no choice")
 	await press("GreatWorkPhase_3")
-	check(text("GreatWorkPreparing") == tr("great_work.screen.preparing") and find("GreatWorkFuture") == null, "a phase without works says so")
+	check(find("GreatWorkFuture") != null and find("GreatWork_p3_farmland") != null and find("GreatWorkPreparing") == null, "the third phase shows its works")
 	await press("GreatWorkPhase_1")
 	await press("GreatWorkPick", find("GreatWork_" + SALT))
 	check(str(works().selected) == SALT, "the salt store is chosen")
@@ -238,6 +238,11 @@ func deliveries() -> void:
 	told = await day()
 	check(told.contains(tr("great_work.work.salt_store.name")) and float(work(SALT).goods[0].delivered_kg) > 150.0, "it arrived: " + told)
 	check(int(world._great_work().get("stage", -1)) == 1, "half built " + str(world._great_work()))
+	# PH2b: what arrived is paid for, and the notice names that payment.
+	var bar: Script = load("res://scripts/sandbox_bar.gd")
+	var paid := int(work(SALT).paid)
+	check(paid > 0 and paid < 600000, "a first installment %d" % paid)
+	check(told.contains(tr("great_work.notice.installment") % [tr("great_work.work.salt_store.name"), bar.grouped(str(paid))]), "the installment is told: " + told)
 	check((find("SandboxPhaseProgress") as ProgressBar).value > 0.33, "the bar under the badge")
 	current_scene.focus_facility()
 	var city: Dictionary = region.dto.cities[0]
@@ -261,12 +266,17 @@ func deliveries() -> void:
 	if not check(card != null, "the card of the next phase"):
 		return
 	check(text("GreatWorkPhaseCardTitle", card) == tr("great_work.phase.title") % [2, tr("great_work.phase.name_2")], "the title of phase 2")
-	check(told.contains("600,000"), "the reward is told: " + told)
+	check(told.contains(tr("great_work.notice.completed") % [tr("great_work.work.salt_store.name"), bar.grouped(str(600000 - paid))]), "the rest of the reward is told: " + told)
+	check(int(work(SALT).paid) == 600000, "all of the reward received")
 	await shot("ph1d-phase.png")
 	check(int(world._great_work().get("stage", -1)) == 2 and bool(world._great_work().get("sign", false)), "complete, with its sign")
 	await press("GreatWorkPhaseSee", card)
 	await frames(20)
 	check(current_scene.scene_file_path.ends_with("great_works.tscn"), "see the great works")
+	await press("GreatWorkPhase_1")
+	var reward_line := tr("great_work.next.reward") % ["600,000", "600,000"]
+	check(find("GreatWork_" + SALT).find_children("*", "Label", true, false).any(func(node): return str(node.get("text")) == reward_line), "the reward line: " + reward_line)
+	await press("GreatWorkPhase_2")
 	check(find("GreatWorkPhaseCard", sandbox) == null, "the card closed")
 	check(text("SandboxPhase") == tr("great_work.phase.badge") % 2, "the badge of phase 2")
 	check(find("GreatWork_p2_iron_bridge") != null and find("GreatWorkPick", find("GreatWork_p2_iron_bridge")) != null, "phase 2 can be chosen")
