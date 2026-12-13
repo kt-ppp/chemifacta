@@ -987,6 +987,33 @@ fn main_item(state: &FermState) -> Result<&'static str> {
     Err(error("fermentation works without its setting"))
 }
 
+/// PH1g: the orders a fermentation works' feed comes from (the crops bought
+/// by a standing order, and hide, bone and meat).
+pub(super) fn order_codes(state: &FermState) -> Vec<&'static str> {
+    use chemifacta_core::provisions::works::{GlueRaw, PreserveFood};
+    let code = if let Some(pre) = state.pre {
+        Some(match pre {
+            PreMethod::Malting => "grain",
+            PreMethod::SugarPress => "root",
+            PreMethod::StarchExtraction => "tuber",
+        })
+    } else if let Some(d) = state.distill {
+        (d.base == DistillBase::Grain).then_some("grain")
+    } else if let Some(glue) = state.glue {
+        Some(match glue.raw {
+            GlueRaw::Hide => "hide",
+            GlueRaw::Bone => "bone",
+        })
+    } else {
+        state.preserving.map(|p| match p.food {
+            PreserveFood::Meat => "meat",
+            PreserveFood::Tuber => "tuber",
+            PreserveFood::SweetRoot => "root",
+        })
+    };
+    code.into_iter().collect()
+}
+
 fn base_item(base: DistillBase) -> &'static str {
     match base {
         DistillBase::Grain => CROP_GRAIN,

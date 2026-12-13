@@ -34,7 +34,18 @@ const BUILD_STEPS := {
 	"dried_starch": "great_work.step.build_dried_starch",
 	"animal_glue": "great_work.step.build_animal_glue",
 }
-const RESOURCES := {"limestone": "great_work.resource.limestone"}
+const RESOURCES := {"limestone": "great_work.resource.limestone", "coal": "works.kiln_fuel.coal"}
+## PH1g: what a stopped works lacks or is ordered, and what an order buys.
+const NEEDS := {
+	"wood": "works.item.wood", "charcoal": "works.item.charcoal", "coal": "works.kiln_fuel.coal",
+	"limestone": "great_work.resource.limestone", "grain": "works.item.ferm_grain",
+	"root": "works.item.ferm_sugar_root", "tuber": "works.item.ferm_tuber",
+	"meat": "works.item.animal_meat", "hide": "works.item.hide_pieces",
+	"bone": "works.item.animal_bone", "milk": "works.item.skim_milk",
+	"rubber": "works.item.crude_rubber", "tallow": "works.item.tallow",
+	"coconut_oil": "works.item.coconut_oil", "phosphate_rock": "works.item.phosphate_rock",
+	"bone_ash": "works.item.bone_ash",
+}
 const REFUSALS := [
 	"great_work.refusal.amount", "great_work.refusal.city_not_open", "great_work.refusal.completed",
 	"great_work.refusal.locked", "great_work.refusal.low_quality", "great_work.refusal.no_road",
@@ -113,7 +124,18 @@ static func quality_condition(code: String, min_fraction: Variant) -> String:
 	return "" if stated.is_empty() else t("great_work.quality.at_least") % stated
 
 
+static func need_name(code: String) -> String:
+	return t(NEEDS[code]) if NEEDS.has(code) else code
+
+
+## PH1g: 「%s を使う工場がすべて止まったので、…」 of a stopped order.
+static func order_stopped_text(code: String) -> String:
+	return t("great_work.notice.orders_stopped") % [need_name(code), need_name(code)]
+
+
 static func facility_name(code: String) -> String:
+	if code == "coal_mine":
+		return t("great_work.facility.coal_mine")
 	if code == "saltworks":
 		return t("RUST_INDUSTRY_ROUTE_SALTWORKS")
 	if code == "limestone_mine":
@@ -140,7 +162,25 @@ static func step_text(step: Dictionary) -> String:
 			return t("great_work.step.producing") % item_name(item)
 		"research":
 			return t("great_work.step.research") % item_name(item)
+		"short":
+			var said := t("great_work.step.short") % [facility_name(str(step.get("facility", ""))), need_name(str(step.get("need", "")))]
+			if step.get("supplier") != null:
+				var supplier := facility_name(str(step.supplier))
+				said += t("great_work.step.add" if bool(step.get("supplier_build")) else "great_work.step.more") % supplier
+			return said
+		"add_facility":
+			return t("great_work.step.add") % facility_name(str(step.get("facility", "")))
+		"order":
+			return t("great_work.step.order") % need_name(str(step.get("need", "")))
+		"coal":
+			return t("great_work.step.coal") % facility_name(str(step.get("facility", "")))
+		"hard_water":
+			return hard_water_text(float(step.get("hardness_mg_l", 0.0)))
 	return ""
+
+
+static func hard_water_text(hardness_mg_l: float) -> String:
+	return t("great_work.step.hard_water") % Bar.grouped(str(roundi(hardness_mg_l)))
 
 
 ## 「1 日に約 %s 作っています。あと約 %d 日。」 or 「まだ作っていません。」.

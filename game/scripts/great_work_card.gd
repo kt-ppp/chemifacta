@@ -205,6 +205,11 @@ func _build_chosen(work: Dictionary) -> void:
 		line.add_child(text)
 		_show = View.button(_body, tr("great_work.guide.show"), show_on_map)
 		_show.name = "GreatWorkShow"
+	# PH1g: a good to sell while the money runs low.
+	if guidance.get("surplus") != null:
+		var surplus := View.label(tr("great_work.guide.surplus") % Words.item_name(str(guidance.surplus)), "WarningLabel", true)
+		surplus.name = "GreatWorkSurplus"
+		_body.add_child(surplus)
 	_error = View.label("", "WarningLabel", true)
 	_error.name = "GreatWorkError"
 	_error.visible = false
@@ -334,6 +339,9 @@ func show_on_map() -> void:
 			_point_named("SandboxNav_lab_bench")
 		"find_resource":
 			_on_region(step)
+		"order":
+			# The orders stand in the warehouse of the region screen.
+			_point_named("SandboxNav_region")
 		"build":
 			# The site of a saltworks is chosen in the location comparison.
 			if str(step.facility) == "saltworks":
@@ -381,8 +389,16 @@ func _point_on_region(step: Dictionary) -> void:
 	screen.call("set_display", true)
 	screen.call("set_mode", "resources")
 	screen.call("select_position", at)
-	if str(step.code) == "build" and str(step.facility) in FORM_KINDS:
-		screen.get("works_panel").apply_request({"kind": str(step.facility)})
+	var kind := ""
+	if str(step.code) == "build":
+		kind = str(step.facility)
+	elif str(step.code) in ["short", "add_facility"] and step.get("supplier") != null:
+		kind = str(step.supplier)
+	if kind in FORM_KINDS:
+		var request := {"kind": kind}
+		if kind == "starch_sugar_works": request["method"] = "starch_extraction"
+		if kind == "glue_works": request["target"] = "glue"
+		screen.get("works_panel").apply_request(request)
 	# Folded, so the card does not cover the place.
 	folded = true
 	_apply_fold()

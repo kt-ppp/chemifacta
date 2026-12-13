@@ -569,6 +569,33 @@ pub(crate) fn add_city(
     Ok(())
 }
 
+/// PH1g: the river hardness (mg/L as CaCO3) when it is why the city's soap
+/// makers leave no tallow: at today's hardness their share takes the whole
+/// daily supply, at the opening hardness it would not (the same washes), and
+/// the pool is empty. None otherwise.
+pub(crate) fn hard_water_takes_tallow(data: &SaveData, region: u32) -> Option<f64> {
+    let soap = data.state.market.as_ref()?.soap.as_ref()?;
+    let m = soap.markets.get(&region)?;
+    let s = &soap.settings;
+    let population = region_population_and_mult(data, region).ok()?.0 as f64;
+    let daily = s.tallow_cap_kg_per_person_year * population / 365.0;
+    let taken = m.previous_incumbent_kg * s.incumbent_fat_kg_per_soap_kg * s.incumbent_tallow_share;
+    let wash = |hardness: f64| {
+        s.wet_soap_per_wash_kg(
+            hardness,
+            s.incumbent_active_fraction,
+            REFERENCE_SOAP_KG_PER_MOL,
+        )
+        .ok()
+    };
+    let at_opening = taken * wash(m.opening_hardness_mg_l)? / wash(m.current_hardness_mg_l)?;
+    (m.current_hardness_mg_l > m.opening_hardness_mg_l
+        && m.tallow_pool_kg < 1.0
+        && taken >= daily
+        && at_opening < daily)
+        .then_some(m.current_hardness_mg_l)
+}
+
 pub(crate) fn set_hardness(
     data: &mut SaveData,
     region: u32,

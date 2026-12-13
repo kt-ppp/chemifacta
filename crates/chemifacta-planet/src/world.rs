@@ -1212,7 +1212,7 @@ impl World {
         ore_grams_per_day: u64,
     ) -> Result<u64> {
         self.factory_allowed(number)?;
-        self.with_region(number, |region, industry, economy| {
+        let id = self.with_region(number, |region, industry, economy| {
             Ok(industry.build_mine_in(
                 region,
                 deposit,
@@ -1220,7 +1220,10 @@ impl World {
                 economy,
                 ledger_region(number),
             )?)
-        })
+        })?;
+        // PH1g: a great work's ore comes as lots, issued by itself.
+        self.auto_issue_mines(number, Some(id))?;
+        Ok(id)
     }
     /// MINE1: change a mine's daily ore; returns the first day of the new rate.
     pub fn set_mine_rate(
@@ -1335,7 +1338,7 @@ impl World {
         kiln: Option<chemifacta_economy::regional::works::KilnForm>,
     ) -> Result<u64> {
         self.factory_allowed(number)?;
-        self.with_region(number, |region, industry, economy| {
+        let id = self.with_region(number, |region, industry, economy| {
             Ok(industry.build_works_in(
                 region,
                 kind,
@@ -1347,7 +1350,12 @@ impl World {
                 economy,
                 ledger_region(number),
             )?)
-        })
+        })?;
+        // PH1g: mines built before the kiln issue their lots too.
+        if kind == chemifacta_economy::regional::works::WorksKind::LimeKiln {
+            self.auto_issue_mines(number, None)?;
+        }
+        Ok(id)
     }
     /// CER1d: a glassworks' batch and fuel (from the next day).
     pub fn set_glassworks(
@@ -1925,7 +1933,7 @@ impl World {
         state: chemifacta_economy::regional::works::FermState,
     ) -> Result<u64> {
         self.quote_ferm_works(number, kind, position, grams_per_day, state)?;
-        self.with_region(number, |region, industry, economy| {
+        let id = self.with_region(number, |region, industry, economy| {
             Ok(industry.build_ferm_works_in(
                 region,
                 kind,
@@ -1935,7 +1943,10 @@ impl World {
                 economy,
                 ledger_region(number),
             )?)
-        })
+        })?;
+        // PH1g: coal mines built before the works issue their lots too.
+        self.auto_issue_mines(number, None)?;
+        Ok(id)
     }
     /// FERM1-2: a fermentation works' method and strains (from the next day).
     pub fn set_ferm_works(
@@ -3484,18 +3495,23 @@ impl World {
             Ok(industry.set_kiln_temperature(region, works, temperature_c)?)
         })
     }
-    /// MET1d-1 「休止」 of a works.
-    pub fn pause_works(&mut self, number: RegionNumber, works: u64) -> Result<()> {
-        self.with_region(number, |_, industry, _| Ok(industry.pause_works(works)?))
+    /// MET1d-1 「休止」 of a works. PH1g: returns the codes of the daily
+    /// orders that stopped because no running works takes them any more.
+    pub fn pause_works(&mut self, number: RegionNumber, works: u64) -> Result<Vec<String>> {
+        let codes = self.works_order_codes(number, works);
+        self.with_region(number, |_, industry, _| Ok(industry.pause_works(works)?))?;
+        self.stop_unused_orders(&codes)
     }
     /// MET1d-1 「再開」 of a works: returns the first working day.
     pub fn resume_works(&mut self, number: RegionNumber, works: u64) -> Result<u64> {
         self.with_region(number, |_, industry, _| Ok(industry.resume_works(works)?))
     }
     /// MET1d-1.1 「撤去する」 of a works (its construction cost is not
-    /// returned).
-    pub fn remove_works(&mut self, number: RegionNumber, works: u64) -> Result<()> {
-        self.with_region(number, |_, industry, _| Ok(industry.remove_works(works)?))
+    /// returned). PH1g: returns the codes of the daily orders that stopped.
+    pub fn remove_works(&mut self, number: RegionNumber, works: u64) -> Result<Vec<String>> {
+        let codes = self.works_order_codes(number, works);
+        self.with_region(number, |_, industry, _| Ok(industry.remove_works(works)?))?;
+        self.stop_unused_orders(&codes)
     }
     /// MET1d-1 「副産物を処分する」 in region `number`: returns the silver paid.
     pub fn dispose_works_byproducts(&mut self, number: RegionNumber) -> Result<u64> {

@@ -456,6 +456,7 @@ func _init() -> void:
 	lime_box.add_theme_constant_override("separation", 6)
 	form.add_child(lime_box)
 	lime = kiln_inputs(lime_box, "WorksFormLime", false, 2.0)
+	(lime.fuel as OptionButton).item_selected.connect(func(_i: int): (lime.fuel as OptionButton).set_meta("chosen", true))
 	porcelain_box = VBoxContainer.new()
 	porcelain_box.name = "WorksFormPorcelain"
 	porcelain_box.add_theme_constant_override("separation", 6)
@@ -1628,6 +1629,9 @@ func refresh() -> void:
 		result.text = ""
 	site = session().call("works_site_in", RegionWorkspace.session, RegionWorkspace.region, roundi(at.x), roundi(at.y))
 	if not site.get("ok", false): site = {}
+	# PH1g: without coal at hand the lime kiln starts on wood, until chosen.
+	if not (lime.fuel as OptionButton).has_meta("chosen"):
+		View.choose(lime.fuel, "coal" if bool(site.get("has_coal", true)) else "wood")
 	var chosen := int(View.value(temperature_choice)) if temperature_choice.item_count > 0 else KILN_DEFAULT_C
 	fill_temperatures(temperature_choice, site.get("temperatures", []), chosen)
 	var limits: Dictionary = site.get("furnace_limits", {})
@@ -1780,6 +1784,9 @@ func apply_request(request: Dictionary) -> void:
 		return
 	if kind in ["logging_camp", "charcoal_kiln", "starch_sugar_works", "glue_works", "preserving_works"]:
 		View.choose(kind_choice, kind)
+		# PH1g: the card asks for the works that makes the great work's good.
+		if request.has("method"): View.choose(ferm.pre_method, str(request.method))
+		if request.has("target"): View.choose(ferm.glue_target, str(request.target))
 		_render()
 		requote()
 		return
@@ -1788,7 +1795,9 @@ func apply_request(request: Dictionary) -> void:
 	if kind in ["glassworks", "lime_kiln"]:
 		View.choose(kind_choice, kind)
 		var inputs: Dictionary = glass if kind == "glassworks" else lime
-		if request.has("fuel") and str(request.fuel) in KILN_FUELS: View.choose(inputs.fuel, str(request.fuel))
+		if request.has("fuel") and str(request.fuel) in KILN_FUELS:
+			View.choose(inputs.fuel, str(request.fuel))
+			(inputs.fuel as OptionButton).set_meta("chosen", true)
 		_render()
 		requote()
 		return
@@ -2065,6 +2074,9 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	if code == "reassembling":
 		return [[str(TranslationServer.translate("factory_operation.reason.reassembling")) % int(item.get("reassembly_until", 0)), "NoteLabel"]]
 	var kind := str(item.get("kind", ""))
+	# PH1g: a soap works without tallow because the river turned hard.
+	if item.get("hard_water_mg_l") != null:
+		return [[load("res://scripts/great_works_text.gd").hard_water_text(float(item.hard_water_mg_l)), "WarningLabel"]]
 	var own: Variant = NucAl.reason_lines(item)
 	if own != null: return own
 	if kind == "chlor_alkali_works" and CELL_REASON_KEYS.has(str(item.get("reason", ""))):
@@ -3616,6 +3628,8 @@ static func ferm_inputs(parent: Control, prefix: String, with_rate: bool, on_cha
 	food.name = prefix + "PreserveFood"
 	for code: String in FERM3_FOOD_KEYS:
 		View.add_option(food, str(TranslationServer.translate(FERM3_FOOD_KEYS[code])), code)
+	# PH1g: the great works' cards keep tubers.
+	View.choose(food, "tuber")
 	var cure := View.option(preserve_box, str(TranslationServer.translate("works.ferm3.method")))
 	cure.name = prefix + "PreserveMethod"
 	for code: String in FERM3_METHOD_KEYS:
@@ -4038,6 +4052,16 @@ static func _command(method: String, args: Array, region: int, message: Callable
 	if done.get("ok", false):
 		var id := owner if owner >= 0 else (int(args[0]) if not args.is_empty() else -1)
 		notice = {"id": id, "text": str(message.call(done)) if message.is_valid() else ""}
+		# PH1g: the daily orders no running works takes any more.
+		var stopped: Array = done.get("stopped_orders", [])
+		if not stopped.is_empty():
+			var words: Script = load("res://scripts/great_works_text.gd")
+			var said := PackedStringArray()
+			for code in stopped:
+				said.append(words.order_stopped_text(str(code)))
+			notice.text = "\n".join(said)
+			SandboxWorkspace.research_notices.append_array(Array(said))
+			SandboxWorkspace.notices_changed.emit()
 		RegionWorkspace.refresh_view()
 		SandboxWorkspace.changed.emit()
 	return done

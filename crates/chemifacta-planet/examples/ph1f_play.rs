@@ -25,6 +25,13 @@
 //!
 //! `adv load=<path> out=<path> days=12`: advance a save with no hand work.
 //!
+//! `card work=... days=1500 loan=auto|none verbose=on` (PH1g, docs/process/
+//! PH1g.md): a player who only does what the guidance card says, with the
+//! build forms' defaults (saltworks ×0.25, mine 1 t, lime kiln 4 t on wood
+//! without coal, camp and charcoal kiln 1 t, preserving 2000 kg of tubers,
+//! starch 1000 kg, glue 2000 kg of hide), an order as large as the works
+//! that take it, and no hand issue of a mine's yard.
+//!
 //! `p2`: a phase-2 great work from a world saved by `p1`:
 //!   load=<path> work=p2_capital_windows|p2_iron_bridge|p2_town_sanitation
 //!   leftovers=pause|keep   stop phase 1's facilities (and orders=stop|keep
@@ -1056,6 +1063,274 @@ fn pause_done(p: &mut Player, work: &str) {
     }
 }
 
+// ------------------------------------------------------------ the card only
+
+/// kg a day of the works (not paused) that take the order `code`.
+fn order_kg(p: &Player, code: &str) -> f64 {
+    p.world
+        .regions()
+        .values()
+        .flat_map(|r| r.industry().works().values())
+        .filter(|w| w.enabled && w.order_codes().contains(&code))
+        .map(|w| w.grams_per_day as f64 / 1000.0)
+        .sum()
+}
+
+/// Builds `facility` as the card's [地図で示す] and the form's defaults would.
+fn build_as_card(p: &mut Player, n: RegionNumber, facility: &str, at: Option<Position>) {
+    let at = at.unwrap_or_else(|| p.city(n));
+    let count = p.built.iter().filter(|b| b.starts_with(facility)).count();
+    if count >= 60 {
+        return;
+    }
+    let (cost, mineral) = match facility {
+        "limestone_mine" => (None, Some(Mineral::Limestone)),
+        "coal_mine" => (None, Some(Mineral::Coal)),
+        _ => (
+            p.world
+                .great_work_data()
+                .construction_silver
+                .get(facility)
+                .copied(),
+            None,
+        ),
+    };
+    let ferm = match facility {
+        "preserving_works" => Some((WorksKind::PreservingWorks, 2_000_000, preserving())),
+        "starch_sugar_works" => Some((
+            WorksKind::StarchSugarWorks,
+            1_000_000,
+            FermState::pre(PreMethod::StarchExtraction),
+        )),
+        "glue_works" => Some((WorksKind::GlueWorks, 2_000_000, glue_state())),
+        _ => None,
+    };
+    // Money first: the ledger's loan, as the card says.
+    let wanted = cost.unwrap_or(200_000);
+    while p.world.economy().funds() < wanted + RESERVE {
+        if !p.borrow() {
+            break;
+        }
+    }
+    let day = p.day();
+    let done: Result<u64> = if let Some((kind, grams, state)) = ferm {
+        p.world.build_ferm_works(n, kind, at, grams, state)
+    } else if let Some(mineral) = mineral {
+        let (deposit, _) = p.deposit(n, mineral);
+        match p.world.quote_mine(n, deposit, 1_000_000) {
+            Ok(q) => {
+                while p.world.economy().funds() < q.construction_silver + RESERVE {
+                    if !p.borrow() {
+                        break;
+                    }
+                }
+                p.world.build_mine(n, deposit, 1_000_000)
+            }
+            Err(e) => Err(e),
+        }
+    } else {
+        match facility {
+            "saltworks" => {
+                let (city, shore) = p.nodes(n);
+                let node = shore.unwrap_or(city);
+                let design = FactoryDesign::Saltworks(SaltworksConditions::traditional());
+                if let Ok(q) = p.world.quote_factory_design(
+                    n,
+                    node,
+                    design.clone(),
+                    FactorySize::Pilot,
+                    0.25,
+                    None,
+                ) {
+                    while p.world.economy().funds() < q.construction_silver + RESERVE {
+                        if !p.borrow() {
+                            break;
+                        }
+                    }
+                }
+                p.world
+                    .build_factory_design(n, node, design, FactorySize::Pilot, 0.25, None)
+            }
+            "lime_kiln" => {
+                let industry = p.world.region(n).unwrap().industry();
+                let coal = industry
+                    .mines()
+                    .values()
+                    .any(|m| m.mineral == Mineral::Coal)
+                    || industry
+                        .warehouse_lots()
+                        .iter()
+                        .any(|(_, y)| y.lot.material == "material.coal");
+                let fuel = if coal { KilnFuel::Coal } else { KilnFuel::Wood };
+                p.world.build_kiln_works(
+                    n,
+                    WorksKind::LimeKiln,
+                    at,
+                    4_000_000,
+                    None,
+                    None,
+                    Some(KilnForm::Lime(fuel)),
+                )
+            }
+            "logging_camp" => {
+                p.world
+                    .build_works(n, WorksKind::LoggingCamp, at, 1_000_000, None, None)
+            }
+            "charcoal_kiln" => {
+                p.world
+                    .build_works(n, WorksKind::CharcoalKiln, at, 1_000_000, Some(400), None)
+            }
+            other => panic!("unknown facility {other}"),
+        }
+    };
+    match done {
+        Ok(_) => p.built.push(format!("{facility} (day {day})")),
+        Err(e) => {
+            if p.verbose {
+                println!("  day {day:4}: {facility} not built: {e}");
+            }
+        }
+    }
+}
+
+/// Does what the card says today.
+fn follow_card(p: &mut Player) {
+    let card = p.world.great_work_guidance().unwrap().unwrap();
+    if let Some(item) = &card.surplus {
+        let before = p.world.economy().funds();
+        if item == "salt" {
+            p.sell_salt(HOME_REGION);
+        } else if let Some(ware) = ware_of(item) {
+            let _ = p.world.sell_ware(HOME_REGION, ware);
+        }
+        let gained = p.world.economy().funds().saturating_sub(before);
+        *p.sold.entry(item.clone()).or_default() += gained;
+    }
+    let Some(step) = card.step else { return };
+    let n = step.region;
+    match step.code {
+        GuidanceCode::FindResource => p.survey(n),
+        GuidanceCode::Build | GuidanceCode::AddFacility => {
+            let facility = step.facility.unwrap();
+            // The location screen samples the brine before a saltworks.
+            if facility == "saltworks" && p.built.iter().all(|b| !b.starts_with("saltworks")) {
+                p.survey(n);
+            }
+            build_as_card(p, n, facility, step.position);
+        }
+        GuidanceCode::Funds => {
+            p.borrow();
+        }
+        GuidanceCode::Coal => {
+            let (_, at) = p.deposit(n, Mineral::Coal);
+            build_as_card(p, n, "coal_mine", Some(at));
+        }
+        GuidanceCode::Short => {
+            let Some((supplier, build)) = step.supplier else {
+                return;
+            };
+            if !build && supplier.ends_with("_mine") {
+                // 「増やしましょう」 of a mine: a tonne a day more.
+                let mineral = if supplier == "coal_mine" {
+                    Mineral::Coal
+                } else {
+                    Mineral::Limestone
+                };
+                let mine = p
+                    .world
+                    .region(n)
+                    .unwrap()
+                    .industry()
+                    .mines()
+                    .values()
+                    .find(|m| m.mineral == mineral)
+                    .map(|m| (m.id, m.ore_grams_per_day, m.rate_change.is_some()));
+                if let Some((id, grams, false)) = mine {
+                    let _ = p.world.set_mine_rate(n, id, grams + 1_000_000);
+                    let day = p.day();
+                    p.built.push(format!("{supplier} +1 t (day {day})"));
+                }
+            } else {
+                build_as_card(p, n, supplier, step.position);
+            }
+        }
+        GuidanceCode::Order => {
+            let code = step.need.unwrap();
+            let kg = order_kg(p, code);
+            if matches!(code, "hide" | "bone" | "meat") {
+                p.world.set_animal_order(n, code, kg).unwrap();
+            } else {
+                p.world.set_crop_order(n, code, kg).unwrap();
+            }
+            let day = p.day();
+            p.built.push(format!("order {code} {kg:.0} kg (day {day})"));
+        }
+        GuidanceCode::Stopped => {
+            let paused: Vec<u64> = p
+                .world
+                .region(n)
+                .unwrap()
+                .industry()
+                .works()
+                .values()
+                .filter(|w| !w.enabled && Some(w.kind.code()) == step.facility)
+                .map(|w| w.id)
+                .collect();
+            for id in paused {
+                p.world.resume_works(n, id).unwrap();
+            }
+        }
+        _ => {}
+    }
+}
+
+fn card_only(args: &Args) {
+    let work = arg(args, "work", "p1_salt_store").to_owned();
+    let days = num(args, "days", 1500.0) as u64;
+    let mut p = Player::new(new_game(), args);
+    p.world.select_great_work(&work).unwrap();
+    p.world.set_great_work_daily(true).unwrap();
+    let items: Vec<String> = p
+        .world
+        .great_work_data()
+        .work(&work)
+        .unwrap()
+        .goods
+        .iter()
+        .map(|g| g.item.clone())
+        .collect();
+    let mut rows = Vec::new();
+    let mut done = None;
+    while p.day() < days {
+        follow_card(&mut p);
+        p.advance();
+        curve(&p, &work, &items, &mut rows);
+        if p.world
+            .great_works()
+            .unwrap()
+            .completed_day(&work)
+            .is_some()
+        {
+            done = Some(p.day());
+            break;
+        }
+    }
+    println!("== card {work} {args:?}");
+    for row in &rows {
+        println!("{row}");
+    }
+    p.report(&work, done);
+    println!(
+        "card changes ({}): {:?}",
+        p.steps.len(),
+        p.steps.iter().take(40).collect::<Vec<_>>()
+    );
+    for r in p.world.regions().values() {
+        assert!(r.industry().works_audit().unwrap().balanced);
+    }
+    assert!(p.world.conservation_audit().unwrap().balanced);
+}
+
 // ------------------------------------------------------------ phase 2
 
 fn phase2(args: &Args) {
@@ -1428,6 +1703,7 @@ fn main() {
         "p1" => phase1(&args),
         "p2" => phase2(&args),
         "adv" => advance_save(&args),
+        "card" => card_only(&args),
         other => panic!("unknown mode {other}"),
     }
 }

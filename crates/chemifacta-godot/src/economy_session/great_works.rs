@@ -30,9 +30,12 @@ fn guidance(planet: &World) -> Result<Value, Refusal> {
     let step = card.step.map_or(Value::Null, |s| {
         json!({"code": s.code.code(), "item": s.item, "facility": s.facility,
             "resource": s.resource, "region": s.region,
+            "need": s.need, "supplier": s.supplier.map(|(code, _)| code),
+            "supplier_build": s.supplier.map(|(_, build)| build),
+            "hardness_mg_l": s.hardness_mg_l,
             "x_m": s.position.map(|p| p.x_m), "z_m": s.position.map(|p| p.z_m)})
     });
-    Ok(json!({"work": card.work, "goods": goods, "step": step}))
+    Ok(json!({"work": card.work, "goods": goods, "step": step, "surplus": card.surplus}))
 }
 
 /// What the day did for the great works (None: nothing), for the notices and

@@ -8,6 +8,11 @@
 schema = 1
 classification = "provisional"
 
+# PH1g: with less money than this, the guidance card says which good of the
+# warehouse can be sold [暫定: a game setting, about two weeks of the
+# salt-store run's least money in docs/process/PH1f.md].
+low_funds_silver = 30000
+
 # PH1d: reference construction costs of the facilities the guidance card
 # names, silver, for its 「建てる資金が足りません。」 [暫定: the smallest scales
 # measured in docs/process/PH1.md section 2]. Game settings, not prices of a
