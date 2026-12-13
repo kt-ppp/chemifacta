@@ -87,6 +87,7 @@ fn new_game() -> World {
     let runtime = chemifacta_economy::regional::RegionalIndustry::new_with(
         &mut region,
         config.hard_water.as_ref(),
+        config.town_water.as_ref(),
     )
     .unwrap();
     if !economy.market_view().is_empty() {

@@ -751,6 +751,39 @@ impl EconomySession {
         })())
     }
 
+    /// FIX14: where the city of region `n` takes its water (`intake: {x_m,
+    /// z_m, downstream_x_m, downstream_z_m}`), for the maps' mark. The next
+    /// point downstream gives the river's direction there.
+    #[func]
+    fn town_intake_in(&self, region: i64) -> VarDictionary {
+        response((|| {
+            let n = region_arg(region)?;
+            let environment = if n == HOME_REGION {
+                self.regional
+                    .as_ref()
+                    .ok_or(crate::translation::source("RUST_COMMON_ERROR_INPUT"))?
+                    .environment()
+            } else {
+                self.planet_ref()?
+                    .region(n)
+                    .map_err(planet_error)?
+                    .industry()
+                    .environment()
+            };
+            let intake = environment.intakes().first().and_then(|intake| {
+                let at = environment.water_node_position(intake.water_node)?;
+                let next = environment
+                    .water_node_downstream(intake.water_node)
+                    .flatten()
+                    .and_then(|id| environment.water_node_position(id))
+                    .unwrap_or(at);
+                Some(json!({"x_m":at.x_m,"z_m":at.z_m,
+                    "downstream_x_m":next.x_m,"downstream_z_m":next.z_m}))
+            });
+            Ok(json!({"ok":true,"intake":intake}))
+        })())
+    }
+
     /// Factories and warehouse of a region, with its city's market and
     /// merchant (the screen's sale dialogs and their limits).
     #[func]

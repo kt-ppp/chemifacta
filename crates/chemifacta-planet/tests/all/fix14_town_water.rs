@@ -6,6 +6,7 @@ use chemifacta_environment::{
     water_hardness_caco3_mg_l,
 };
 use chemifacta_planet::PlanetConfig;
+use chemifacta_world::{Position, SurveyTarget};
 
 /// Daily flow (m3), distance from the city (km) and hardness (mg/L `CaCO3`).
 fn intake(env: &Environment, city_x: u32, city_z: u32) -> (f64, f64, f64) {
@@ -156,4 +157,39 @@ fn a_large_works_upstream_still_hardens_the_towns_water() {
     println!("outfall upstream: {before:.0} -> {after:.0} mg/L");
     assert!(after > before + 100.0, "{before} {after}");
     assert!(env.conservation_audit().unwrap().balanced);
+}
+
+/// The maps mark the intake and say that a sample taken there reads the
+/// town's water: the survey at that point is of a river through the intake.
+#[test]
+fn a_sample_at_the_intake_is_of_the_intakes_river() {
+    let config = PlanetConfig::bundled().unwrap();
+    for seed in [8141, 0x4348_454d] {
+        for number in 1..=6_u8 {
+            let region = config.generate_region(seed, number.into()).unwrap();
+            let env = Environment::from_region_with(
+                region.truth(),
+                AirModel::bundled().unwrap(),
+                config.hard_water.as_ref(),
+            )
+            .unwrap()
+            .with_town_water(region.truth(), &config.town_water.unwrap())
+            .unwrap();
+            let node = env.intakes()[0].water_node;
+            let point = env.water_node_position(node).unwrap();
+            let at = Position {
+                x_m: u32::try_from(point.x_m).unwrap(),
+                z_m: u32::try_from(point.z_m).unwrap(),
+            };
+            let SurveyTarget::River(id) = region.surface_target(at).unwrap() else {
+                panic!("seed {seed} region {number}: the intake is not on a river");
+            };
+            let side = region.truth().terrain().side();
+            let river = region.truth().rivers().iter().find(|r| r.id == id);
+            assert!(
+                river.unwrap().path.iter().any(|c| c.z * side + c.x == node),
+                "seed {seed} region {number}: river {id} misses the intake"
+            );
+        }
+    }
 }

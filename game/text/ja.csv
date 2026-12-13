@@ -964,6 +964,7 @@ region_map.legend_text.text_6,"標高 %.0f〜%.0f m ／ 明：高地、暗：低
 標高による色分けと陰影です（陰影だけ高さを強調しています）。
 青：水系 ／ ○：都市 ／ □：研究拠点 ／ ◇：設備
 格子の目盛りは地域内の距離（km）です。地図をクリックすると地点を選べます。"
+region_map.legend_text.town_intake,青い丸：町の取水口
 region_map.location_text.text,地域データがありません。
 region_map.location_text.text_2,地域の範囲外です。
 region_map.location_text.lines,東 %.2f km ／ 南 %.2f km
@@ -982,6 +983,7 @@ region_map.location_text.text_13,研究拠点 #%s ／ %s
 region_map.location_text.text_14,研究拠点
 region_map.location_text.text_15,設備（工程の操作は「施設」の画面で行います）
 region_map.location_text.text_16,塩湖施設 ／ パイロットプラント
+region_map.location_text.town_intake,%s の取水口です。ここで水を採ると、町の水を分析できます。
 region_map.geology_name.text,区分データなし
 region_map.draw.legend,地域データを待っています。
 region_map.draw_settlements.label,塩湖施設
