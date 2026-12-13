@@ -1465,6 +1465,14 @@ static func tonnes(t: float) -> String:
 	return "%.3f" % t
 
 
+## FOR1 「伐採所が、%s 先の森へ移りました（%d 日で伐り始めます）。」
+static func camp_moved_text(distance_m: float, days: int) -> String:
+	var far := str(TranslationServer.translate("works.camp.distance_m")) % roundi(distance_m)
+	if distance_m >= 1000.0:
+		far = str(TranslationServer.translate("works.camp.distance_km")) % ("%.1f" % (distance_m / 1000.0))
+	return str(TranslationServer.translate("works.camp.moved")) % [far, days]
+
+
 static func kind_name(kind: String) -> String:
 	return str(TranslationServer.translate(NAME_KEYS[kind])) if NAME_KEYS.has(kind) else kind
 
@@ -2041,7 +2049,9 @@ static func add_works_rows(rows: VBoxContainer, details: VBoxContainer, read: Di
 		var row := HBoxContainer.new()
 		row.name = "WorksRow_%d" % id
 		rows.add_child(row)
-		var button := View.button(row, "%s · %s" % [kind_name(str(works.kind)), str(TranslationServer.translate(MinePanel.STATUS_KEYS.get(status, "mine.status.stopped")))], select.bind(id))
+		# FOR1: a camp on the move is not re-forming its crew after a pause.
+		var status_key: String = "works.camp.status_moving" if works.get("moving") != null else MinePanel.STATUS_KEYS.get(status, "mine.status.stopped")
+		var button := View.button(row, "%s · %s" % [kind_name(str(works.kind)), str(TranslationServer.translate(status_key))], select.bind(id))
 		button.name = "RegionalWorks_%d" % id
 		button.toggle_mode = true
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2071,6 +2081,10 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	var code := str(item.get("status", ""))
 	if code == "paused":
 		return [[str(TranslationServer.translate("factory_operation.reason.paused")) % days, "NoteLabel"]]
+	# FOR1: 「伐採所が、%s 先の森へ移りました…」 while the days of moving last.
+	if item.get("moving") is Dictionary:
+		var moving: Dictionary = item.moving
+		return [[camp_moved_text(float(moving.distance_m), int(moving.days)), "NoteLabel"]]
 	if code == "reassembling":
 		return [[str(TranslationServer.translate("factory_operation.reason.reassembling")) % int(item.get("reassembly_until", 0)), "NoteLabel"]]
 	var kind := str(item.get("kind", ""))
@@ -2116,6 +2130,7 @@ static func reason_lines(item: Dictionary, days: int) -> Array:
 	match str(item.get("reason", "")):
 		"damaged": return [[str(TranslationServer.translate("works.reason.damaged")), "WarningLabel"]]
 		"exhausted": return [[str(TranslationServer.translate("works.reason.exhausted")), "WarningLabel"]]
+		"no_forest_nearby": return [[str(TranslationServer.translate("works.reason.no_forest_nearby")), "WarningLabel"]]
 		"coal_out_of_range": return [[str(TranslationServer.translate("works.reason.coal_out_of_range")), "WarningLabel"]]
 		"operating_funds": return [[str(TranslationServer.translate("factory_operation.reason.operating_funds")), "WarningLabel"]]
 		"no_material":
@@ -2259,7 +2274,14 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	var lines: Array = []
 	match kind:
 		"logging_camp":
-			lines = [["WorksForestStock_%d", "works.camp.stock", [tonnes(float(works.get("forest_stock_t", 0.0)))]],
+			var move_on := CheckBox.new()
+			move_on.name = "WorksAutoMove_%d" % id
+			move_on.text = str(TranslationServer.translate("works.camp.auto_move"))
+			move_on.set_pressed_no_signal(bool(works.get("auto_move", false)))
+			move_on.toggled.connect(func(on: bool): _command("set_camp_auto_move_in", [id, on], region))
+			details.add_child(move_on)
+			lines = [["WorksForestDays_%d", "works.camp.days_left", [int(works.get("forest_days_left", 0))]],
+				["WorksForestStock_%d", "works.camp.stock", [tonnes(float(works.get("forest_stock_t", 0.0)))]],
 				["WorksForestGrowth_%d", "works.camp.growth", [tonnes(float(works.get("forest_growth_t_per_year", 0.0)))]]]
 		"charcoal_kiln":
 			var temperature := OptionButton.new()

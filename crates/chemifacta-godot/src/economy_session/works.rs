@@ -763,6 +763,23 @@ pub(super) fn works_view(
     {
         v["forest_stock_t"] = json!(f.stock_g as f64 / 1e6);
         v["forest_growth_t_per_year"] = json!(f.growth_g_per_year as f64 / 1e6);
+        // FOR1 「この区画の木：あと約 %d 日分」.
+        v["forest_days_left"] = json!(f.stock_g / w.grams_per_day.max(1));
+    }
+    if w.kind == works::WorksKind::LoggingCamp {
+        v["auto_move"] = json!(w.camp.is_some_and(|c| c.auto_move));
+        // FOR1: the last move while its days are not over (a pause and
+        // resume in them leaves the crew's re-forming instead).
+        if w.enabled
+            && let Some(m) = w.camp.and_then(|c| c.moved)
+            && w.crew_ready_day == Some(m.ready_day)
+            && m.ready_day > industry.day()
+        {
+            v["moving"] = json!({
+                "distance_m": m.distance_m,
+                "days": m.ready_day - industry.day(),
+            });
+        }
     }
     if let Some(f) = &w.furnace {
         v["furnace"] = json!({
@@ -1385,6 +1402,30 @@ impl EconomySession {
                     .set_kiln_temperature(n, id, t)
                     .map_err(works_refusal)?;
                 Ok(json!({"works_id": id, "region": n, "temperature_c": t}))
+            })
+        })())
+    }
+
+    /// FOR1 「伐り尽くしたら、近くの森へ移る」 of a logging camp.
+    #[func]
+    fn set_camp_auto_move_in(
+        &mut self,
+        world: Gd<WorldSession>,
+        region: i64,
+        works_id: i64,
+        on: bool,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        works_response((|| {
+            let n = region_arg(region)?;
+            let id = id_arg(works_id)?;
+            self.mine_command(world, |planet| {
+                planet
+                    .set_camp_auto_move(n, id, on)
+                    .map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "auto_move": on}))
             })
         })())
     }
@@ -4019,6 +4060,7 @@ mod tests {
                 z_m: 1000,
             },
             cell: None,
+            camp: None,
             grams_per_day: 340_000,
             temperature_c: None,
             crew_count: 6,

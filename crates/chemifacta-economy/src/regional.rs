@@ -1397,6 +1397,9 @@ pub struct RegionalIndustry {
     /// ENV2: today's radon sources, handed to the environment with the day.
     #[serde(skip)]
     radon_today: Vec<chemifacta_environment::RadonEmission>,
+    /// FOR1: the logging camps that moved today (a report, never saved).
+    #[serde(skip)]
+    camp_moves_today: Vec<works::CampMove>,
     /// MET1d-3 (decision 1, Q1 B): where the works' items lie, kg by place;
     /// an item without an entry lies at the warehouse's point (the city:
     /// saves from before MET1d-3). Omitted when empty.
@@ -1612,6 +1615,8 @@ pub struct StagedDay {
     pub merchant_purchases: BTreeMap<MerchantChemical, u64>,
     /// ACID2e: safety incidents triggered today in this region.
     pub incidents: Vec<works::IncidentRecord>,
+    /// FOR1: the logging camps that moved today. Report only.
+    pub camp_moves: Vec<works::CampMove>,
 }
 /// One factory's day (BAL3 diagnostic): whether it produced, why not, and
 /// what each feed port's replenishment did. Report only: never saved and
@@ -1829,6 +1834,8 @@ pub struct PendingStage {
     incidents: Vec<works::IncidentRecord>,
     /// ENV2: today's radon sources.
     radon: Vec<chemifacta_environment::RadonEmission>,
+    /// FOR1: today's moves of logging camps.
+    camp_moves: Vec<works::CampMove>,
 }
 // Bundled model and prices are immutable compiled inputs. Cache only successful
 // construction; invalid bundled inputs still return the original typed error.
@@ -1986,6 +1993,7 @@ impl RegionalIndustry {
             works_emitted: Stock::default(),
             radon_to_air: false,
             radon_today: Vec::new(),
+            camp_moves_today: Vec::new(),
             petroleum: PetroleumWorks::default(),
             works_places: BTreeMap::new(),
             received_lots: BTreeMap::new(),
@@ -5429,6 +5437,7 @@ impl RegionalIndustry {
             merchant_purchases,
             incidents,
             radon: std::mem::take(&mut self.radon_today),
+            camp_moves: std::mem::take(&mut self.camp_moves_today),
         })
     }
     fn finish_physical(&mut self, region: &mut Region, pending: PendingStage) -> Result<StagedDay> {
@@ -5455,6 +5464,7 @@ impl RegionalIndustry {
             link_flows: pending.link_flows,
             merchant_purchases: pending.merchant_purchases,
             incidents: pending.incidents,
+            camp_moves: pending.camp_moves,
         })
     }
     /// Open-ocean boundary of a coastal region (W1): standard seawater that

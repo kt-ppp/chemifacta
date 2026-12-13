@@ -78,6 +78,8 @@ pub struct RegionDay {
     pub link_flows: BTreeMap<chemifacta_logistics::LinkId, chemifacta_logistics::LinkFlow>,
     /// ACID2e: accidents recorded today in this region.
     pub incidents: Vec<chemifacta_economy::regional::works::IncidentRecord>,
+    /// FOR1: the logging camps that moved today (report only).
+    pub camp_moves: Vec<chemifacta_economy::regional::works::CampMove>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -3503,6 +3505,12 @@ impl World {
             Ok(industry.set_works_rate(works, grams_per_day)?)
         })
     }
+    /// FOR1 「伐り尽くしたら、近くの森へ移る」 of a logging camp.
+    pub fn set_camp_auto_move(&mut self, number: RegionNumber, works: u64, on: bool) -> Result<()> {
+        self.with_region(number, |_, industry, _| {
+            Ok(industry.set_camp_auto_move(works, on)?)
+        })
+    }
     /// MET1d-1: a kiln's final temperature.
     pub fn set_kiln_temperature(
         &mut self,
@@ -4269,6 +4277,7 @@ impl World {
                             factories: d.factories,
                             link_flows: d.link_flows,
                             incidents: d.incidents,
+                            camp_moves: d.camp_moves,
                         },
                     )
                 })

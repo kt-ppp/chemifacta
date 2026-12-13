@@ -31,6 +31,13 @@ pub(crate) enum PlanetNotice {
         cargo: String,
         kg: f64,
     },
+    /// FOR1 「伐採所が、%s 先の森へ移りました（%d 日で伐り始めます）。」
+    CampMoved {
+        day: u64,
+        region: RegionNumber,
+        distance_m: u64,
+        days: u64,
+    },
     /// The expedition report of `region` arrived on `day`.
     Surveyed { day: u64, region: RegionNumber },
     /// FAT1d: daily feedstock purchase fell short of the pool.
@@ -634,7 +641,9 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
                 PlanetNotice::StandingMet { cargo, .. } => {
                     value["cargo_label"] = json!(standing_label(world, cargo, None));
                 }
-                PlanetNotice::Surveyed { .. } | PlanetNotice::Incident { .. } => {}
+                PlanetNotice::CampMoved { .. }
+                | PlanetNotice::Surveyed { .. }
+                | PlanetNotice::Incident { .. } => {}
             }
             Ok(value)
         })

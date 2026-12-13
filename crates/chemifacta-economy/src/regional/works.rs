@@ -49,7 +49,7 @@ use chemifacta_core::{
 use chemifacta_world::{Cell, Grams, Region};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Mutex, OnceLock},
 };
 
@@ -658,6 +658,8 @@ pub struct WorksSettings {
     pub max_grams_per_day: u64,
     pub upkeep_per_mille_per_year: u64,
     pub logging_camp: KindSettings,
+    /// FOR1: the move of a logging camp to the next forest.
+    pub camp_move: CampMoveSettings,
     pub charcoal_kiln: KindSettings,
     pub coke_ovens: KindSettings,
     pub kiln: KilnSettings,
@@ -778,6 +780,42 @@ pub struct FurnaceSettings {
     pub default_hot_blast_c: u32,
     /// Share of the day's charge when the slag is outside its window.
     pub stiff_slag_charge_share: f64,
+}
+/// FOR1: how a logging camp moves on (`[camp_move]` of works.toml).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampMoveSettings {
+    /// Reach from the place the camp was built at, m.
+    pub radius_m: u32,
+    /// Days of moving (no wood is cut; the crew is paid).
+    pub days: u64,
+    /// Cost of a move, per mille of the camp's construction cost.
+    pub cost_per_mille: u64,
+}
+/// FOR1: a logging camp's moving setting. Camps of saves from before FOR1
+/// have none and stay where they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampState {
+    /// 「伐り尽くしたら、近くの森へ移る」
+    pub auto_move: bool,
+    /// Where the camp was built (or where the setting was first turned on);
+    /// the reach is measured from here, so a camp cannot walk away.
+    pub home: Position,
+    /// The last move.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<CampMove>,
+}
+/// FOR1: one move of a logging camp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampMove {
+    /// The day the camp left (the first day of moving).
+    pub day: u64,
+    /// The first day of cutting at the new place.
+    pub ready_day: u64,
+    /// From the old place to the new one, m.
+    pub distance_m: u64,
 }
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1055,6 +1093,12 @@ impl WorksSettings {
         let plant =
             u128::from(grams_per_day) * u128::from(rate.plant_silver_per_t_per_day) / 1_000_000;
         u64::try_from(plant).map_err(error)
+    }
+    /// FOR1: the silver of one move of a logging camp.
+    pub fn camp_move_cost(&self, construction_silver: u64) -> Result<u64> {
+        let silver =
+            u128::from(construction_silver) * u128::from(self.camp_move.cost_per_mille) / 1000;
+        u64::try_from(silver).map_err(|_| error("camp move cost overflow"))
     }
     pub fn upkeep_per_day(&self, construction_silver: u64) -> Result<u64> {
         let days = OperationSettings::bundled()?.days_per_year;
@@ -1342,6 +1386,9 @@ pub enum WorksReason {
     /// 「この区画の木は伐り尽くしました。…」: the cell holds less than one
     /// day's cut.
     Exhausted,
+    /// FOR1: a moving camp's cell is cut out and no forest within reach
+    /// holds enough to move to.
+    NoForestNearby,
     /// No wood (kiln) or coal (ovens) in the warehouse.
     NoMaterial,
     /// 「この石炭は、コークス炉で計算できる範囲の外です（…）。」: the
@@ -1526,6 +1573,7 @@ impl WorksReason {
     pub fn code(self) -> &'static str {
         match self {
             Self::Exhausted => "exhausted",
+            Self::NoForestNearby => "no_forest_nearby",
             Self::NoMaterial => "no_material",
             Self::CoalOutOfRange => "coal_out_of_range",
             Self::OperatingFunds => "operating_funds",
@@ -2195,6 +2243,9 @@ pub struct Works {
     /// A logging camp's forest cell.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cell: Option<Cell>,
+    /// FOR1: a logging camp's moving setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camp: Option<CampState>,
     /// Dry wood cut, wood burned or coal charged a day, g.
     pub grams_per_day: u64,
     /// A kiln's final temperature, C (a temperature of the USGS table).
@@ -4254,6 +4305,11 @@ impl RegionalIndustry {
                 start_day: account.day() + 1,
                 enabled: true,
                 crew_ready_day: None,
+                camp: (quote.kind == WorksKind::LoggingCamp).then_some(CampState {
+                    auto_move: true,
+                    home: quote.position,
+                    moved: None,
+                }),
                 rate_change: None,
                 reason: None,
                 processed_grams: 0,
@@ -5463,7 +5519,49 @@ impl RegionalIndustry {
                 .checked_mul(labor_rate)
                 .ok_or_else(|| error("labor overflow"))?;
             let released = self.release_superphosphate_den(&mut works, next_day, emissions)?;
-            if !works.enabled {
+            // FOR1: a moving camp whose cell is cut out moves on instead.
+            let moving = works.enabled
+                && works.damaged.is_none()
+                && !reassembling
+                && self.camp_must_move(region, &works)?;
+            if moving {
+                match self.camp_destination(region, settings, &works)? {
+                    None => works.reason = Some(WorksReason::NoForestNearby),
+                    Some((cell, position, distance_m)) => {
+                        let cost = settings.camp_move_cost(works.construction_silver)?;
+                        let due = wages
+                            .checked_add(cost)
+                            .ok_or_else(|| error("camp move cost overflow"))?;
+                        if due > *funds {
+                            works.reason = Some(WorksReason::OperatingFunds);
+                        } else {
+                            *funds -= due;
+                            *crews += hands;
+                            if cost > 0 {
+                                charges.push((
+                                    LedgerCategory::Construction,
+                                    cost,
+                                    crate::saved::LEDGER_CONSTRUCTION.into(),
+                                ));
+                            }
+                            let ready_day = next_day + settings.camp_move.days;
+                            works.reason = None;
+                            works.cell = Some(cell);
+                            works.position = position;
+                            works.crew_ready_day = (ready_day > next_day).then_some(ready_day);
+                            let moved = CampMove {
+                                day: next_day,
+                                ready_day,
+                                distance_m,
+                            };
+                            if let Some(camp) = works.camp.as_mut() {
+                                camp.moved = Some(moved);
+                            }
+                            self.camp_moves_today.push(moved);
+                        }
+                    }
+                }
+            } else if !works.enabled {
                 works.reason = None;
             } else if works.damaged.is_some() {
                 works.reason = Some(WorksReason::Damaged);
@@ -5959,6 +6057,75 @@ impl RegionalIndustry {
         } else {
             Ok(())
         })
+    }
+    /// FOR1: the camp is set to move and its cell holds less than a day's
+    /// cut.
+    fn camp_must_move(&self, region: &Region, works: &Works) -> Result<bool> {
+        Ok(works.camp.is_some_and(|c| c.auto_move)
+            && self.camp_ready(region, works)? == Err(WorksReason::Exhausted))
+    }
+    /// FOR1: the forest cell within reach of the camp's home that holds the
+    /// most wood today, not taken by another camp, with its middle and the
+    /// distance from the camp. Ties go to the nearer cell, then to the lower
+    /// (z, x). A cell must hold the cut of the days a move costs
+    /// [simplification: a camp does not move for less].
+    fn camp_destination(
+        &self,
+        region: &Region,
+        settings: &WorksSettings,
+        works: &Works,
+    ) -> Result<Option<(Cell, Position, u64)>> {
+        let Some(camp) = works.camp else {
+            return Ok(None);
+        };
+        let taken: BTreeSet<(u32, u32)> = self
+            .works
+            .values()
+            .filter(|w| w.id != works.id)
+            .filter_map(|w| w.cell.map(|c| (c.z, c.x)))
+            .collect();
+        let least = works
+            .grams_per_day
+            .saturating_mul(settings.camp_move.days.max(1));
+        let square = |a: Position, b: Position| {
+            let dx = u64::from(a.x_m.abs_diff(b.x_m));
+            let dz = u64::from(a.z_m.abs_diff(b.z_m));
+            dx * dx + dz * dz
+        };
+        Ok(region
+            .forest_cells_within(camp.home, settings.camp_move.radius_m)?
+            .into_iter()
+            .filter(|(f, _)| f.stock_g >= least && !taken.contains(&(f.cell.z, f.cell.x)))
+            .max_by_key(|(f, p)| {
+                (
+                    f.stock_g,
+                    std::cmp::Reverse((square(*p, works.position), f.cell.z, f.cell.x)),
+                )
+            })
+            .map(|(f, p)| (f.cell, p, square(p, works.position).isqrt())))
+    }
+    /// 「伐り尽くしたら、近くの森へ移る」 of one camp. A camp from before FOR1
+    /// takes the place where it stands as its home.
+    pub fn set_camp_auto_move(&mut self, id: u64, on: bool) -> Result<()> {
+        let works = self.works_mut(id)?;
+        if works.kind != WorksKind::LoggingCamp {
+            return Err(refusal(WorksRefusal::UnknownWorks));
+        }
+        match works.camp.as_mut() {
+            Some(camp) => camp.auto_move = on,
+            None => {
+                works.camp = Some(CampState {
+                    auto_move: on,
+                    home: works.position,
+                    moved: None,
+                });
+            }
+        }
+        // The reason of yesterday belongs to the old setting.
+        if !on && works.reason == Some(WorksReason::NoForestNearby) {
+            works.reason = Some(WorksReason::Exhausted);
+        }
+        Ok(())
     }
     fn kiln_ready(&self) -> Result<std::result::Result<(), WorksReason>> {
         let held = self.wood_item(true);
@@ -6768,6 +6935,7 @@ impl RegionalIndustry {
                             && c.anodes.validate(e).is_ok()
                     })
                     && (w.kind == WorksKind::LoggingCamp) == w.cell.is_some()
+                    && (w.kind == WorksKind::LoggingCamp || w.camp.is_none())
                     && (w.kind == WorksKind::CharcoalKiln) == w.temperature_c.is_some()
                     && (w.kind == WorksKind::BlastFurnace) == w.furnace.is_some()
                     && (w.kind == WorksKind::Glassworks) == w.glassworks.is_some()

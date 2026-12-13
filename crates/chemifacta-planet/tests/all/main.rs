@@ -26,6 +26,7 @@ mod fix12_oil_and_granite;
 mod fix14_town_water;
 mod fix5_stop_reason;
 mod fix6_zinc_deposit;
+mod for1_camp_move;
 mod geo1_granite;
 mod geo1d4_pegmatite;
 mod geo1d5_porcelain_kiln;

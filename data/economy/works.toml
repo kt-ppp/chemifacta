@@ -22,6 +22,18 @@ t_per_person_day = 2.0
 # Construction per tonne of dry wood a day: tools, sheds and a track (P).
 plant_silver_per_t_per_day = 5000
 
+# FOR1 (docs/design/for1-logging-moves.md, docs/process/FOR1.md): a camp
+# whose cell is cut out moves to the richest forest cell within reach of the
+# place it was built at. All three values are provisional game settings (P,
+# no source found for the days or the cost of moving a woodcutters' camp).
+[camp_move]
+# Distance from the built place to the middle of a cell, m.
+radius_m = 2000
+# Days of moving huts and track; nothing is cut in them, the crew is paid.
+days = 3
+# Cost of a move, per mille of the camp's construction cost.
+cost_per_mille = 200
+
 [charcoal_kiln]
 # Tonnes of wood one person sets, burns and draws a day (P).
 t_per_person_day = 2.0

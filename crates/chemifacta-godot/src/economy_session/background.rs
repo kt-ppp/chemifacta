@@ -332,6 +332,12 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
         }
     }
     for (&region_num, r_day) in &day.regions {
+        notices.extend(r_day.camp_moves.iter().map(|m| PlanetNotice::CampMoved {
+            day: day.day,
+            region: region_num,
+            distance_m: m.distance_m,
+            days: m.ready_day - m.day,
+        }));
         for inc in &r_day.incidents {
             notices.push(PlanetNotice::Incident {
                 day: day.day,

@@ -557,6 +557,8 @@ func notice_lines(today_only: bool = false) -> Array:
 			continue
 		if notice.kind == "arrived":
 			lines.append(tr("planet.notice.arrived") % [region_name(int(notice.from)), str(notice.cargo_label), MapView.kg_text(float(notice.kg))])
+		elif notice.kind == "camp_moved":
+			lines.append(WorksPanel.camp_moved_text(float(notice.distance_m), int(notice.days)))
 		elif notice.kind == "surveyed":
 			lines.append(survey_sentence(region(int(notice.region))))
 		elif notice.kind == "standing_unpaid":

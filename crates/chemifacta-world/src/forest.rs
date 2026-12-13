@@ -25,7 +25,7 @@ use chemifacta_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{Cell, Geology, Grams, Region, RegionKind, WorldError, require};
+use crate::{Cell, Geology, Grams, Position, Region, RegionKind, WorldError, require};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -281,6 +281,45 @@ impl Region {
     pub fn forest_cell(&self, cell: Cell) -> Result<ForestCell, WorldError> {
         let context = self.forest_context()?;
         self.forest_cell_with(cell, &context)
+    }
+
+    /// FOR1: forest today of the cells whose middle is within `radius_m` of
+    /// `center`, with that middle (row-major cell order).
+    pub fn forest_cells_within(
+        &self,
+        center: Position,
+        radius_m: u32,
+    ) -> Result<Vec<(ForestCell, Position)>, WorldError> {
+        let terrain = &self.truth.terrain;
+        let spacing = terrain.spacing_m.max(1);
+        let half = spacing / 2;
+        let last = terrain.side.saturating_sub(1);
+        let span = |c: u32| {
+            (c.saturating_sub(radius_m) / spacing).min(last)
+                ..=(c.saturating_add(radius_m) / spacing).min(last)
+        };
+        let reach = u64::from(radius_m) * u64::from(radius_m);
+        let context = self.forest_context()?;
+        let mut out = Vec::new();
+        for z in span(center.z_m) {
+            for x in span(center.x_m) {
+                let cell = Cell { x, z };
+                let Some(corner) = terrain.position(cell) else {
+                    continue;
+                };
+                let middle = Position {
+                    x_m: corner.x_m + half,
+                    z_m: corner.z_m + half,
+                };
+                let dx = u64::from(middle.x_m.abs_diff(center.x_m));
+                let dz = u64::from(middle.z_m.abs_diff(center.z_m));
+                if dx * dx + dz * dz > reach || terrain.cell_at(middle) != Some(cell) {
+                    continue;
+                }
+                out.push((self.forest_cell_with(cell, &context)?, middle));
+            }
+        }
+        Ok(out)
     }
 
     /// Forest of every cell today (row-major cell order).
