@@ -8,6 +8,7 @@ const MapView = preload("res://scripts/planet_map.gd")
 const RegionMap = preload("res://scripts/region_map.gd")
 const WorksPanel = preload("res://scripts/works_panel.gd")
 const Overlay = preload("res://scripts/tutorial_overlay.gd")
+const GreatWorks = preload("res://scripts/great_works_text.gd")
 ## LOG1: the 「定期便」 step of the great work card to point at here: the card
 ## sets it before this screen is up.
 static var pending_send: Dictionary = {}
@@ -444,7 +445,7 @@ func _render_standing(from: int) -> void:
 		var box := View.column(rows)
 		box.name = "Standing%d" % int(item.id)
 		var line := View.label(tr("planet.standing.row") % [str(item.cargo_label), region_name(int(item.to)),
-			standing_rule_text(str(item.rule), float(item.kg)), standing_state_text(item)], "", true)
+			standing_rule_text(str(item.rule), float(item.kg), str(item.get("work", ""))), standing_state_text(item)], "", true)
 		line.name = "StandingText"
 		box.add_child(line)
 		var actions := View.row(box)
@@ -454,7 +455,9 @@ func _render_standing(from: int) -> void:
 		View.button(actions, tr("planet.standing.remove"), remove_standing.bind(int(item.id))).name = "StandingRemove"
 
 
-static func standing_rule_text(rule: String, kg: float) -> String:
+static func standing_rule_text(rule: String, kg: float, work: String = "") -> String:
+	if rule == "great_work":
+		return str(TranslationServer.translate("planet.standing.rule_great_work")) % GreatWorks.work_name(work)
 	var key := "planet.standing.rule_daily" if rule == "daily" else "planet.standing.rule_above"
 	return str(TranslationServer.translate(key)) % (str(TranslationServer.translate("planet.kg")) % MapView.kg_text(kg))
 
@@ -558,6 +561,8 @@ func notice_lines(today_only: bool = false) -> Array:
 			lines.append(survey_sentence(region(int(notice.region))))
 		elif notice.kind == "standing_unpaid":
 			lines.append(tr("planet.notice.standing_unpaid") % str(notice.cargo_label))
+		elif notice.kind == "standing_met":
+			lines.append(tr("planet.notice.standing_met") % [GreatWorks.work_name(str(notice.work)), str(notice.cargo_label)])
 		elif notice.kind in ["soap_feed_short", "fertilizer_feed_short", "rubber_feed_short"]:
 			lines.append(tr("works.feed.notice_short") % [str(notice.cargo_label), ("%.2f" % (float(notice.bought_kg) / 1000.0)).trim_suffix("0").trim_suffix(".")])
 		elif notice.kind in ["soap_feed_no_funds", "fertilizer_feed_no_funds", "rubber_feed_no_funds"]:
@@ -743,10 +748,15 @@ func open_send_dialog(from: int) -> ConfirmationDialog:
 	var amounts := STANDING_DEFAULT_KG.duplicate()
 	standing_amount.value_changed.connect(func(value):
 		var code := str(rule.get_item_metadata(rule.selected))
+		if code == "great_work":
+			return
 		amounts[code] = value
 		rule.set_item_text(rule.selected, standing_rule_text(code, value)))
 	rule.item_selected.connect(func(index):
-		standing_amount.set_value_no_signal(amounts[str(rule.get_item_metadata(index))]))
+		var code := str(rule.get_item_metadata(index))
+		standing_amount.editable = code != "great_work"
+		if code != "great_work":
+			standing_amount.set_value_no_signal(amounts[code]))
 	dialog.custom_action.connect(func(action):
 		if action == "standing":
 			make_standing())
@@ -757,9 +767,13 @@ func open_send_dialog(from: int) -> ConfirmationDialog:
 		"rule": rule, "standing_amount": standing_amount}
 	if not _suggested.is_empty() and int(_suggested.region) == from:
 		_choose_suggested()
+	_offer_great_work_rule()
+	# The card's standing shipment for a good of the work: that rule first.
+	if not _suggested.is_empty() and int(_suggested.region) == from and _suggested.get("need") == null:
+		_choose_rule("great_work")
 	_frame_left = 0.0
-	cargo.item_selected.connect(func(_index): _fill_amount(); update_quote())
-	destination.item_selected.connect(func(_index): update_quote())
+	cargo.item_selected.connect(func(_index): _fill_amount(); update_quote(); _offer_great_work_rule())
+	destination.item_selected.connect(func(_index): update_quote(); _offer_great_work_rule())
 	mode.item_selected.connect(func(_index): update_quote())
 	amount.value_changed.connect(func(_value): update_quote())
 	_fill_amount()
@@ -784,6 +798,36 @@ func _choose_suggested() -> void:
 		if str(cargo.get_item_metadata(index).cargo) == code:
 			cargo.select(index)
 			break
+
+
+## LOG1b: 「大事業「%s」に要る分だけ送る」 is a choice while the destination
+## and the good are those of the chosen great work.
+func _offer_great_work_rule() -> void:
+	var rule: OptionButton = _ship.rule
+	var work: Variant = state.get("great_work")
+	var offered := false
+	if work != null and _ship.destination.selected >= 0 and _ship.cargo.selected >= 0:
+		var cargo := str(_ship.cargo.get_item_metadata(_ship.cargo.selected).cargo)
+		offered = _ship.destination.get_item_id(_ship.destination.selected) == int(work.region) and work.goods.has(cargo)
+	var at := -1
+	for index in range(rule.item_count):
+		if str(rule.get_item_metadata(index)) == "great_work":
+			at = index
+	if offered and at < 0:
+		rule.add_item(standing_rule_text("great_work", 0.0, str(work.work)))
+		rule.set_item_metadata(rule.item_count - 1, "great_work")
+	elif not offered and at >= 0:
+		if rule.selected == at:
+			_choose_rule("daily")
+		rule.remove_item(at)
+
+
+func _choose_rule(code: String) -> void:
+	var rule: OptionButton = _ship.rule
+	for index in range(rule.item_count):
+		if str(rule.get_item_metadata(index)) == code:
+			rule.select(index)
+			rule.item_selected.emit(index)
 
 
 ## 「定期便にする」

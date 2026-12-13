@@ -886,7 +886,12 @@ impl World {
                 (facility, all.first().map(|(n, b)| (*n, b.position)))
             };
             // LOG1: a good or a material another region could send.
-            let shipped = if passing < remaining.min(WORTH_SENDING_UG) {
+            // LOG1b: enough on the way (a shipment that stopped itself) is
+            // not asked for again.
+            let enough_coming = u128::from(passing)
+                .saturating_add(self.coming_ug(home, &good.item)?)
+                >= u128::from(remaining.saturating_sub(GREAT_WORK_TOLERANCE_UG));
+            let shipped = if passing < remaining.min(WORTH_SENDING_UG) && !enough_coming {
                 self.ship_step(&good.item, None, &good.item, good.min_fraction, home)?
             } else {
                 None

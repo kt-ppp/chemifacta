@@ -3,15 +3,22 @@
 //! rule, and sends by itself once a day, after the day's great works, by the
 //! same freight as a shipment sent by hand (`World::send`).
 //!
+//! LOG1b adds the third rule: only what a great work still lacks, after what
+//! has arrived (at the work or in its region's warehouse) and what is on the
+//! way. Once that is nothing the shipment stops by itself and says so.
+//!
 //! The good is a cargo (and, for coal, its seam), not one warehouse row: the
 //! day takes it from every place of the region's warehouse that holds it, so
 //! the shipment goes on when a factory or a mine is rebuilt.
 use std::collections::BTreeMap;
 
-use chemifacta_economy::regional::{RegionalError, ShipmentSource};
+use chemifacta_economy::regional::{RegionalError, ShipmentSource, works::delivery::CityGood};
 use serde::{Deserialize, Serialize};
 
-use crate::{InterRegionNetwork, PlanetError, RegionNumber, Result, RouteKind, World, ensure};
+use crate::{
+    GREAT_WORK_TOLERANCE_UG, InterRegionNetwork, PlanetError, RegionNumber, Result, RouteKind,
+    World, ensure,
+};
 
 /// Less than this does not set out (and no lot may round to nothing).
 const LEAST_UG: u128 = 1_000_000;
@@ -19,30 +26,35 @@ const LEAST_UG: u128 = 1_000_000;
 const MOST_GRAMS: u64 = 1_000_000_000_000_000;
 
 /// What a standing shipment sends each day.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StandingRule {
     /// 「毎日 %s ずつ送る」: this many grams, or what there is.
     Daily { grams: u64 },
     /// 「倉庫に %s より多くある分を送る」: everything over this many grams.
     Above { grams: u64 },
+    /// 「大事業「%s」に要る分だけ送る」 (LOG1b): the great work's key.
+    GreatWork { work: String },
 }
 
 impl StandingRule {
-    fn validate(self) -> Result<()> {
+    fn validate(&self) -> Result<()> {
         ensure(
             match self {
-                Self::Daily { grams } => grams > 0 && grams <= MOST_GRAMS,
-                Self::Above { grams } => grams <= MOST_GRAMS,
+                Self::Daily { grams } => *grams > 0 && *grams <= MOST_GRAMS,
+                Self::Above { grams } => *grams <= MOST_GRAMS,
+                Self::GreatWork { work } => !work.is_empty(),
             },
             "standing shipment amount",
         )
     }
-    /// µg to send of the `held` µg of the warehouse today.
-    fn amount(self, held: u128) -> u128 {
+    /// µg to send of the `held` µg of the warehouse today. `lacking` is what
+    /// the great work of the third rule still wants.
+    fn amount(&self, held: u128, lacking: u128) -> u128 {
         match self {
-            Self::Daily { grams } => held.min(u128::from(grams) * 1_000_000),
-            Self::Above { grams } => held.saturating_sub(u128::from(grams) * 1_000_000),
+            Self::Daily { grams } => held.min(u128::from(*grams) * 1_000_000),
+            Self::Above { grams } => held.saturating_sub(u128::from(*grams) * 1_000_000),
+            Self::GreatWork { .. } => held.min(lacking),
         }
     }
 }
@@ -88,6 +100,8 @@ pub struct StandingDay {
     pub sent: Vec<u64>,
     /// 「資金が足りないため、%s の定期便を今日は送りませんでした。」
     pub unpaid: Vec<StandingShipment>,
+    /// 「大事業「%s」に要る%sがそろったので、定期便を止めました。」
+    pub met: Vec<StandingShipment>,
 }
 
 /// The seam of a coal lot: coal of two seams is two goods.
@@ -131,6 +145,72 @@ impl World {
         Ok(out)
     }
 
+    /// µg of `cargo` on the way to region `to` from other regions.
+    pub(crate) fn coming_ug(&self, to: RegionNumber, cargo: &str) -> Result<u128> {
+        self.network()
+            .shipments()
+            .values()
+            .filter(|s| s.quote.to == to && s.quote.cargo == cargo)
+            .try_fold(0u128, |sum, s| Ok(sum.saturating_add(s.micrograms()?)))
+    }
+
+    /// LOG1b: µg of `cargo` great work `key` still lacks: what it asks, less
+    /// what has arrived (at the work, or in its region's warehouse at the
+    /// quality asked) and what is on the way. Under 1 g is nothing.
+    pub fn great_work_lacking_ug(&self, key: &str, cargo: &str) -> Result<u128> {
+        let data = self.great_work_data();
+        let Some(work) = data.work(key) else {
+            return Ok(0);
+        };
+        let Some(good) = work.goods.iter().find(|g| g.item == cargo) else {
+            return Ok(0);
+        };
+        let state = self.great_works();
+        if state.is_some_and(|s| s.completed_day(key).is_some()) {
+            return Ok(0);
+        }
+        let held = match (self.regions().get(&work.region), CityGood::from_code(cargo)) {
+            (Some(r), Some(city_good)) => {
+                r.industry()
+                    .city_stock(city_good, good.min_fraction)?
+                    .passing_ug
+            }
+            _ => 0,
+        };
+        let have = [
+            state.map_or(0, |s| s.delivered_ug(key, cargo)),
+            state.map_or(0, |s| s.in_transit_ug(key, cargo)),
+            held,
+        ]
+        .into_iter()
+        .fold(self.coming_ug(work.region, cargo)?, |sum, ug| {
+            sum.saturating_add(u128::from(ug))
+        });
+        let lacking = u128::from(good.required_ug()).saturating_sub(have);
+        Ok(if lacking < u128::from(GREAT_WORK_TOLERANCE_UG) {
+            0
+        } else {
+            lacking
+        })
+    }
+
+    /// LOG1b: whether region `from` holds any of the good at the quality the
+    /// great work asks (lots that would not count are not sent).
+    fn passes_for_work(&self, from: RegionNumber, key: &str, cargo: &str) -> Result<bool> {
+        let min = self
+            .great_work_data()
+            .work(key)
+            .and_then(|w| w.goods.iter().find(|g| g.item == cargo))
+            .and_then(|g| g.min_fraction);
+        Ok(match (min, CityGood::from_code(cargo)) {
+            (Some(min), Some(good)) => {
+                let industry = self.region(from)?.industry();
+                industry.city_stock(good, Some(min))?.passing_ug > 0
+            }
+            _ => true,
+        })
+    }
+
     pub fn standing_shipments(&self) -> &BTreeMap<u64, StandingShipment> {
         &self.network().standing
     }
@@ -149,6 +229,14 @@ impl World {
         self.region(to)?;
         rule.validate()?;
         let cargo = self.source_cargo(from, source)?;
+        if let StandingRule::GreatWork { work } = &rule {
+            ensure(
+                self.great_work_data()
+                    .work(work)
+                    .is_some_and(|w| w.region == to && w.goods.iter().any(|g| g.item == cargo)),
+                "standing shipment for a great work",
+            )?;
+        }
         // The mode must carry the good (a fresh network: today's use of the
         // route does not count).
         InterRegionNetwork::default().quote(
@@ -220,7 +308,25 @@ impl World {
             let sources =
                 self.standing_sources(standing.from, &standing.cargo, standing.seam.as_deref())?;
             let held = sources.iter().map(|(_, ug)| ug).sum();
-            let mut left = standing.rule.amount(held);
+            let (lacking, passes) = match &standing.rule {
+                StandingRule::GreatWork { work } => (
+                    self.great_work_lacking_ug(work, &standing.cargo)?,
+                    self.passes_for_work(standing.from, work, &standing.cargo)?,
+                ),
+                _ => (0, true),
+            };
+            let for_work = matches!(standing.rule, StandingRule::GreatWork { .. });
+            if for_work && lacking == 0 {
+                self.stop_met(&standing, &mut day);
+                continue;
+            }
+            let mut left = if passes {
+                standing.rule.amount(held, lacking)
+            } else {
+                0
+            };
+            // What the great work lacks after today's lots.
+            let mut unsent = lacking;
             let mut sent = false;
             let mut blocked = None;
             for (source, held) in sources {
@@ -238,6 +344,7 @@ impl World {
                     Ok(id) => {
                         day.sent.push(id);
                         left -= amount;
+                        unsent = unsent.saturating_sub(amount);
                         sent = true;
                     }
                     Err(PlanetError::InsufficientFunds { .. }) => {
@@ -263,13 +370,44 @@ impl World {
             if let Some(s) = self.network_mut().standing.get_mut(&standing.id) {
                 s.blocked = blocked.filter(|_| !sent);
             }
+            // The last of it set out today.
+            if for_work && unsent < u128::from(GREAT_WORK_TOLERANCE_UG) {
+                self.stop_met(&standing, &mut day);
+            }
         }
         Ok(day)
+    }
+
+    /// LOG1b: stops a shipment whose great work has enough, and says so.
+    fn stop_met(&mut self, standing: &StandingShipment, day: &mut StandingDay) {
+        if let Some(s) = self.network_mut().standing.get_mut(&standing.id) {
+            s.paused = true;
+            s.blocked = None;
+            day.met.push(s.clone());
+        }
+    }
+
+    /// LOG1b: another great work was chosen. What was sent for the others
+    /// stops, or the new one would take the goods and they would never be
+    /// enough.
+    pub(crate) fn stop_standing_for_other_works(&mut self, chosen: &str) {
+        for s in self.network_mut().standing.values_mut() {
+            if matches!(&s.rule, StandingRule::GreatWork { work } if work != chosen) {
+                s.paused = true;
+                s.blocked = None;
+            }
+        }
     }
 
     pub(crate) fn validate_standing_shipments(&self) -> Result<()> {
         for (&id, s) in &self.network().standing {
             s.rule.validate()?;
+            if let StandingRule::GreatWork { work } = &s.rule {
+                ensure(
+                    self.great_work_data().work(work).is_some(),
+                    "standing shipment great work",
+                )?;
+            }
             ensure(
                 id == s.id
                     && s.from != s.to

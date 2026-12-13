@@ -1926,6 +1926,7 @@ planet.standing.resume,再開する
 planet.standing.remove,消す
 planet.standing.rule_daily,毎日 %s ずつ送る
 planet.standing.rule_above,倉庫に %s より多くある分を送る
+planet.standing.rule_great_work,大事業「%s」に要る分だけ送る
 planet.standing.row,%s → %s　%s　%s
 planet.standing.running,動いています
 planet.standing.stopped,止めています
@@ -1933,6 +1934,7 @@ planet.standing.no_road,送れません（道がありません）
 planet.standing.capacity,送れません（道の容量を超えます）
 planet.standing.empty,定期便はありません。[b]別の地域へ送る[/b] で品と送り先を選び、[b]定期便にする[/b] を押します。
 planet.notice.standing_unpaid,資金が足りないため、%s の定期便を今日は送りませんでした。
+planet.notice.standing_met,大事業「%s」に要る%sがそろったので、定期便を止めました。
 planet.field.destination,送り先
 planet.field.mode,手段
 planet.field.cargo,品目

@@ -40,6 +40,19 @@ fn on_the_way_ug(world: &World) -> u128 {
         .sum()
 }
 
+/// `step`, with the day's report.
+fn step_report(world: &mut World, mine: u64) -> PlanetDayReport {
+    world
+        .with_region(HOME_REGION, |_, industry, _| {
+            if industry.mine_yard(mine).is_some() || industry.mine_seam_yard(mine).is_some() {
+                industry.move_mine_yard_to_depot(mine)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    world.advance_day().unwrap()
+}
+
 fn transport_silver(world: &World) -> u64 {
     world
         .economy()
@@ -138,12 +151,12 @@ fn refusals() {
     let road = RouteKind::Road;
     assert!(
         world
-            .add_standing_shipment(HOME_REGION, HOME_REGION, road, &source, daily)
+            .add_standing_shipment(HOME_REGION, HOME_REGION, road, &source, daily.clone())
             .is_err()
     );
     assert!(
         world
-            .add_standing_shipment(HOME_REGION, 3, road, &source, daily)
+            .add_standing_shipment(HOME_REGION, 3, road, &source, daily.clone())
             .is_err()
     );
     assert!(
@@ -284,4 +297,136 @@ fn the_card_asks_for_a_standing_shipment_until_one_runs() {
     world.set_standing_paused(id, true).unwrap();
     let shown = world.great_work_guidance().unwrap().unwrap().step.unwrap();
     assert_eq!(shown.code, GuidanceCode::ShipStanding);
+}
+
+/// The salt store in region 2, asking for `kg` of salt, chosen; and the salt
+/// sent there by 「大事業に要る分だけ送る」.
+fn salt_for_store(home: &mut Home, source: &ShipmentSource, kg: u64) -> u64 {
+    let world = &mut home.world;
+    world
+        .set_great_work_data(data(|works| {
+            for work in works.iter_mut() {
+                work.region = 2;
+            }
+            let store = works.iter_mut().find(|w| w.key == "p1_salt_store").unwrap();
+            store.goods = vec![good("salt", kg, Some(0.90))];
+        }))
+        .unwrap();
+    world.select_great_work("p1_salt_store").unwrap();
+    world
+        .add_standing_shipment(
+            HOME_REGION,
+            2,
+            RouteKind::Road,
+            source,
+            StandingRule::GreatWork {
+                work: "p1_salt_store".into(),
+            },
+        )
+        .unwrap()
+}
+
+#[test]
+fn what_a_great_work_lacks_goes_and_then_it_stops() {
+    let (mut home, source) = two_regions();
+    let mine = home.mine;
+    // More than the fixture holds: several days of sending.
+    let kg = u64::try_from(salt_ug(&home.world, HOME_REGION) / KG).unwrap() + 100;
+    let id = salt_for_store(&mut home, &source, kg);
+    let world = &mut home.world;
+    let mut met = Vec::new();
+    for _ in 0..40 {
+        met.extend(step_report(world, mine).standing.met);
+        assert!(world.conservation_audit().unwrap().balanced);
+        if !met.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(met.len(), 1);
+    assert_eq!(met[0].id, id);
+    // The last lots are still on the way: the card does not ask again.
+    let shown = world.great_work_guidance().unwrap().unwrap().step;
+    assert!(shown.is_none_or(|s| s.code != GuidanceCode::ShipStanding));
+    assert!(world.standing_shipments()[&id].paused);
+    assert_eq!(
+        world
+            .great_work_lacking_ug("p1_salt_store", "salt")
+            .unwrap(),
+        0
+    );
+    // Just what was asked, though the source goes on making salt.
+    let moved = on_the_way_ug(world) + salt_ug(world, 2);
+    assert!(moved.abs_diff(u128::from(kg) * KG) < KG / 1000, "{moved}");
+    let paid = transport_silver(world);
+    for _ in 0..20 {
+        step(world, mine);
+    }
+    assert_eq!(transport_silver(world), paid);
+    assert!(salt_ug(world, 2).abs_diff(u128::from(kg) * KG) < KG / 1000);
+    // Resumed with enough there, it stops again at once.
+    world.set_standing_paused(id, false).unwrap();
+    let report = step_report(world, mine);
+    assert_eq!(report.standing.met.len(), 1);
+    assert!(report.standing.sent.is_empty());
+    let saved = world.save_json().unwrap();
+    assert_eq!(
+        World::load_json(&saved).unwrap().save_json().unwrap(),
+        saved
+    );
+}
+
+#[test]
+fn choosing_another_great_work_stops_what_was_sent_for_the_first() {
+    let (mut home, source) = two_regions();
+    let mine = home.mine;
+    let id = salt_for_store(&mut home, &source, 1_000_000);
+    let world = &mut home.world;
+    step(world, mine);
+    assert!(!world.standing_shipments()[&id].paused);
+    // Choosing the same one again changes nothing.
+    world.select_great_work("p1_salt_store").unwrap();
+    assert!(!world.standing_shipments()[&id].paused);
+    world.select_great_work("p1_waterworks").unwrap();
+    assert!(world.standing_shipments()[&id].paused);
+    let paid = transport_silver(world);
+    let report = step_report(world, mine);
+    assert!(report.standing.sent.is_empty() && report.standing.met.is_empty());
+    assert_eq!(transport_silver(world), paid);
+    // Resumed by hand it goes on for its own great work.
+    world.set_standing_paused(id, false).unwrap();
+    assert!(!step_report(world, mine).standing.sent.is_empty());
+}
+
+#[test]
+fn a_great_work_rule_needs_its_region_and_good() {
+    let (mut home, source) = two_regions();
+    let world = &mut home.world;
+    let rule = |work: &str| StandingRule::GreatWork { work: work.into() };
+    // The salt store is in region 1; the waterworks takes no salt.
+    for work in ["p1_salt_store", "p1_waterworks", "no_such_work"] {
+        assert!(
+            world
+                .add_standing_shipment(HOME_REGION, 2, RouteKind::Road, &source, rule(work))
+                .is_err()
+        );
+    }
+    assert!(world.standing_shipments().is_empty());
+}
+
+#[test]
+fn great_work_shipments_replay_the_same() {
+    let run = || {
+        let (mut home, source) = two_regions();
+        salt_for_store(&mut home, &source, 1_000_000);
+        for _ in 0..3 {
+            step(&mut home.world, home.mine);
+        }
+        home.world.save_json().unwrap()
+    };
+    let saved = run();
+    assert_eq!(run(), saved);
+    assert_eq!(
+        World::load_json(&saved).unwrap().save_json().unwrap(),
+        saved
+    );
 }

@@ -1902,7 +1902,8 @@ impl EconomySession {
     }
     /// 「定期便にする」: the good of `source` goes from `from` to `to` every
     /// day by `rule` ("daily": send `kg` a day; "above": send what is over
-    /// `kg`).
+    /// `kg`; "great_work": only what the chosen great work lacks, `kg` not
+    /// read).
     #[func]
     #[allow(clippy::too_many_arguments)] // The screen's fields.
     fn add_standing_shipment(
@@ -1931,6 +1932,12 @@ impl EconomySession {
             let rule = match rule.to_string().as_str() {
                 "daily" => chemifacta_planet::StandingRule::Daily { grams },
                 "above" => chemifacta_planet::StandingRule::Above { grams },
+                "great_work" => chemifacta_planet::StandingRule::GreatWork {
+                    work: planet
+                        .great_works()
+                        .and_then(|g| g.selected.clone())
+                        .ok_or_else(|| err("no great work chosen"))?,
+                },
                 _ => return Err(err("standing rule").into()),
             };
             let id = planet

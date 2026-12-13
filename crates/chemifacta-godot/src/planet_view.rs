@@ -81,6 +81,14 @@ pub(crate) enum PlanetNotice {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seam: Option<String>,
     },
+    /// LOG1b 「大事業「%s」に要る%sがそろったので、定期便を止めました。」
+    StandingMet {
+        day: u64,
+        from: RegionNumber,
+        to: RegionNumber,
+        cargo: String,
+        work: String,
+    },
     /// ACID2e: powder magazine accident, refinery fire, or mine blasting accident.
     Incident {
         day: u64,
@@ -453,21 +461,35 @@ fn standing_label(planet: &World, cargo: &str, seam: Option<&str>) -> String {
     }
 }
 
+/// LOG1b: the chosen great work the send dialog can send for (null: none).
+fn chosen_work(planet: &World) -> Value {
+    let chosen = planet.great_works().and_then(|g| {
+        let key = g.selected.as_deref()?;
+        g.completed_day(key).is_none().then_some(key)
+    });
+    match chosen.and_then(|key| planet.great_work_data().work(key)) {
+        Some(work) => json!({"work": work.key, "region": work.region,
+            "goods": work.goods.iter().map(|g| g.item.as_str()).collect::<Vec<_>>()}),
+        None => Value::Null,
+    }
+}
+
 /// LOG1: the standing shipments, in the order they were made.
 fn standing_rows(planet: &World) -> Result<Vec<Value>, String> {
     planet
         .standing_shipments()
         .values()
         .map(|s| {
-            let (rule, grams) = match s.rule {
-                StandingRule::Daily { grams } => ("daily", grams),
-                StandingRule::Above { grams } => ("above", grams),
+            let (rule, grams, work) = match &s.rule {
+                StandingRule::Daily { grams } => ("daily", *grams, None),
+                StandingRule::Above { grams } => ("above", *grams, None),
+                StandingRule::GreatWork { work } => ("great_work", 0, Some(work)),
             };
             Ok(
                 json!({"id": s.id, "from": s.from, "to": s.to, "kind": code(&s.kind)?,
                 "cargo": s.cargo,
                 "cargo_label": standing_label(planet, &s.cargo, s.seam.as_deref()),
-                "rule": rule, "kg": grams as f64 / 1000.0, "paused": s.paused,
+                "rule": rule, "work": work, "kg": grams as f64 / 1000.0, "paused": s.paused,
                 "blocked": s.blocked.map(|b| code(&b)).transpose()?}),
             )
         })
@@ -609,6 +631,9 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
                 PlanetNotice::StandingUnpaid { cargo, seam, .. } => {
                     value["cargo_label"] = json!(standing_label(world, cargo, seam.as_deref()));
                 }
+                PlanetNotice::StandingMet { cargo, .. } => {
+                    value["cargo_label"] = json!(standing_label(world, cargo, None));
+                }
                 PlanetNotice::Surveyed { .. } | PlanetNotice::Incident { .. } => {}
             }
             Ok(value)
@@ -617,7 +642,7 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
     Ok(
         json!({"ok": true, "today": world.today(), "displayed": world.displayed(),
         "regions": regions, "routes": routes, "shipments": shipments, "notices": notices,
-        "standing": standing_rows(world)?}),
+        "standing": standing_rows(world)?, "great_work": chosen_work(world)}),
     )
 }
 
