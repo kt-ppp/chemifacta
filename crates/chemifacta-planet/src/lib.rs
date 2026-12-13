@@ -18,6 +18,7 @@ mod elec_site;
 mod ferm2_site;
 mod ferm_site;
 mod fertilizer_site;
+mod great_work;
 mod iron_site;
 mod kiln_site;
 mod knowledge;
@@ -47,6 +48,7 @@ pub use copper_smelter_site::*;
 pub use dyestuff_site::*;
 pub use elec_site::*;
 pub use fertilizer_site::*;
+pub use great_work::*;
 pub use iron_site::*;
 pub use kiln_site::*;
 pub use knowledge::*;
@@ -105,6 +107,9 @@ pub enum PlanetError {
     Unsupported(&'static str),
     #[error("unsupported planet save version")]
     SaveVersion,
+    /// PH1b: a great work command that was not carried out.
+    #[error("great work refusal: {}", .0.key())]
+    GreatWork(GreatWorkRefusal),
     #[error(transparent)]
     Regional(#[from] chemifacta_economy::regional::RegionalError),
     #[error(transparent)]

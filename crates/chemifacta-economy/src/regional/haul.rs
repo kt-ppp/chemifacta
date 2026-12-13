@@ -110,6 +110,37 @@ impl Haul {
         self.memo.insert(k, value);
         Ok(value)
     }
+    /// PH1b: the seconds on the road from `from` to `to` by the cheapest cart
+    /// road (None: no road between them today).
+    pub fn seconds(
+        &mut self,
+        region: &Region,
+        from: Position,
+        to: Position,
+    ) -> Result<Option<u64>> {
+        if from == to {
+            return Ok(Some(0));
+        }
+        self.hang(region, &[from, to])?;
+        Ok(match (self.nodes[&key(from)], self.nodes[&key(to)]) {
+            (Some(a), Some(b)) if a == b => Some(0),
+            (Some(a), Some(b)) => {
+                let request = FreightRequest {
+                    from: a,
+                    to: b,
+                    cargo: HAUL_CARGO.into(),
+                    amount: Grams(1_000_000),
+                    metric: RouteMetric::Cost,
+                };
+                match self.network.route(&self.catalog, &request) {
+                    Ok(q) => Some(q.duration_seconds),
+                    Err(LogisticsError::NoRoute) => None,
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            _ => None,
+        })
+    }
 }
 
 impl Haul {

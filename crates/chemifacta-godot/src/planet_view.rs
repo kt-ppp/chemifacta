@@ -340,6 +340,8 @@ pub(crate) fn refusal(error: PlanetError) -> Refusal {
             ],
         )),
         PlanetError::Capacity => Refusal::Player(source("RUST_PLANET_ERROR_CAPACITY").into()),
+        // PH1b: the key; the great work screens (PH1d) word it.
+        PlanetError::GreatWork(reason) => Refusal::Player(reason.key().into()),
         PlanetError::Unsupported(_) => {
             Refusal::Player(source("RUST_PLANET_ERROR_UNSUPPORTED").into())
         }

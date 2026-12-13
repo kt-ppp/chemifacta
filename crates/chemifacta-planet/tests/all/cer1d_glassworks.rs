@@ -433,6 +433,8 @@ fn a_glassworks_melts_its_batch_and_sells_its_glass() {
         regenerative_per_t, k.grade
     );
     assert!(regenerative_per_t < 0.7 * crucible_per_t);
+    // PH1b: part of it can go to a great work, its grades with it.
+    crate::ph1b_great_work::part_of_the_glass_is_delivered(&mut world);
     // Sell the glass: the grade coefficient and the falling price.
     let quote = world.quote_ware(5, Ware::Glass).unwrap();
     assert!(quote.quality_coefficient > 0.0 && quote.quality_coefficient <= 1.0);
