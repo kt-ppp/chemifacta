@@ -7964,4 +7964,4 @@ great_work.step.hard_water,獣脂が手に入りません。町の水が硬く�
 great_work.guide.surplus,資金が少なくなっています。倉庫の余った%sは、市場で売れます。
 great_work.notice.orders_stopped,%s を使う工場がすべて止まったので、%s の注文を止めました。
 great_work.facility.coal_mine,炭鉱
-mine.output.auto_issue,置き場の鉱石は、掘った日のうちに倉庫へ払い出します。（仮）
+mine.output.auto_issue,置き場の鉱石は、掘った日のうちに倉庫へ払い出します。
