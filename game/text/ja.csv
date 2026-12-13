@@ -7622,7 +7622,7 @@ tutorial.first_planet.title,惑星を見る
 tutorial.first_planet.open.title,惑星の地図を開く
 tutorial.first_planet.open.body,上の帯の [b]惑星[/b] を押してください。
 tutorial.first_planet.regions.title,ほかの地域
-tutorial.first_planet.regions.body,地域ごとに、地質・気候・資源・都市が違います。[b]調査隊[/b] を送り、研究支所や工場の用地を置けます。
+tutorial.first_planet.regions.body,地域ごとに、地質・気候・資源・都市が違います。ほかの地域へは、[b]大事業[/b] でフェーズを進めると調査隊を送れるようになります。
 tutorial.first_planet.end.title,はじめの手順はここまで
 tutorial.first_planet.end.body,ここからは、自由に研究と工業を進めてください。画面を初めて開いたときには、その画面の使い方が出ます。上の帯の [b]？[/b] から、いつでも読み返せます。
 tutorial.region.title,地域（3D）
@@ -7840,3 +7840,110 @@ works.error.no_raw_goods,売る品がありません。
 works.error.raw_sold_out,商人は今年、この品をこれ以上は買いません。
 works.error.raw_no_value,中身が少なく、商人は買いません。
 works.error.raw_freight,都市までの運賃が代金を上回るので、商人は買いません。
+great_work.nav,大事業
+great_work.phase.badge,フェーズ %d
+great_work.phase.title,フェーズ %d　%s
+great_work.phase.name_1,実験科学の誕生
+great_work.phase.name_2,化学工業の成立
+great_work.phase.name_3,総合化学の確立
+great_work.phase.name_4,先端化学研究
+great_work.screen.title,大事業
+great_work.screen.future,このフェーズに進むと選べます。
+great_work.card.choose,この大事業を選ぶ
+great_work.card.choosing,選んでいます
+great_work.card.done,完成
+great_work.card.done_mark,✓ %s
+great_work.card.switch_confirm,「%s」に切り替えます。これまで納めた分は残りますが、毎日の送り出しは止まります。
+great_work.quality.at_least,%s 以上
+great_work.next.heading,次のフェーズで開くもの
+great_work.next.regions,調査隊を送れる地域：%s
+great_work.next.researchers,研究員：%d 人まで
+great_work.next.orders,特別発注：今の %d 倍ほどの量
+great_work.next.client,新しい依頼主：%s
+great_work.next.reward,報酬：%s 銀
+great_work.next.last,これより先のフェーズはありません。
+great_work.client.phase_2,港の船主組合
+great_work.client.phase_3,都の役所
+great_work.client.phase_4,国の倉
+great_work.work.salt_store.name,塩の大倉
+great_work.work.salt_store.client,交易都市の役所と塩商組合
+great_work.work.salt_store.body,凶作と長い冬に備えて、町の外に大きな塩倉と保存食の蔵を建てる。乾いた塩と、塩漬けの保存食を納めてほしい。
+great_work.work.waterworks.name,上水の石積み
+great_work.work.waterworks.client,交易都市の役所
+great_work.work.waterworks.body,湖の上手の泉から、石積みの水路で町に水を引く。石を継ぐ漆喰の生石灰と、道具を打つ鍛冶の木炭が要る。
+great_work.work.infirmary.name,施療院と穀倉
+great_work.work.infirmary.client,交易都市の施療院
+great_work.work.infirmary.body,病人を休ませる施療院と、飢えに備える穀倉を建てる。粥のでんぷん、包帯を固める膠、蓄えの保存食を納めてほしい。
+great_work.work.capital_windows.name,都の窓
+great_work.work.capital_windows.client,メネス平野の都の役所
+great_work.work.capital_windows.body,都の大通りに、明るいガラス窓の並ぶ役所と市場を建てる。透きとおった窓ガラスと、ガラスを溶かすソーダ灰を納めてほしい。
+great_work.work.iron_bridge.name,鉄の橋
+great_work.work.iron_bridge.client,交易都市の役所
+great_work.work.iron_bridge.body,川に、洪水でも流されない鉄の橋を架ける。橋桁にする銑鉄と、鉄を溶かすコークスが要る。
+great_work.work.town_sanitation.name,町の衛生
+great_work.work.town_sanitation.client,交易都市の施療院
+great_work.work.town_sanitation.body,町の病を減らすため、洗い場と浴場を作り、皆に石けんを配る。石けんと、よく精製した塩を納めてほしい。
+great_work.item.salt,食塩
+great_work.item.preserved_food,保存食
+great_work.item.quicklime,生石灰
+great_work.item.charcoal,木炭
+great_work.item.dried_starch,干しでんぷん
+great_work.item.animal_glue,膠
+great_work.item.glass,ガラス
+great_work.item.soda_ash,ソーダ灰
+great_work.item.pig_iron,銑鉄
+great_work.item.coke,コークス
+great_work.item.soap,石けん
+great_work.resource.limestone,石灰石
+great_work.guide.heading,大事業：%s
+great_work.guide.rate,1 日に約 %s 作っています。あと約 %d 日。
+great_work.guide.idle,まだ作っていません。
+great_work.guide.daily,毎日、倉庫にある分を送る
+great_work.guide.deliver,いま納める
+great_work.guide.deliver_confirm,%s を %s 納めます。運賃 %s 銀、%d 日で届きます。
+great_work.guide.none,大事業を選ぶと、何を作って納めればよいかがここに出ます。
+great_work.guide.choose,大事業を選ぶ
+great_work.guide.next,次にやること
+great_work.guide.show,地図で示す
+great_work.step.deliver,倉庫の%sを納めましょう。
+great_work.step.funds,建てる資金が足りません。品を売るか、[b]帳簿[/b] の借入で用意しましょう。
+great_work.step.find_resource,%sを探しましょう。試料を採ると、近くの鉱床の兆候がわかります。
+great_work.step.stopped,%sが止まっています。施設を開いて理由を見ましょう。
+great_work.step.producing,%sを作っています。倉庫にたまったら納めましょう。
+great_work.step.research,%sの作り方を研究しましょう。[b]研究ノート[/b] と実験台で試せます。
+great_work.step.build_salt,湖の岸に [b]製塩所[/b] を建てて、鹹水を煮詰めましょう。
+great_work.step.build_preserved_food,町に [b]保存食の工場[/b] を建てて、丸芋を塩漬けにしましょう。塩は工場が自分で仕入れます。
+great_work.step.build_quicklime,石灰石の鉱床に [b]採掘所[/b] を、近くに [b]石灰窯[/b] を建てましょう。窯の燃料は薪か木炭で足ります。
+great_work.step.build_charcoal,森に [b]伐採所[/b] を、近くに [b]炭焼き窯[/b] を建てましょう。森は切り続けると尽きるので、時々ほかの森へ移します。
+great_work.step.build_dried_starch,町に [b]前処理所[/b] を建てて、丸芋からでんぷんを取りましょう。
+great_work.step.build_animal_glue,町に [b]膠の工場[/b] を建てましょう。町の生皮の量で、作れる量が決まります。
+great_work.notice.arrived,大事業「%s」に %s が %s 届きました。
+great_work.notice.rejected,%s は品位が足りないため、受け取られませんでした（%s 以上が要ります）。倉庫に残っています。
+great_work.notice.completed,大事業「%s」が完成しました。報酬 %s 銀。
+great_work.advance.body,大事業が完成し、研究院の名が広まりました。これから次のことができます。
+great_work.advance.see,大事業を見る
+great_work.advance.close,閉じる
+great_work.ledger.reward,大事業の報酬
+great_work.refusal.amount,納める量を入れてください。
+great_work.refusal.city_not_open,納品先の都市とまだ取引がありません。その地域に拠点を置いてください。
+great_work.refusal.completed,この大事業は、もう完成しています。
+great_work.refusal.locked,まだこのフェーズに進んでいません。
+great_work.refusal.low_quality,品位が条件に届かないため、受け取れません。
+great_work.refusal.no_road,納品先の都市まで運ぶ道がありません。
+great_work.refusal.not_selected,先にこの大事業を選んでください。
+great_work.refusal.nothing_held,倉庫にこの品がありません。
+great_work.refusal.nothing_remaining,この品は、もう必要な量を納めました。
+great_work.refusal.unknown_good,この品は、この大事業では受け取りません。
+great_work.refusal.unknown_work,その大事業はありません。
+tutorial.great_work.title,大事業
+tutorial.great_work.body,町や国は、大きな事業のために品物を求めています。大事業を 1 つ選び、決められた品を納めると、研究院の名が広まってフェーズが進みます。進むと、新しい地域へ調査隊を送れるようになり、研究員を増やせ、大きな発注が届きます。
+tutorial.great_work.choose,大事業を選ぶ
+tutorial.great_work.later,あとで
+tutorial.great_works.title,大事業
+tutorial.great_works.phase.title,フェーズ
+tutorial.great_works.phase.body,左にフェーズが並びます。今のフェーズの大事業のどれか 1 つを納め切ると、次のフェーズへ進みます。
+tutorial.great_works.choose.title,大事業を選ぶ
+tutorial.great_works.choose.body,作れそうな品の大事業を選びましょう。[b]この大事業を選ぶ[/b] を押すと、右に方針のカードが出ます。
+tutorial.great_works.next.title,次のフェーズ
+tutorial.great_works.next.body,右に、次のフェーズで開くものが出ます。
+great_work.next.separator,・

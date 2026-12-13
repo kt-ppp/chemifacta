@@ -7,6 +7,20 @@
 schema = 1
 classification = "provisional"
 
+# PH1d: reference construction costs of the facilities the guidance card
+# names, silver, for its 「建てる資金が足りません。」 [暫定: the smallest scales
+# measured in docs/process/PH1.md section 2]. Game settings, not prices of a
+# source; the construction itself is priced by the facility's own quote.
+[construction_silver]
+saltworks = 108000
+limestone_mine = 91000
+lime_kiln = 20000
+logging_camp = 20000
+charcoal_kiln = 60000
+preserving_works = 4000
+starch_sugar_works = 60000
+glue_works = 12000
+
 # What each phase opens. PH1b only records them: PH1c enforces them (regions
 # an expedition may survey, the institute's researchers, the size of special
 # orders). ph1-phases.md 「PH1a の答え」 3.

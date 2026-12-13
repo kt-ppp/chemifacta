@@ -24,13 +24,13 @@ const WATERWORKS: &str = "p1_waterworks";
 /// Region 1 with a solar saltworks on the city's node, a limestone mine and a
 /// wood-fired lime kiln, and a logging camp with a charcoal kiln, run until
 /// salt, quicklime and charcoal lie in the warehouse.
-struct Home {
-    world: World,
-    mine: u64,
-    saltworks: u64,
+pub(crate) struct Home {
+    pub(crate) world: World,
+    pub(crate) mine: u64,
+    pub(crate) saltworks: u64,
 }
 
-fn step(world: &mut World, mine: u64) {
+pub(crate) fn step(world: &mut World, mine: u64) {
     world
         .with_region(HOME_REGION, |_, industry, _| {
             if industry.mine_yard(mine).is_some() || industry.mine_seam_yard(mine).is_some() {
@@ -42,7 +42,7 @@ fn step(world: &mut World, mine: u64) {
     world.advance_day().unwrap();
 }
 
-fn home() -> Home {
+pub(crate) fn home() -> Home {
     let mut economy = Economy::new(12).unwrap();
     economy
         .credit(LedgerCategory::Sale, 500_000_000, "PH1b test capital")
@@ -174,13 +174,13 @@ fn audits(world: &World) {
 }
 
 /// The bundled data with other amounts, under the same keys.
-fn data(edit: impl FnOnce(&mut Vec<GreatWorkDefinition>)) -> GreatWorkData {
+pub(crate) fn data(edit: impl FnOnce(&mut Vec<GreatWorkDefinition>)) -> GreatWorkData {
     let mut data = (*GreatWorkData::bundled().unwrap()).clone();
     edit(&mut data.works);
     data
 }
 
-fn good(item: &str, kg: u64, min_fraction: Option<f64>) -> GreatWorkGood {
+pub(crate) fn good(item: &str, kg: u64, min_fraction: Option<f64>) -> GreatWorkGood {
     GreatWorkGood {
         item: item.into(),
         kg,
@@ -188,7 +188,7 @@ fn good(item: &str, kg: u64, min_fraction: Option<f64>) -> GreatWorkGood {
     }
 }
 
-fn set_goods(works: &mut [GreatWorkDefinition], key: &str, goods: Vec<GreatWorkGood>) {
+pub(crate) fn set_goods(works: &mut [GreatWorkDefinition], key: &str, goods: Vec<GreatWorkGood>) {
     works.iter_mut().find(|w| w.key == key).unwrap().goods = goods;
 }
 

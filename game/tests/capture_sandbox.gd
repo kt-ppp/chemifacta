@@ -38,7 +38,7 @@ func check_bar() -> void:
 	if not check(bar != null, "common bar exists"):
 		return
 	check(bar.size.y == 36 and bar.position == Vector2.ZERO, "bar is 36px high at top")
-	check(bar.navigation_buttons.size() == 9, "all nine destinations are present")
+	check(bar.navigation_buttons.size() == 10, "all ten destinations are present")
 	for node_name in ["SandboxDay", "SandboxFunds", "SandboxTodayBalance"]:
 		check(bar.find_child(node_name, true, false) != null, "bar field " + node_name)
 

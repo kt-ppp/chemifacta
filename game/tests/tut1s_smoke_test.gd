@@ -17,7 +17,7 @@ const FOREST_POINT := Vector2(20000, 29000)
 const FIRST_IDS := ["first_camera", "first_lab", "first_experiment", "first_records", "first_split",
 	"first_survey", "first_build", "first_warehouse", "first_ledger", "first_orders", "first_planet"]
 const SCREEN_IDS := ["region", "region_map", "lab_bench", "notebook", "research_jobs", "location",
-	"factories", "transport", "facility", "orders", "ledger", "planet"]
+	"factories", "transport", "facility", "great_works", "orders", "ledger", "planet"]
 ## TUT1c: the experiment screens and the item of 「実験の画面 ▾」 that opens each.
 const EXPERIMENTS := {"exp_ammonia": "OpenAmmoniaRecovery", "exp_sulfuric": "OpenSulfuricAcid",
 	"exp_metallurgy": "OpenMetallurgy", "exp_ceramics": "OpenCeramics", "exp_soap": "OpenSoap",
@@ -153,7 +153,8 @@ func _run() -> void:
 		return
 	check(not tutorial.running, "off in scripted runs")
 	check(tutorial.first_list().map(func(t: Dictionary): return t.id) == FIRST_IDS, "eleven first steps")
-	check(tutorial.tutorials.size() == FIRST_IDS.size() + SCREEN_IDS.size() + EXPERIMENTS.size(), "definitions loaded")
+	# PH1d: and the advisor's card on the great works, which never starts by itself.
+	check(tutorial.tutorials.size() == FIRST_IDS.size() + SCREEN_IDS.size() + EXPERIMENTS.size() + 1, "definitions loaded")
 	tutorial.running = true
 
 	await _title_screen()
@@ -448,6 +449,13 @@ func _last_steps() -> void:
 	await _capture("tut1b-end.png")
 	await _press("TutorialConfirm", _overlay().center_card)
 	await _frames()
+	# PH1d: the great works are offered; this run chooses later.
+	check(_overlay().center_card.visible, "the great works card")
+	check(_overlay().center_card.find_child("TutorialAccept", true, false) != null, "it offers the great works")
+	_clean_texts("great works card")
+	await _capture("tut1b-great-work.png")
+	await _press("TutorialDecline", _overlay().center_card)
+	await _frames()
 	for id in FIRST_IDS:
 		check(tutorial.done.has(id), "done: " + id)
 	check(tutorial.next_first().is_empty(), "first steps done")
@@ -538,6 +546,10 @@ func _screen_tutorials() -> void:
 	await _frames(40)
 	await _play("facility")
 
+	await _press("SandboxNav_great_works")
+	await _frames(20)
+	await _play("great_works")
+
 	await _press("SandboxNav_orders")
 	await _frames(20)
 	await _play("orders")
@@ -583,6 +595,7 @@ func _progress_and_advisor() -> void:
 	for id in FIRST_IDS + SCREEN_IDS + EXPERIMENTS.keys():
 		check(_find("AdvisorItem_" + id, advisor) != null and _find("AdvisorDone_" + id, advisor) != null,
 			"advisor item with ✓: " + id)
+	check(_find("AdvisorItem_great_work_intro", advisor) != null, "the advisor's great works card")
 	_clean_texts("advisor")
 	await _capture("tut1a-advisor.png")
 	await _press("AdvisorGroup_lab", advisor)

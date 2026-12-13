@@ -8,6 +8,7 @@ const TransportPanel = preload("res://scripts/transport_panel.gd")
 const MinePanel = preload("res://scripts/mine_panel.gd")
 const WorksPanel = preload("res://scripts/works_panel.gd")
 const PetroleumPanel = preload("res://scripts/petroleum_panel.gd")
+const GreatWorkCard = preload("res://scripts/great_work_card.gd")
 static var MODES: Dictionary:
 	get:
 		return {"terrain":str(TranslationServer.translate("region.modes.terrain")),"geology":str(TranslationServer.translate("region.modes.geology")),"water":str(TranslationServer.translate("region.modes.water")),"resources":str(TranslationServer.translate("region.modes.resources")),"cities":str(TranslationServer.translate("region.modes.cities")),"environment":str(TranslationServer.translate("region.modes.environment")),"transport":str(TranslationServer.translate("region.modes.transport"))}
@@ -154,6 +155,15 @@ func _build_ui() -> void:
 	canvas.add_child(map)
 	map.point_selected.connect(select_position)
 	map.set_data(RegionWorkspace.dto)
+	# PH1d: the guidance card of the chosen great work, over the map's corner.
+	var guide := GreatWorkCard.new()
+	canvas.add_child(guide)
+	guide.anchor_left = 1.0
+	guide.anchor_right = 1.0
+	guide.offset_left = -GreatWorkCard.WIDTH - 8.0
+	guide.offset_right = -8.0
+	guide.offset_top = 8.0
+	guide.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var panel := View.panel(body,tr("region.build_ui.panel"),300)
 	panel.get_parent().custom_minimum_size = Vector2(300,0)
 	var scroll := View.scrollbox(panel)

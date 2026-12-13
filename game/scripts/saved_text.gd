@@ -1419,6 +1419,9 @@ static func ledger(stored: Variant) -> String:
 	var text := str(stored)
 	if LEDGER_EXACT.has(text):
 		return _tr(LEDGER_EXACT[text])
+	# PH1d: 「great_work.<key>」 is the memo of a completed great work's reward.
+	if text.begins_with("great_work."):
+		return _tr("great_work.ledger.reward")
 	var shown := order(text)
 	return shown if shown != text else display(text)
 

@@ -1774,6 +1774,15 @@ func requote() -> void:
 ## stove), then estimate.
 func apply_request(request: Dictionary) -> void:
 	var kind := str(request.get("kind", "blast_furnace"))
+	# PH1d [地図で示す]: only the place (no kind), or a works with its defaults.
+	if kind.is_empty():
+		requote()
+		return
+	if kind in ["logging_camp", "charcoal_kiln", "starch_sugar_works", "glue_works", "preserving_works"]:
+		View.choose(kind_choice, kind)
+		_render()
+		requote()
+		return
 	# CER1d.1 (design 「CER1d の文言」4): 「ガラス工房」 or 「石灰窯」 with the
 	# comparison's fuel; the batch and the size keep the form's defaults.
 	if kind in ["glassworks", "lime_kiln"]:
