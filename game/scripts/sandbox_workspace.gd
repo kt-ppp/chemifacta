@@ -224,8 +224,11 @@ func great_works_after(tick: Dictionary) -> void:
 			research_notices.append(str(TranslationServer.translate("great_work.notice.rejected")) % [
 				words.item_name(str(row.item)), words.quality(str(row.item), row.min_fraction)])
 	_great_work_rejected = rejected
+	var bar: Script = load("res://scripts/sandbox_bar.gd")
+	for row: Dictionary in day.get("installments", []):
+		research_notices.append(str(TranslationServer.translate("great_work.notice.installment")) % [
+			words.work_name(str(row.work)), bar.grouped(str(int(row.silver)))])
 	for work: Dictionary in day.get("completed", []):
-		var bar: Script = load("res://scripts/sandbox_bar.gd")
 		research_notices.append(str(TranslationServer.translate("great_work.notice.completed")) % [
 			words.work_name(str(work.key)), bar.grouped(str(int(work.reward)))])
 	if day.get("phase") != null:

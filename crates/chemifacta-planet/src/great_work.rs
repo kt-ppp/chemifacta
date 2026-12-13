@@ -1,8 +1,10 @@
 //! PH1b (docs/design/ph1-phases.md, docs/process/PH1.md): the great works
 //! (大事業) of the civilisation's phases. A city asks for goods; the player
 //! chooses a great work, sends goods of the warehouse of that city's region,
-//! and when every good has arrived the work is complete: its reward is paid
-//! and, for a work of the current phase, the next phase begins.
+//! and when every good has arrived the work is complete and, for a work of the
+//! current phase, the next phase begins. PH2b: the reward is paid in
+//! installments, in step with the goods as they arrive; completion pays what
+//! is left, so the payments add up to the reward.
 //!
 //! - The state is created when the player first chooses a great work. A game
 //!   that never chose one saves and runs as before.
@@ -204,6 +206,33 @@ pub struct GreatWorkProgress {
     pub delivered: BTreeMap<String, u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completed_day: Option<u64>,
+    /// PH2b: silver of the reward already paid.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub paid: u64,
+}
+
+fn is_zero(silver: &u64) -> bool {
+    *silver == 0
+}
+
+impl GreatWorkProgress {
+    /// PH2b: the part of the reward earned by what has arrived: every good of
+    /// the work carries an equal share of the reward, earned in proportion to
+    /// the amount of it that has arrived.
+    fn earned(&self, work: &GreatWorkDefinition) -> u64 {
+        let sum: u128 = work
+            .goods
+            .iter()
+            .map(|good| {
+                let required = good.required_ug();
+                let got = self.delivered.get(&good.item).copied().unwrap_or(0);
+                u128::from(work.reward) * u128::from(got.min(required))
+                    / u128::from(required.max(1))
+            })
+            .sum();
+        // At most the reward, which is a u64.
+        (sum / work.goods.len().max(1) as u128) as u64
+    }
 }
 
 /// The saved state (absent until the player first chooses a great work).
@@ -343,6 +372,15 @@ pub(crate) fn refuse(refusal: GreatWorkRefusal) -> PlanetError {
     PlanetError::GreatWork(refusal)
 }
 
+/// PH2b: silver of a reward paid on one day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GreatWorkPayment {
+    pub work: String,
+    pub silver: u64,
+    /// What was left, paid on completion (it may be 0).
+    pub completion: bool,
+}
+
 /// What one planet day did to the great works (report only).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GreatWorkDay {
@@ -353,6 +391,8 @@ pub struct GreatWorkDay {
     /// the warehouse because its quality misses the condition.
     pub rejected: Vec<(String, String, f64)>,
     pub completed: Vec<String>,
+    /// PH2b: installments of the reward, and the rest of it on completion.
+    pub payments: Vec<GreatWorkPayment>,
     /// The new phase, when one began today.
     pub phase: Option<u8>,
 }
@@ -376,6 +416,8 @@ pub struct GreatWorkStatus {
     pub phase: u8,
     pub region: RegionNumber,
     pub reward: u64,
+    /// PH2b: silver of the reward already received.
+    pub paid: u64,
     pub unlocked: bool,
     pub selected: bool,
     pub city_open: bool,
@@ -619,8 +661,8 @@ impl World {
     }
 
     /// The day's great works, after the regions, the economy and the freight
-    /// of the day: arrivals count, complete works pay their reward and may
-    /// begin the next phase, then the daily sending sets out. A new phase's
+    /// of the day: arrivals count and pay their share of the reward, complete
+    /// works pay the rest and may begin the next phase, then the daily sending sets out. A new phase's
     /// order scale holds from the next day's orders.
     pub(crate) fn advance_great_works(&mut self) -> Result<GreatWorkDay> {
         let day = self.arrive_and_send()?;
@@ -655,27 +697,48 @@ impl World {
         let excess = state.record.len().saturating_sub(GREAT_WORK_LOG_LIMIT);
         state.record.drain(..excess);
         day.arrived = arrived;
-        let mut rewards = Vec::new();
+        let mut payments = Vec::new();
         for work in &data.works {
             let Some(progress) = state.progress.get_mut(&work.key) else {
                 continue;
             };
-            if progress.completed_day.is_some()
-                || !work.goods.iter().all(|good| {
-                    progress
-                        .delivered
-                        .get(&good.item)
-                        .copied()
-                        .unwrap_or(0)
-                        .saturating_add(GREAT_WORK_TOLERANCE_UG)
-                        > good.required_ug()
-                })
-            {
+            if progress.completed_day.is_some() {
+                continue;
+            }
+            let complete = work.goods.iter().all(|good| {
+                progress
+                    .delivered
+                    .get(&good.item)
+                    .copied()
+                    .unwrap_or(0)
+                    .saturating_add(GREAT_WORK_TOLERANCE_UG)
+                    > good.required_ug()
+            });
+            let due = if complete {
+                work.reward
+            } else if day.arrived.iter().any(|s| s.work == work.key) {
+                progress.earned(work)
+            } else {
+                continue;
+            };
+            // Revised data may ask less than was already paid.
+            let silver = due.saturating_sub(progress.paid);
+            progress.paid = progress.paid.max(due);
+            if silver > 0 || complete {
+                payments.push((
+                    work.region,
+                    GreatWorkPayment {
+                        work: work.key.clone(),
+                        silver,
+                        completion: complete,
+                    },
+                ));
+            }
+            if !complete {
                 continue;
             }
             progress.completed_day = Some(today);
             day.completed.push(work.key.clone());
-            rewards.push(work);
             if state.selected.as_deref() == Some(work.key.as_str()) {
                 state.daily = false;
             }
@@ -685,16 +748,17 @@ impl World {
             }
         }
         let daily = state.selected.clone().filter(|_| state.daily);
-        for work in rewards {
-            if work.reward > 0 {
+        for (region, payment) in payments {
+            if payment.silver > 0 {
                 // The ledger's description is a key (worded by the screens).
                 self.economy_mut().credit_in(
                     LedgerCategory::OrderReward,
-                    work.reward,
-                    &format!("great_work.{}", work.key),
-                    ledger_region(work.region),
+                    payment.silver,
+                    &format!("great_work.{}", payment.work),
+                    ledger_region(region),
                 )?;
             }
+            day.payments.push(payment);
         }
         if let Some(key) = daily
             && let Some(work) = data.work(&key)
@@ -757,6 +821,16 @@ impl World {
                     phase: work.phase,
                     region: work.region,
                     reward: work.reward,
+                    // A work completed before PH2b was paid in one sum.
+                    paid: state
+                        .and_then(|g| g.progress.get(&work.key))
+                        .map_or(0, |p| {
+                            if p.completed_day.is_some() {
+                                work.reward
+                            } else {
+                                p.paid
+                            }
+                        }),
                     unlocked: work.phase <= current,
                     selected: state.is_some_and(|g| g.selected.as_deref() == Some(&work.key)),
                     city_open: region.is_some(),

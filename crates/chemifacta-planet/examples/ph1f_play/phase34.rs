@@ -14,8 +14,6 @@
 //! `sell=on|off` with `low=2000000 high=4000000`: while the money is under
 //! `low`, the daily sending stops and the goods are sold at the city each
 //! week, until the money is over `high`.
-//! `installments=<silver>`: a what-if of paying that much of the reward in
-//! step with the deliveries (the game pays at completion only).
 //! `days=2400`, `save=<path>` (on completion), `amounts=item:kg,...` (other
 //! amounts than the data's: with huge ones the run only draws the curve of
 //! what has been made), `curve=100`, `verbose=on`.
@@ -963,8 +961,6 @@ pub(super) fn run(args: &Args) {
     let mut selling = false;
     let mut selling_days = 0;
     let region = p.world.great_work_data().work(&work).unwrap().region;
-    let installments = num(args, "installments", 0.0);
-    let mut paid = 0.0;
     let stops = arg(args, "stop", "on") == "on";
     let mut stopped: Vec<String> = Vec::new();
     let mut done = None;
@@ -1008,23 +1004,6 @@ pub(super) fn run(args: &Args) {
         // The lye the chlor-alkali works makes beyond what the dye takes.
         if work == "p3_dyeworks" && p.day().is_multiple_of(7) {
             sell_good(&mut p, HOME_REGION, "caustic_soda");
-        }
-        if installments > 0.0 {
-            let statuses = p.world.great_work_statuses().unwrap();
-            let goods = &statuses.iter().find(|s| s.key == work).unwrap().goods;
-            let share = goods
-                .iter()
-                .map(|g| (g.delivered_ug as f64 / g.required_ug as f64).min(1.0))
-                .sum::<f64>()
-                / goods.len() as f64;
-            let due = (installments * share - paid).floor();
-            if due >= 10_000.0 {
-                p.world
-                    .economy_mut()
-                    .credit(LedgerCategory::OrderReward, due as u64, "PH2a installment")
-                    .unwrap();
-                paid += due;
-            }
         }
         // The smallest synthetic-phenol works makes several times what the
         // resin takes: it stops at `phenol_stock` kg in the warehouse.
@@ -1141,6 +1120,11 @@ pub(super) fn run(args: &Args) {
         }
     }
     println!("days selling instead of sending: {selling_days}");
+    let received = p.world.great_work_statuses().unwrap();
+    println!(
+        "reward received: {}",
+        received.iter().find(|s| s.key == work).unwrap().paid
+    );
     let after = p.ledger_totals();
     let spent: BTreeMap<&String, i64> = after
         .iter()

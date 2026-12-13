@@ -127,9 +127,8 @@ goods = [
 ]
 
 # Phases 3 and 4: the amounts and rewards of docs/process/PH2a.md, all
-# provisional. Names, clients and descriptions are not written yet: the
-# screens show the keys and the goods' codes. PH2a section 5: with the reward
-# paid only at completion, the straightforward runs cannot pay their way.
+# provisional. PH2a section 5: the reward is paid in installments as the goods
+# arrive (PH2b), or the straightforward runs cannot pay their way.
 [[works]]
 key = "p3_farmland"
 phase = 3

@@ -156,7 +156,7 @@ func _render_work(work: Dictionary) -> void:
 	box.add_child(View.label(Words.description(key), "", true))
 	for good: Dictionary in work.goods:
 		Card.goods_row(box, good)
-	box.add_child(View.label(tr("great_work.next.reward") % Bar.grouped(str(int(work.reward))), "MonoLabel"))
+	box.add_child(View.label(_reward_text(work), "MonoLabel"))
 	var done: bool = work.completed_day != null
 	if not done and not bool(work.unlocked):
 		return
@@ -186,13 +186,18 @@ func _render_next(current: int) -> void:
 	else:
 		for row: String in Words.opening_rows(data.phases, current, region_name):
 			_next.add_child(View.label(row, "", true))
-	var reward := 0
+	var shown := {}
 	for work: Dictionary in data.works:
-		if int(work.phase) == current and (reward == 0 or bool(work.selected)):
-			reward = int(work.reward)
-	if reward > 0:
+		if int(work.phase) == current and (shown.is_empty() or bool(work.selected)):
+			shown = work
+	if not shown.is_empty() and int(shown.reward) > 0:
 		_next.add_child(HSeparator.new())
-		_next.add_child(View.label(tr("great_work.next.reward") % Bar.grouped(str(reward)), "MonoLabel", true))
+		_next.add_child(View.label(_reward_text(shown), "MonoLabel", true))
+
+
+## 「報酬：%s 銀（受け取り済み %s 銀）」 (PH2b: paid in installments).
+func _reward_text(work: Dictionary) -> String:
+	return tr("great_work.next.reward") % [Bar.grouped(str(int(work.reward))), Bar.grouped(str(int(work.paid)))]
 
 
 func region_name(number: int) -> String:

@@ -7884,7 +7884,7 @@ great_work.next.regions,調査隊を送れる地域：%s
 great_work.next.researchers,研究員：%d 人まで
 great_work.next.orders,特別発注：今の %d 倍ほどの量
 great_work.next.client,新しい依頼主：%s
-great_work.next.reward,報酬：%s 銀
+great_work.next.reward,報酬：%s 銀（受け取り済み %s 銀）
 great_work.next.last,これより先のフェーズはありません。
 great_work.client.phase_2,港の船主組合
 great_work.client.phase_3,都の役所
@@ -7907,6 +7907,24 @@ great_work.work.iron_bridge.body,川に、洪水でも流されない鉄の橋�
 great_work.work.town_sanitation.name,町の衛生
 great_work.work.town_sanitation.client,交易都市の施療院
 great_work.work.town_sanitation.body,町の病を減らすため、洗い場と浴場を作り、皆に石けんを配る。石けんと、よく精製した塩を納めてほしい。
+great_work.work.farmland.name,農地の改良
+great_work.work.farmland.client,交易都市の役所と農民組合
+great_work.work.farmland.body,痩せた畑に肥料を入れ、穀物の取れ高を上げる。骨や燐鉱から作る過リン酸石灰と、窒素を補う硫安を納めてほしい。
+great_work.work.dyeworks.name,染め場と晒し場
+great_work.work.dyeworks.client,交易都市の織物組合
+great_work.work.dyeworks.body,布を白く晒し、鮮やかな赤に染める大きな工場を建てる。晒しに使うさらし粉と、茜の赤を出すアリザリンを納めてほしい。
+great_work.work.telegraph.name,電信の線
+great_work.work.telegraph.client,交易都市の役所
+great_work.work.telegraph.body,町と町を電信の線で結ぶ。電線にする純度の高い銅と、電池と線の被いに使う鉛を納めてほしい。
+great_work.work.air_nitrogen.name,空の窒素
+great_work.work.air_nitrogen.client,グラム丘陵の役所
+great_work.work.air_nitrogen.body,空気の窒素から肥料と薬品を作る時代を開く。大量のアンモニアと硝酸を納めてほしい。
+great_work.work.electric_age.name,電気の時代
+great_work.work.electric_age.client,グラム丘陵の役所
+great_work.work.electric_age.body,発電所と送電線を建て、町に電気の灯りをともす。軽い送電線のアルミニウムと、機械の巻線の精製銅を納めてほしい。
+great_work.work.petroleum_polymers.name,石油と高分子
+great_work.work.petroleum_polymers.client,交易都市の商人組合
+great_work.work.petroleum_polymers.body,夜を明るくする灯りの油と、ゴムと樹脂の新しい品で、町の暮らしを変える。灯りの油、ゴム製品、フェノール樹脂を納めてほしい。
 great_work.item.salt,食塩
 great_work.item.preserved_food,保存食
 great_work.item.quicklime,生石灰
@@ -7943,6 +7961,7 @@ great_work.step.build_dried_starch,町に [b]前処理所[/b] を建てて、丸
 great_work.step.build_animal_glue,町に [b]膠とゼラチンの工場[/b] を建てましょう。町の生皮の量で、作れる量が決まります。
 great_work.notice.arrived,大事業「%s」に %s が %s 届きました。
 great_work.notice.rejected,%s は品位が足りないため、受け取られませんでした（%s 以上が要ります）。倉庫に残っています。
+great_work.notice.installment,大事業「%s」から、届いた分の代金 %s 銀を受け取りました。
 great_work.notice.completed,大事業「%s」が完成しました。報酬 %s 銀。
 great_work.advance.body,大事業が完成し、研究院の名が広まりました。これから次のことができます。
 great_work.advance.see,大事業を見る
