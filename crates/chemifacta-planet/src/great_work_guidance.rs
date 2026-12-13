@@ -329,7 +329,12 @@ fn built(
                     stopped,
                     kg_per_day: kg,
                     fresh: w.enabled && w.last.is_none(),
-                    exhausted: reason == Some(WorksReason::Exhausted),
+                    // FOR1: a moving camp with no forest left within reach
+                    // is as cut out as one that stays.
+                    exhausted: matches!(
+                        reason,
+                        Some(WorksReason::Exhausted | WorksReason::NoForestNearby)
+                    ),
                     reason,
                     separated: false,
                 }

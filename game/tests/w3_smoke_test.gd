@@ -894,6 +894,18 @@ func hills_works() -> void:
 	var camp_view: Dictionary = by_id[camp]
 	check(_text_of(inventory, "RegionalWorks_%d" % camp) == "%s · %s" % [tr("works.name.logging_camp"), tr("regional_inventory.refresh.running")], "MET1d-1 the camp's row")
 	check(_text_of(inventory, "WorksForestStock_%d" % camp) == tr("works.camp.stock") % _t(float(camp_view.forest_stock_t)) and _text_of(inventory, "WorksForestGrowth_%d" % camp) == tr("works.camp.growth") % _t(float(camp_view.forest_growth_t_per_year)), "MET1d-1 the forest stock and growth rows")
+	# FOR1: the switch (on for a camp built now), the days left and the moving line.
+	var move_on := inventory.find_child("WorksAutoMove_%d" % camp, true, false) as CheckBox
+	check(move_on != null and move_on.button_pressed and move_on.text == tr("works.camp.auto_move"), "FOR1 the camp's moving switch, on")
+	check(_text_of(inventory, "WorksForestDays_%d" % camp) == tr("works.camp.days_left") % int(camp_view.forest_days_left) and int(camp_view.forest_days_left) > 0, "FOR1 the days of wood left in the cell")
+	check(works_script.camp_moved_text(750.0, 3) == tr("works.camp.moved") % [tr("works.camp.distance_m") % 750, 3] and works_script.reason_lines({"status": "reassembling", "moving": {"distance_m": 1300, "days": 2}}, 3) == [[tr("works.camp.moved") % [tr("works.camp.distance_km") % "1.3", 2], "NoteLabel"]], "FOR1 the moving sentence")
+	check(works_script.reason_lines({"status": "stopped", "reason": "no_forest_nearby", "kind": "logging_camp"}, 3) == [[tr("works.reason.no_forest_nearby"), "WarningLabel"]], "FOR1 no forest within reach")
+	move_on.button_pressed = false
+	for index in range(6): await process_frame
+	move_on = inventory.find_child("WorksAutoMove_%d" % camp, true, false) as CheckBox
+	check(move_on != null and not move_on.button_pressed, "FOR1 the switch turned off")
+	move_on.button_pressed = true
+	for index in range(6): await process_frame
 	var simplified := inventory.find_child("WorksNote_%d" % camp, true, false) as Label
 	check(simplified != null and simplified.text == tr("works.note.simplified") and simplified.theme_type_variation == "MutedLabel", "MET1d-1.1 the simplifications' note")
 	# 「変更する」: 「次の日から新しい量で動かします。」

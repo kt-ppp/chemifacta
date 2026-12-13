@@ -292,7 +292,8 @@ fn works_stop_for_their_reasons_and_resume_after_the_crew() {
         .unwrap()
         .stock_g;
     // Coke ovens with no coal and a kiln with no wood stop; a camp cutting
-    // more than the cell holds stops as exhausted.
+    // more than the cell holds stops: it would move on (FOR1), but no cell
+    // within reach holds that cut either.
     let ovens = world
         .build_works(3, WorksKind::CokeOvens, at, 1_000_000, None, None)
         .unwrap();
@@ -314,7 +315,10 @@ fn works_stop_for_their_reasons_and_resume_after_the_crew() {
         Some(WorksReason::NoMaterial)
     );
     if stock < 500_000_000 {
-        assert_eq!(industry.works()[&camp].reason, Some(WorksReason::Exhausted));
+        assert_eq!(
+            industry.works()[&camp].reason,
+            Some(WorksReason::NoForestNearby)
+        );
     }
     // Coal with no 900 C test: only the pyritic bench in the warehouse.
     let deposit = coal(&world);

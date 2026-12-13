@@ -124,6 +124,8 @@ struct Player {
     last_step: String,
     steps: Vec<(u64, String)>,
     sold: BTreeMap<String, u64>,
+    /// FOR1: logging camps that moved on, and the days.
+    camp_moves: Vec<(u64, u64)>,
 }
 
 impl Player {
@@ -136,6 +138,7 @@ impl Player {
             loan_auto: arg(args, "loan", "auto") == "auto",
             loans: Vec::new(),
             min_funds: (funds, 0),
+            camp_moves: Vec::new(),
             unpaid_days: 0,
             built: Vec::new(),
             mines: Vec::new(),
@@ -211,7 +214,12 @@ impl Player {
         if self.world.economy().funds() < RESERVE {
             self.borrow();
         }
-        self.world.advance_day().unwrap();
+        let report = self.world.advance_day().unwrap();
+        for region in report.regions.values() {
+            for m in &region.camp_moves {
+                self.camp_moves.push((report.day, m.distance_m));
+            }
+        }
         let funds = self.world.economy().funds();
         if funds < self.min_funds.0 {
             self.min_funds = (funds, self.day());
@@ -781,6 +789,11 @@ impl Player {
             self.min_funds.1,
             self.loans,
             self.unpaid_days
+        );
+        println!(
+            "camp moves (day, m) {}: {:?}",
+            self.camp_moves.len(),
+            self.camp_moves
         );
         println!("built: {}", self.built.join("; "));
         println!("yard issues by hand: {}", self.manual_issues);
