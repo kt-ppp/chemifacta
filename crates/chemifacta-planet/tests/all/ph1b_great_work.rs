@@ -245,12 +245,12 @@ fn the_bundled_great_works_name_goods_of_the_game() {
     }
     let count = |p| data.works.iter().filter(|w| w.phase == p).count();
     assert_eq!([count(1), count(2), count(3), count(4)], [3, 3, 0, 0]);
-    // The phase-1 amounts of ph1-phases.md.
+    // The phase-1 amounts of PH1f.md.
     let store = data.work(SALT_STORE).unwrap();
     assert_eq!(
         store.goods,
         vec![
-            good("salt", 12_000, Some(0.90)),
+            good("salt", 30_000, Some(0.90)),
             good("preserved_food", 4_000, None)
         ]
     );
@@ -502,7 +502,7 @@ fn completion_pays_opens_the_next_phase_and_the_rest_can_follow() {
     }
     assert_eq!(completed.last(), Some(&(WATERWORKS.to_owned(), None)));
     assert_eq!(home.world.great_work_phase(), 2);
-    assert_eq!(rewards(&home.world, WATERWORKS), [600_000]);
+    assert_eq!(rewards(&home.world, WATERWORKS), [900_000]);
     assert_eq!(rewards(&home.world, SALT_STORE), [600_000]);
     home.audits();
     // The completed state survives a save.

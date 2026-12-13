@@ -7546,6 +7546,8 @@ tutorial.ui.show_tutorial,チュートリアルを表示する
 tutorial.ui.settings,設定
 tutorial.ui.settings_close,閉じる
 research_work.window.close,閉じる
+research_work.window.institute,研究院の研究員：%d 人
+research_work.window.institute_limited,研究院の研究員：%d / %d 人
 tutorial.group.lab,研究所と実験台
 tutorial.group.notebook,研究ノートと分析
 tutorial.group.works,工場と生産
@@ -7852,6 +7854,7 @@ great_work.phase.name_3,総合化学の確立
 great_work.phase.name_4,先端化学研究
 great_work.screen.title,大事業
 great_work.screen.future,このフェーズに進むと選べます。
+great_work.screen.preparing,この段階の大事業は、まだ準備中です。
 great_work.card.choose,この大事業を選ぶ
 great_work.card.choosing,選んでいます
 great_work.card.done,完成

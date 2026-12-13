@@ -1,9 +1,10 @@
 # PH1b great works (大事業), docs/design/ph1-phases.md and docs/process/PH1.md.
-# Every number here is a provisional game setting ([暫定]); PH1f measures and
-# revises them. Not historical data: no amount, price or reward is taken from
-# a source. No display text: the screens name phases, works and goods by these
-# keys. A save keeps only what was delivered, so revised amounts apply to
-# games already running (a completed work stays completed).
+# Every number here is a provisional game setting ([暫定]); the amounts and
+# rewards are those measured in docs/process/PH1f.md. Not historical data: no
+# amount, price or reward is taken from a source. No display text: the screens
+# name phases, works and goods by these keys. A save keeps only what was
+# delivered, so revised amounts apply to games already running (a completed
+# work stays completed).
 schema = 1
 classification = "provisional"
 
@@ -60,7 +61,7 @@ phase = 1
 region = 1
 reward = 600000
 goods = [
-    { item = "salt", kg = 12000, min_fraction = 0.90 },
+    { item = "salt", kg = 30000, min_fraction = 0.90 },
     { item = "preserved_food", kg = 4000 },
 ]
 
@@ -68,24 +69,24 @@ goods = [
 key = "p1_waterworks"
 phase = 1
 region = 1
-reward = 600000
+reward = 900000
 goods = [
-    { item = "quicklime", kg = 50000 },
-    { item = "charcoal", kg = 6000 },
+    { item = "quicklime", kg = 350000 },
+    { item = "charcoal", kg = 40000 },
 ]
 
 [[works]]
 key = "p1_infirmary"
 phase = 1
 region = 1
-reward = 600000
+reward = 2000000
 goods = [
-    { item = "dried_starch", kg = 5000 },
-    { item = "animal_glue", kg = 300 },
-    { item = "preserved_food", kg = 3000 },
+    { item = "dried_starch", kg = 60000 },
+    { item = "animal_glue", kg = 5000 },
+    { item = "preserved_food", kg = 10000 },
 ]
 
-# Phase 2: the amounts of PH1.md section 3, all provisional. Names, texts and
+# Phase 2: the goods of PH1.md section 3, the amounts of PH1f, all provisional. Names, texts and
 # cities are decided before PH1d [暫定: region 1, except the windows]. Glass
 # is not shipped between regions and river sand lies in region 5 only, so the
 # windows are built where the glass can be made: the city of region 5.
@@ -93,7 +94,7 @@ goods = [
 key = "p2_capital_windows"
 phase = 2
 region = 5
-reward = 3000000
+reward = 4000000
 goods = [
     { item = "glass", kg = 80000 },
     { item = "soda_ash", kg = 30000, min_fraction = 0.95 },
@@ -103,20 +104,20 @@ goods = [
 key = "p2_iron_bridge"
 phase = 2
 region = 1
-reward = 3000000
+reward = 6000000
 goods = [
-    { item = "pig_iron", kg = 150000 },
-    { item = "coke", kg = 40000 },
+    { item = "pig_iron", kg = 200000 },
+    { item = "coke", kg = 50000 },
 ]
 
 [[works]]
 key = "p2_town_sanitation"
 phase = 2
 region = 1
-reward = 3000000
+reward = 6000000
 goods = [
-    { item = "soap", kg = 15000 },
-    { item = "salt", kg = 30000, min_fraction = 0.97 },
+    { item = "soap", kg = 45000 },
+    { item = "salt", kg = 75000, min_fraction = 0.97 },
 ]
 
-# Phases 3 and 4: decided after PH1f's measurements.
+# Phases 3 and 4: not decided yet (docs/process/PH1f.md has the daily outputs).
