@@ -136,6 +136,14 @@ pub const CLIENT_SOAP_GUILD: &str = "交易都市の石けん職人組合";
 pub const CLIENT_SALT_GUILD_IN: &str = "地域{region}の塩商組合";
 pub const CLIENT_GLASS_GUILD_IN: &str = "地域{region}のガラス工房組合";
 pub const CLIENT_SOAP_GUILD_IN: &str = "地域{region}の石けん職人組合";
+/// PH1c: the clients later phases add. Stored as keys (the screen words them);
+/// the `_IN` forms are a city outside the founding region.
+pub const CLIENT_HARBOUR_SHIPOWNERS: &str = "great_work.client.harbour_shipowners";
+pub const CLIENT_HARBOUR_SHIPOWNERS_IN: &str = "great_work.client.harbour_shipowners@{region}";
+pub const CLIENT_CAPITAL_OFFICES: &str = "great_work.client.capital_offices";
+pub const CLIENT_CAPITAL_OFFICES_IN: &str = "great_work.client.capital_offices@{region}";
+pub const CLIENT_STATE_GRANARY: &str = "great_work.client.state_granary";
+pub const CLIENT_STATE_GRANARY_IN: &str = "great_work.client.state_granary@{region}";
 pub const ORDER_SALT_TITLE: &str = "{client}の塩";
 pub const ORDER_SODA_TITLE: &str = "{client}向けのソーダ灰";
 /// `{quantity}` is "N kg" (whole kg); `{quality}` is "N%".
