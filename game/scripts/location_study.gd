@@ -47,7 +47,14 @@ var stage_buttons: Dictionary = {}
 var debounce: Timer
 var build_button: Button
 var construction_quote: Dictionary = {}
-var capacity_factor := 1.0
+var capacity_factor := 1.0:
+	set(value):
+		capacity_factor = value
+		_factor_chosen = true
+## PH1g: until a design factor is chosen, the saltworks starts at a quarter
+## (×1 costs more than three times a new institute's money).
+const SALTWORKS_FIRST_FACTOR := 0.25
+var _factor_chosen := false
 ## OPS1: the chosen water intake (its logistics node; -1: the site's default).
 var intake_node := -1
 var intake_title: Label
@@ -1162,6 +1169,7 @@ func refresh() -> void:
 		if not routed.get("ok", false):
 			_show_error(routed)
 			return
+	_fit_first_factor()
 	if (lead_mode() or saltworks_mode()) and not map_data.is_empty():
 		if saltworks_mode(): _refresh_saltworks(started)
 		else: _refresh_lead(started)
@@ -2594,9 +2602,15 @@ static func intake_warning(quote: Dictionary, index: int) -> String:
 	if ratio == null or float(ratio) >= float(quote.get("intake_default_flow_ratio", 2)): return ""
 	return str(TranslationServer.translate("factory_operation.intake.low_flow")) % ("%.1f" % float(ratio))
 
+func _fit_first_factor() -> void:
+	if _factor_chosen: return
+	capacity_factor = SALTWORKS_FIRST_FACTOR if saltworks_mode() else 1.0
+	_factor_chosen = false
+
 func request_construction() -> Dictionary:
 	var item := selected()
 	if item.is_empty() or computing: return {"ok": false}
+	_fit_first_factor()
 	var lead := lead_mode()
 	var sw := saltworks_mode()
 	var method := str(item.get("route", "saltworks" if sw else ("leblanc" if View.value(route) == "leblanc" else "solvay")))

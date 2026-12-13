@@ -20,6 +20,7 @@ mod ferm_site;
 mod fertilizer_site;
 mod great_work;
 mod great_work_guidance;
+mod great_work_lots;
 mod iron_site;
 mod kiln_site;
 mod knowledge;
@@ -34,6 +35,7 @@ mod resin_site;
 mod rubber_site;
 mod silver_refinery_site;
 mod soap_site;
+mod standing_orders;
 mod world;
 
 pub use adv1_site::*;

@@ -351,6 +351,9 @@ func works_flow() -> void:
 		check(panel.kind_note.text == tr("works.ferm3.description." + kind), "FERM3S the description of " + kind)
 		if kind == "preserving_works":
 			var cure: OptionButton = panel.ferm.cure
+			# PH1g: the form starts on tubers.
+			check(not cure.disabled and not (panel.ferm.meat_note as Control).visible, "FERM3S the form starts on tubers")
+			choose(panel, "WorksFormFermPreserveFood", "meat")
 			check(cure.disabled and (panel.ferm.meat_note as Control).visible, "FERM3S meat is only salted")
 			choose(panel, "WorksFormFermPreserveFood", "tuber")
 			check(not cure.disabled and not (panel.ferm.meat_note as Control).visible, "FERM3S a tuber may be pickled")

@@ -62,6 +62,7 @@ mod petroleum;
 mod ph1b_great_work;
 mod ph1c_society;
 mod ph1d_guidance;
+mod ph1g_friction;
 mod poly1c2_resin;
 mod poly1d2_cellulose;
 mod poly1e_rubber;

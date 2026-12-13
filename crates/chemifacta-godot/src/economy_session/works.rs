@@ -20,7 +20,7 @@ use chemifacta_economy::{
     },
 };
 use chemifacta_planet::{PlanetError, RegionNumber};
-use chemifacta_world::{Position, Region};
+use chemifacta_world::{Mineral, Position, Region};
 
 pub(super) fn works_refusal(error: PlanetError) -> MineRefusal {
     use chemifacta_economy::EconomyError;
@@ -1004,6 +1004,10 @@ impl EconomySession {
                 "ok": true,
                 "region": n,
                 "forest": forest.is_some_and(|f| f.woodland_m2 > 0),
+                // PH1g: the lime kiln's form starts on wood without coal.
+                "has_coal": state.industry().mines().values().any(|m| m.mineral == Mineral::Coal)
+                    || state.industry().warehouse_lots().iter()
+                        .any(|(_, y)| y.lot.material == "material.coal"),
                 "stock_t": forest.map_or(0.0, |f| f.stock_g as f64 / 1e6),
                 "growth_t_per_year": forest.map_or(0.0, |f| f.growth_g_per_year as f64 / 1e6),
                 "land": land,
@@ -1400,8 +1404,8 @@ impl EconomySession {
             let n = region_arg(region)?;
             let id = id_arg(works_id)?;
             self.mine_command(world, |planet| {
-                planet.pause_works(n, id).map_err(works_refusal)?;
-                Ok(json!({"works_id": id, "region": n}))
+                let stopped = planet.pause_works(n, id).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "stopped_orders": stopped}))
             })
         })())
     }
@@ -1442,8 +1446,8 @@ impl EconomySession {
             let n = region_arg(region)?;
             let id = id_arg(works_id)?;
             self.mine_command(world, |planet| {
-                planet.remove_works(n, id).map_err(works_refusal)?;
-                Ok(json!({"works_id": id, "region": n}))
+                let stopped = planet.remove_works(n, id).map_err(works_refusal)?;
+                Ok(json!({"works_id": id, "region": n, "stopped_orders": stopped}))
             })
         })())
     }
@@ -1751,6 +1755,18 @@ impl EconomySession {
             view["aluminium_limits"] = super::aluminium_works::limits();
             view["crop_order"] = super::ferm_works::crop_view(&planet, n);
             view["animal_order"] = super::ferm_works::animal_view(&planet, n);
+            // PH1g: a soap works short of tallow says when the river's
+            // hardness is why.
+            if let Some(hardness) = planet.economy().soap_hard_water_mg_l(n)
+                && let Some(list) = view["works"].as_array_mut()
+            {
+                for row in list.iter_mut().filter(|w| {
+                    w["kind"] == "soap_works"
+                        && matches!(w["reason"].as_str(), Some("no_tallow" | "no_fat"))
+                }) {
+                    row["hard_water_mg_l"] = json!(hardness);
+                }
+            }
             // POLY1d-3: the four cellulose works' sizes and the markets.
             view["cellulose_limits"] = super::cellulose_works::limits();
             view["explosive_limits"] = super::explosives::limits();

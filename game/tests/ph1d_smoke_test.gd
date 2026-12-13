@@ -146,6 +146,8 @@ func the_screen() -> void:
 	await press("GreatWorkPhase_2")
 	check(find("GreatWorkFuture") != null and find("GreatWork_p2_iron_bridge") != null, "a later phase shows its works")
 	check(find("GreatWorkPick") == null, "a later phase has no choice")
+	await press("GreatWorkPhase_3")
+	check(text("GreatWorkPreparing") == tr("great_work.screen.preparing") and find("GreatWorkFuture") == null, "a phase without works says so")
 	await press("GreatWorkPhase_1")
 	await press("GreatWorkPick", find("GreatWork_" + SALT))
 	check(str(works().selected) == SALT, "the salt store is chosen")
@@ -306,6 +308,7 @@ func society() -> void:
 			break
 	await frames()
 	check(text("ResearchJobsStatus") == tr("great_work.refusal.researcher_limit") % 4, "the institute's limit: " + text("ResearchJobsStatus"))
+	check(text("ResearchInstitute") == tr("research_work.window.institute_limited") % [4, 4], "the institute's researchers: " + text("ResearchInstitute"))
 	window.close()
 
 	var saved: Script = load("res://scripts/saved_text.gd")

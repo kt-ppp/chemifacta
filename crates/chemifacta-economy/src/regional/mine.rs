@@ -936,6 +936,12 @@ pub struct Mine {
     /// MET1b-2: separated principal component (MINE1) or whole-ore lots.
     #[serde(default, skip_serializing_if = "MineOutput::is_separated")]
     pub output: MineOutput,
+    /// PH1g: a lots mine whose yard goes to the warehouse at the end of each
+    /// day's digging (「置き場から払い出す」 without the hand work). Set only
+    /// by a new action of the player under a great work that takes lots, so
+    /// older saves keep their yards. Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_issue: bool,
     /// ACID2e: blasting explosive selected for this mine (None keeps old behaviour).
     #[serde(
         default,
@@ -1324,6 +1330,7 @@ impl RegionalIndustry {
                 rate_change: None,
                 mined_grams: 0,
                 reason: None,
+                auto_issue: false,
                 output: if lots_only(quote.mineral) {
                     MineOutput::Lots
                 } else {
@@ -1416,6 +1423,14 @@ impl RegionalIndustry {
             return Err(refusal(MineRefusal::UnsupportedMineral));
         }
         mine.output = output;
+        mine.auto_issue = false;
+        Ok(())
+    }
+    /// PH1g: keep the mine's ore as dug and issue its yard to the warehouse
+    /// every day.
+    pub fn set_mine_auto_issue(&mut self, id: u64) -> Result<()> {
+        self.set_mine_output(id, MineOutput::Lots)?;
+        self.mine_mut(id)?.auto_issue = true;
         Ok(())
     }
     /// The ore kept at a mine's yard (MET1b-2), if any.
@@ -1783,6 +1798,12 @@ impl RegionalIndustry {
             }
             self.mines.insert(id, mine);
             days.insert(id, day);
+            // PH1g: the yard goes to the warehouse before the works run.
+            if self.mines[&id].auto_issue
+                && (self.mine_yards.contains_key(&id) || self.mine_seam_yards.contains_key(&id))
+            {
+                self.move_mine_yard_to_depot(id)?;
+            }
         }
         Ok(days)
     }

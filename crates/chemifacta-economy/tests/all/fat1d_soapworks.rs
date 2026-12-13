@@ -184,3 +184,22 @@ fn soap_works_quotes_builds_and_reports_missing_materials() {
     );
     let _ = (WorksKind::SoapWorks, TALLOW, COCONUT_OIL, MUD_SCUM);
 }
+
+#[test]
+fn hard_water_is_named_only_when_it_leaves_no_tallow() {
+    let mut econ = test_economy();
+    econ.set_market_population(30_000).unwrap();
+    econ.ensure_soap_market(BTreeMap::from([(1, 50.0)]))
+        .unwrap();
+    for _ in 0..10 {
+        econ.advance_day(0).unwrap();
+    }
+    assert_eq!(econ.soap_hard_water_mg_l(1), None);
+    // PH1f: a soda works in the town left the river this hard.
+    econ.update_soap_hardness(BTreeMap::from([(1, 4700.0)]))
+        .unwrap();
+    for _ in 0..400 {
+        econ.advance_day(0).unwrap();
+    }
+    assert_eq!(econ.soap_hard_water_mg_l(1), Some(4700.0));
+}

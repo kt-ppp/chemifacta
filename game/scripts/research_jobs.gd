@@ -265,6 +265,7 @@ func refresh() -> void:
 	if not research.get("ok", false):
 		return
 	var jobs: Array = research.get("jobs", [])
+	_render_institute(research)
 	for lab: Dictionary in research.get("laboratories", []):
 		_render_laboratory(research, lab, jobs)
 	var finished: Array = []
@@ -276,6 +277,20 @@ func refresh() -> void:
 		rows.add_child(HSeparator.new())
 	for job: Dictionary in finished.slice(0, FINISHED_ROWS):
 		_render_finished(job)
+
+
+## The researchers of every laboratory together, with the phase's limit in a
+## game that has one.
+func _render_institute(research: Dictionary) -> void:
+	var people := 0
+	for lab: Dictionary in research.get("laboratories", []):
+		people += int(lab.researchers)
+	var text := tr("research_work.window.institute") % people
+	if research.has("institute_researcher_limit"):
+		text = tr("research_work.window.institute_limited") % [people, int(research.institute_researcher_limit)]
+	var line := View.label(text, "MutedLabel", true)
+	line.name = "ResearchInstitute"
+	rows.add_child(line)
 
 
 func _render_laboratory(research: Dictionary, lab: Dictionary, jobs: Array) -> void:
