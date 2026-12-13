@@ -201,3 +201,56 @@ fn a_world_whose_mine_has_blasted_loads_again() {
     coal_step(&mut loaded, &chains);
     assert_eq!(world.save_json().unwrap(), loaded.save_json().unwrap());
 }
+
+/// FIX15: black powder and dynamite are two materials and share the mine's
+/// blasting record's port: a mine that changes its explosive keeps running.
+#[test]
+fn a_mine_that_changes_its_explosive_keeps_running() {
+    let (mut world, chains) = coal_supplies();
+    let region = 3;
+    let magazine = far_road_land(&world, region);
+    world
+        .build_magazine(
+            region,
+            magazine,
+            MagazineInput {
+                size: MagazineSize::Standard,
+                masonry: true,
+                lightning_conductor: true,
+                earth_mound: true,
+                separate_storage: false,
+            },
+        )
+        .unwrap();
+    let mine = *world
+        .region(region)
+        .unwrap()
+        .industry()
+        .mines()
+        .keys()
+        .next()
+        .unwrap();
+    for (choice, kind) in [
+        (ExplosiveChoice::BlackPowder, ExplosiveKind::BlackPowder),
+        (ExplosiveChoice::Dynamite, ExplosiveKind::Dynamite),
+    ] {
+        world.set_mine_explosive(region, mine, choice).unwrap();
+        world.set_explosive_order(region, kind, 20.0).unwrap();
+        for _ in 0..5 {
+            coal_step(&mut world, &chains);
+        }
+    }
+    let records: Vec<String> = world
+        .region(region)
+        .unwrap()
+        .industry()
+        .works_released()
+        .keys()
+        .filter(|k| k.contains(":mine-blasting"))
+        .cloned()
+        .collect();
+    assert_eq!(records.len(), 2, "{records:?}");
+    audits(&world);
+    let loaded = World::load_json(&world.save_json().unwrap()).unwrap();
+    audits(&loaded);
+}
