@@ -7,6 +7,7 @@ const T = preload("res://tests/text_check.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Archive = preload("res://scripts/workspace_archive.gd")
 const W2 = preload("res://tests/w2_fixture.gd")
+const Words = preload("res://scripts/great_works_text.gd")
 const SAVE := "user://w2-test.json"
 const OLD_SAVE := "user://w2-single-region.json"
 var failures := 0
@@ -174,7 +175,92 @@ func run() -> void:
 	check(sandbox.send_shipment(1, 2, "road", str(W2.source(W2.region(state, 1), "soda_ash").source), 25.0).get("ok", false), "second lot")
 	check(planet().shipments.size() == 1, "second lot in transit")
 	save_and_load()
+	await standing()
+	await standing_for_great_work()
 	finish()
+
+
+## LOG1: a 定期便 made in the send dialog, listed, run a day, stopped, resumed
+## and removed; the great work card's step points at it.
+func standing() -> void:
+	await screen("planet")
+	var view := current_scene
+	view.select_region(1)
+	check(view.panel.find_child("StandingEmpty", true, false) != null, "no standing shipment yet")
+	# The card's [地図で示す]: region 1 with 「別の地域へ送る」 framed, and the
+	# dialog opening on the destination and the good.
+	view.pending_send = {"code": "ship_standing", "item": "soda_ash", "need": null, "region": 1, "to": 2}
+	view.show_pending_send()
+	for index in range(3): await process_frame
+	var frame: Control = view.find_child("StandingGuideFrame", true, false)
+	check(frame != null and frame.visible, "send button framed")
+	var dialog: ConfirmationDialog = view.open_send_dialog(1)
+	for index in range(3): await process_frame
+	var destination: OptionButton = dialog.find_child("ShipDestination", true, false)
+	var cargo: OptionButton = dialog.find_child("ShipCargo", true, false)
+	check(destination.get_item_id(destination.selected) == 2 and str(cargo.get_item_metadata(cargo.selected).cargo) == "soda_ash", "destination and good chosen")
+	var rule: OptionButton = dialog.find_child("StandingRule", true, false)
+	var amount: SpinBox = dialog.find_child("StandingAmount", true, false)
+	amount.value = 10.0
+	var ten := tr("planet.standing.rule_daily") % (tr("planet.kg") % "10")
+	check(rule.get_item_text(0) == ten, "rule wording: " + rule.get_item_text(0))
+	var made: Dictionary = view.make_standing()
+	check(made.get("ok", false) and not dialog.visible, "standing shipment made: %s" % str(made))
+	for index in range(3): await process_frame
+	var state := planet()
+	if not check(state.standing.size() == 1, "one standing shipment"): return
+	var id := int(state.standing[0].id)
+	var row := tr("planet.standing.row") % [str(state.standing[0].cargo_label), tr("planet.region.coastal_port"), ten, tr("planet.standing.running")]
+	check(_texts(view.panel).contains(row), "list row: " + row)
+	var lots: int = state.shipments.size()
+	check(sandbox.advance_days(1).ok, "a day with a standing shipment")
+	check(planet().shipments.size() == lots + 1, "a lot set out by itself")
+	check(sandbox.planet_audit().get("balanced", false), "planet balance with a standing shipment")
+	view.set_standing_paused(id, true)
+	for index in range(3): await process_frame
+	check(_texts(view.panel).contains(tr("planet.standing.stopped")) and _texts(view.panel).contains(tr("planet.standing.resume")), "stopped")
+	view.set_standing_paused(id, false)
+	for index in range(3): await process_frame
+	check(_texts(view.panel).contains(tr("planet.standing.running")), "resumed")
+	view.remove_standing(id)
+	for index in range(3): await process_frame
+	check(planet().standing.is_empty() and view.panel.find_child("StandingEmpty", true, false) != null, "removed")
+	var card: String = Words.step_text({"code": "ship_standing", "item": "soda_ash", "need": null,
+		"from_key": "planet.region.salt_basin", "to_key": "planet.region.coastal_port"})
+	check(card == tr("great_work.step.ship_standing") % [tr("planet.region.salt_basin"), tr("great_work.item.soda_ash"), tr("planet.region.coastal_port")], "card sentence: " + card)
+
+
+## LOG1b: 「大事業「%s」に要る分だけ送る」 is offered for a good of the chosen
+## great work sent to its region, and is the card's choice. (The sending and
+## stopping are Rust tests: no phase 1 work takes a good this game can send.)
+func standing_for_great_work() -> void:
+	await screen("planet")
+	var view := current_scene
+	view.state.great_work = {"work": "p1_salt_store", "region": 2, "goods": ["soda_ash"]}
+	view.pending_send = {"code": "ship_standing", "item": "soda_ash", "need": null, "region": 1, "to": 2}
+	view.show_pending_send()
+	var dialog: ConfirmationDialog = view.open_send_dialog(1)
+	for index in range(3): await process_frame
+	var rule: OptionButton = dialog.find_child("StandingRule", true, false)
+	var amount: SpinBox = dialog.find_child("StandingAmount", true, false)
+	var name_of := tr("great_work.work.salt_store.name")
+	var words := tr("planet.standing.rule_great_work") % name_of
+	if not check(rule.item_count == 3 and rule.get_item_text(rule.selected) == words and not amount.editable, "the card's rule: " + rule.get_item_text(rule.selected)): return
+	view.state.great_work = null
+	var cargo: OptionButton = dialog.find_child("ShipCargo", true, false)
+	cargo.item_selected.emit(cargo.selected)
+	check(rule.item_count == 2 and str(rule.get_item_metadata(rule.selected)) == "daily" and amount.editable, "no great work rule without the work")
+	view.state.great_work = {"work": "p1_salt_store", "region": 2, "goods": ["soda_ash"]}
+	cargo.item_selected.emit(cargo.selected)
+	rule.select(2)
+	rule.item_selected.emit(2)
+	# The game has chosen no great work: the session refuses.
+	var made: Dictionary = view.make_standing()
+	check(not made.get("ok", false) and planet().standing.is_empty(), "refused without a chosen work: %s" % str(made))
+	dialog.hide()
+	check(view.standing_rule_text("great_work", 0.0, "p1_salt_store") == words, "list wording")
+	view.state.notices = [{"kind": "standing_met", "day": 1, "work": "p1_salt_store", "cargo_label": tr("great_work.item.soda_ash")}]
+	check(view.notice_lines() == [tr("planet.notice.standing_met") % [name_of, tr("great_work.item.soda_ash")]], "stopped wording: %s" % str(view.notice_lines()))
 
 
 ## A one-region game saves the pre-W2 document (no planet) and loads it

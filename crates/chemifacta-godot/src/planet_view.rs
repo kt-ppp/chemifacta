@@ -6,7 +6,8 @@
 use chemifacta_economy::regional::{RegionalIndustry, ShipmentSource};
 use chemifacta_logistics::Incompatibility;
 use chemifacta_planet::{
-    BaseKind, HOME_REGION, KnowledgeStage, PlanetError, RegionNumber, RouteKind, World,
+    BaseKind, HOME_REGION, KnowledgeStage, PlanetError, RegionNumber, RouteKind, StandingRule,
+    World,
 };
 use chemifacta_world::CrudeFamily;
 use serde::{Deserialize, Serialize};
@@ -70,6 +71,23 @@ pub(crate) enum PlanetNotice {
         day: u64,
         region: RegionNumber,
         cargo: String,
+    },
+    /// LOG1 「資金が足りないため、%s の定期便を今日は送りませんでした。」
+    StandingUnpaid {
+        day: u64,
+        from: RegionNumber,
+        to: RegionNumber,
+        cargo: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seam: Option<String>,
+    },
+    /// LOG1b 「大事業「%s」に要る%sがそろったので、定期便を止めました。」
+    StandingMet {
+        day: u64,
+        from: RegionNumber,
+        to: RegionNumber,
+        cargo: String,
+        work: String,
     },
     /// ACID2e: powder magazine accident, refinery fire, or mine blasting accident.
     Incident {
@@ -349,55 +367,6 @@ pub(crate) fn refusal(error: PlanetError) -> Refusal {
     }
 }
 
-/// Every shippable lot of a region (warehouse, retained acid, depot), in a
-/// fixed order: factory id, then cargo id. `source` is the JSON the screen
-/// passes back to `quote_shipment` / `send_shipment` unchanged.
-pub(crate) fn shipment_sources(
-    industry: &RegionalIndustry,
-) -> Result<Vec<(ShipmentSource, String, u128)>, String> {
-    let mut candidates: Vec<ShipmentSource> = Vec::new();
-    for &factory in industry.factories().keys() {
-        candidates.push(ShipmentSource::Warehouse { factory });
-        candidates.push(ShipmentSource::Byproduct { factory });
-    }
-    for cargo in industry.depot().keys() {
-        candidates.push(ShipmentSource::Depot {
-            cargo: cargo.clone(),
-        });
-    }
-    // MET1d-3 (decision 2): ore, limestone and coal lots, fuel and pig iron.
-    for (key, y) in industry.warehouse_lots() {
-        if chemifacta_economy::regional::lot_cargo(&y.lot.material).is_some() {
-            candidates.push(ShipmentSource::DepotLot { key: key.code() });
-        }
-    }
-    let crude = chemifacta_economy::regional::works::CRUDE_ITEMS
-        .iter()
-        .map(|c| c.2);
-    for item in chemifacta_economy::regional::SHIPPABLE_WORKS_ITEMS
-        .into_iter()
-        .chain(crude)
-    {
-        candidates.push(ShipmentSource::WorksItem {
-            item: item.to_owned(),
-        });
-    }
-    // PET1d-2: the crude in the wells' tanks.
-    for &well in industry.petroleum_works().tanks().keys() {
-        candidates.push(ShipmentSource::CrudeTank { well });
-    }
-    let mut rows = Vec::new();
-    for source in candidates {
-        let Ok((cargo, total)) = industry.shipment_micrograms(&source) else {
-            continue;
-        };
-        if total > 0 {
-            rows.push((source, cargo, total));
-        }
-    }
-    Ok(rows)
-}
-
 /// MET1d-3 (Q5 b): a source's name as the warehouse lists it (a coal seam
 /// lot by its seam).
 fn source_label(planet: &World, source: &ShipmentSource, cargo: &str) -> String {
@@ -420,7 +389,8 @@ fn source_rows(
     region: &chemifacta_world::Region,
 ) -> Result<Vec<Value>, String> {
     let city = industry.warehouse_position(region).ok();
-    shipment_sources(industry)?
+    industry
+        .shipment_sources()
         .into_iter()
         .map(|(source, cargo, total)| {
             let factory = match &source {
@@ -461,7 +431,7 @@ fn source_rows(
 /// 「倉庫の主な品目」: shippable stock summed by cargo, largest first.
 fn warehouse_rows(planet: &World, industry: &RegionalIndustry) -> Result<Vec<Value>, String> {
     let mut by_cargo: std::collections::BTreeMap<String, u128> = Default::default();
-    for (source, cargo, total) in shipment_sources(industry)? {
+    for (source, cargo, total) in industry.shipment_sources() {
         // PET1d-2: a tank's crude is not in the warehouse.
         if matches!(source, ShipmentSource::CrudeTank { .. }) {
             continue;
@@ -478,6 +448,52 @@ fn warehouse_rows(planet: &World, industry: &RegionalIndustry) -> Result<Vec<Val
             json!({"cargo": cargo, "label": label, "kg": kg(total)})
         })
         .collect())
+}
+
+/// A standing shipment's good as the warehouse lists it (coal by its seam).
+fn standing_label(planet: &World, cargo: &str, seam: Option<&str>) -> String {
+    match seam {
+        Some("main") => crate::translation::source("RUST_PLANET_CARGO_COAL_MAIN").to_owned(),
+        Some("pyritic_bench") => {
+            crate::translation::source("RUST_PLANET_CARGO_COAL_PYRITIC").to_owned()
+        }
+        _ => cargo_label(Some(planet), cargo),
+    }
+}
+
+/// LOG1b: the chosen great work the send dialog can send for (null: none).
+fn chosen_work(planet: &World) -> Value {
+    let chosen = planet.great_works().and_then(|g| {
+        let key = g.selected.as_deref()?;
+        g.completed_day(key).is_none().then_some(key)
+    });
+    match chosen.and_then(|key| planet.great_work_data().work(key)) {
+        Some(work) => json!({"work": work.key, "region": work.region,
+            "goods": work.goods.iter().map(|g| g.item.as_str()).collect::<Vec<_>>()}),
+        None => Value::Null,
+    }
+}
+
+/// LOG1: the standing shipments, in the order they were made.
+fn standing_rows(planet: &World) -> Result<Vec<Value>, String> {
+    planet
+        .standing_shipments()
+        .values()
+        .map(|s| {
+            let (rule, grams, work) = match &s.rule {
+                StandingRule::Daily { grams } => ("daily", *grams, None),
+                StandingRule::Above { grams } => ("above", *grams, None),
+                StandingRule::GreatWork { work } => ("great_work", 0, Some(work)),
+            };
+            Ok(
+                json!({"id": s.id, "from": s.from, "to": s.to, "kind": code(&s.kind)?,
+                "cargo": s.cargo,
+                "cargo_label": standing_label(planet, &s.cargo, s.seam.as_deref()),
+                "rule": rule, "work": work, "kg": grams as f64 / 1000.0, "paused": s.paused,
+                "blocked": s.blocked.map(|b| code(&b)).transpose()?}),
+            )
+        })
+        .collect()
 }
 
 /// The planet screen DTO (map, region panels, routes, freight in transit).
@@ -612,6 +628,12 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
                 | PlanetNotice::RubberFeedNoFunds { cargo, .. } => {
                     value["cargo_label"] = json!(cargo_label(Some(world), cargo));
                 }
+                PlanetNotice::StandingUnpaid { cargo, seam, .. } => {
+                    value["cargo_label"] = json!(standing_label(world, cargo, seam.as_deref()));
+                }
+                PlanetNotice::StandingMet { cargo, .. } => {
+                    value["cargo_label"] = json!(standing_label(world, cargo, None));
+                }
                 PlanetNotice::Surveyed { .. } | PlanetNotice::Incident { .. } => {}
             }
             Ok(value)
@@ -619,7 +641,8 @@ pub(crate) fn planet_view(world: &World, notices: &[PlanetNotice]) -> Result<Val
         .collect::<Result<Vec<_>, String>>()?;
     Ok(
         json!({"ok": true, "today": world.today(), "displayed": world.displayed(),
-        "regions": regions, "routes": routes, "shipments": shipments, "notices": notices}),
+        "regions": regions, "routes": routes, "shipments": shipments, "notices": notices,
+        "standing": standing_rows(world)?, "great_work": chosen_work(world)}),
     )
 }
 

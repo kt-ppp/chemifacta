@@ -7,6 +7,19 @@ const Bar = preload("res://scripts/sandbox_bar.gd")
 const MapView = preload("res://scripts/planet_map.gd")
 const RegionMap = preload("res://scripts/region_map.gd")
 const WorksPanel = preload("res://scripts/works_panel.gd")
+const Overlay = preload("res://scripts/tutorial_overlay.gd")
+const GreatWorks = preload("res://scripts/great_works_text.gd")
+## LOG1: the 「定期便」 step of the great work card to point at here: the card
+## sets it before this screen is up.
+static var pending_send: Dictionary = {}
+## How long the green frame stays round 「別の地域へ送る」.
+const FRAME_SECONDS := 12.0
+## The amounts the 定期便 fields start from, kg [暫定].
+const STANDING_DEFAULT_KG := {"daily": 100.0, "above": 0.0}
+var _frame: Control
+var _frame_left := 0.0
+## The step pointed at: its destination and good open chosen in the dialog.
+var _suggested: Dictionary = {}
 const BG := Color("11151B")
 const RAISED := Color("222A35")
 const BORDER := Color("2E3A48")
@@ -112,6 +125,8 @@ func _ready() -> void:
 	if source != null and source.has_signal("changed"):
 		source.connect("changed", refresh)
 	refresh()
+	if not pending_send.is_empty():
+		show_pending_send.call_deferred()
 
 
 func _build_overlays() -> void:
@@ -406,6 +421,102 @@ func _render_established(item: Dictionary) -> void:
 	actions.add_theme_constant_override("separation", 4)
 	View.button(actions, tr("planet.panel.view_region"), view_region.bind(int(item.region))).name = "ViewRegion"
 	View.button(actions, tr("planet.ship.title"), open_send_dialog.bind(int(item.region))).name = "OpenSendDialog"
+	_render_standing(int(item.region))
+
+
+## LOG1: the standing shipments that leave this region.
+func _render_standing(from: int) -> void:
+	panel.add_child(View.label(tr("planet.standing.heading"), "SectionTitle"))
+	var rows := View.column(panel)
+	rows.name = "StandingRows"
+	var list: Array = state.get("standing", []).filter(func(s): return int(s.from) == from)
+	if list.is_empty():
+		var empty := RichTextLabel.new()
+		empty.name = "StandingEmpty"
+		empty.bbcode_enabled = true
+		empty.fit_content = true
+		empty.scroll_active = false
+		empty.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty.text = tr("planet.standing.empty")
+		rows.add_child(empty)
+		return
+	for item: Dictionary in list:
+		var box := View.column(rows)
+		box.name = "Standing%d" % int(item.id)
+		var line := View.label(tr("planet.standing.row") % [str(item.cargo_label), region_name(int(item.to)),
+			standing_rule_text(str(item.rule), float(item.kg), str(item.get("work", ""))), standing_state_text(item)], "", true)
+		line.name = "StandingText"
+		box.add_child(line)
+		var actions := View.row(box)
+		var paused := bool(item.paused)
+		View.button(actions, tr("planet.standing.resume" if paused else "planet.standing.stop"),
+			set_standing_paused.bind(int(item.id), not paused)).name = "StandingToggle"
+		View.button(actions, tr("planet.standing.remove"), remove_standing.bind(int(item.id))).name = "StandingRemove"
+
+
+static func standing_rule_text(rule: String, kg: float, work: String = "") -> String:
+	if rule == "great_work":
+		return str(TranslationServer.translate("planet.standing.rule_great_work")) % GreatWorks.work_name(work)
+	var key := "planet.standing.rule_daily" if rule == "daily" else "planet.standing.rule_above"
+	return str(TranslationServer.translate(key)) % (str(TranslationServer.translate("planet.kg")) % MapView.kg_text(kg))
+
+
+static func standing_state_text(item: Dictionary) -> String:
+	var key := "planet.standing.running"
+	if bool(item.get("paused", false)):
+		key = "planet.standing.stopped"
+	elif str(item.get("blocked", "")) == "no_road":
+		key = "planet.standing.no_road"
+	elif str(item.get("blocked", "")) == "capacity":
+		key = "planet.standing.capacity"
+	return str(TranslationServer.translate(key))
+
+
+func set_standing_paused(id: int, paused: bool) -> Dictionary:
+	var response: Dictionary = Bar.invoke(self, "set_standing_paused", [id, paused])
+	_result(response)
+	return response
+
+
+func remove_standing(id: int) -> Dictionary:
+	var response: Dictionary = Bar.invoke(self, "remove_standing_shipment", [id])
+	_result(response)
+	return response
+
+
+## The great work card's [地図で示す]: the region the goods are in, with
+## 「別の地域へ送る」 framed.
+func show_pending_send() -> void:
+	_suggested = pending_send
+	pending_send = {}
+	if _suggested.is_empty():
+		return
+	select_region(int(_suggested.region))
+	if _frame == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 41
+		add_child(layer)
+		_frame = Overlay.Frame.new()
+		_frame.name = "StandingGuideFrame"
+		_frame.visible = false
+		layer.add_child(_frame)
+	_frame_left = FRAME_SECONDS
+
+
+func _process(delta: float) -> void:
+	if _frame == null:
+		return
+	_frame_left -= delta
+	var target := panel.find_child("OpenSendDialog", true, false) as Control
+	_frame.visible = _frame_left > 0.0 and target != null and target.is_visible_in_tree()
+	if not _frame.visible:
+		return
+	var rect := target.get_global_rect().grow(3.0)
+	if _frame.position != rect.position or _frame.size != rect.size:
+		_frame.position = rect.position
+		_frame.size = rect.size
+		_frame.queue_redraw()
 
 
 static func climate_name(code: String) -> String:
@@ -448,6 +559,10 @@ func notice_lines(today_only: bool = false) -> Array:
 			lines.append(tr("planet.notice.arrived") % [region_name(int(notice.from)), str(notice.cargo_label), MapView.kg_text(float(notice.kg))])
 		elif notice.kind == "surveyed":
 			lines.append(survey_sentence(region(int(notice.region))))
+		elif notice.kind == "standing_unpaid":
+			lines.append(tr("planet.notice.standing_unpaid") % str(notice.cargo_label))
+		elif notice.kind == "standing_met":
+			lines.append(tr("planet.notice.standing_met") % [GreatWorks.work_name(str(notice.work)), str(notice.cargo_label)])
 		elif notice.kind in ["soap_feed_short", "fertilizer_feed_short", "rubber_feed_short"]:
 			lines.append(tr("works.feed.notice_short") % [str(notice.cargo_label), ("%.2f" % (float(notice.bought_kg) / 1000.0)).trim_suffix("0").trim_suffix(".")])
 		elif notice.kind in ["soap_feed_no_funds", "fertilizer_feed_no_funds", "rubber_feed_no_funds"]:
@@ -604,12 +719,61 @@ func open_send_dialog(from: int) -> ConfirmationDialog:
 	quote.name = "ShipQuote"
 	quote.custom_minimum_size.x = 420
 	form.add_child(quote)
+	# LOG1: 定期便 (the good and the destination chosen above).
+	form.add_child(HSeparator.new())
+	form.add_child(View.label(tr("planet.standing.heading"), "SectionTitle"))
+	var rule := OptionButton.new()
+	rule.name = "StandingRule"
+	for code: String in ["daily", "above"]:
+		rule.add_item(standing_rule_text(code, STANDING_DEFAULT_KG[code]))
+		rule.set_item_metadata(rule.item_count - 1, code)
+	form.add_child(rule)
+	var standing_grid := GridContainer.new()
+	standing_grid.columns = 2
+	standing_grid.add_theme_constant_override("h_separation", 12)
+	form.add_child(standing_grid)
+	var standing_amount := SpinBox.new()
+	standing_amount.name = "StandingAmount"
+	standing_amount.min_value = 0.0
+	standing_amount.max_value = 1e12
+	standing_amount.step = 0.001
+	standing_amount.allow_greater = true
+	standing_amount.suffix = "kg"
+	standing_amount.custom_minimum_size.x = 200
+	standing_amount.value = STANDING_DEFAULT_KG.daily
+	_field(standing_grid, tr("planet.field.amount"), standing_amount)
+	var standing_make := dialog.add_button(tr("planet.standing.make"), false, "standing")
+	standing_make.name = "StandingMake"
+	standing_make.disabled = destinations.is_empty() or sources.is_empty()
+	var amounts := STANDING_DEFAULT_KG.duplicate()
+	standing_amount.value_changed.connect(func(value):
+		var code := str(rule.get_item_metadata(rule.selected))
+		if code == "great_work":
+			return
+		amounts[code] = value
+		rule.set_item_text(rule.selected, standing_rule_text(code, value)))
+	rule.item_selected.connect(func(index):
+		var code := str(rule.get_item_metadata(index))
+		standing_amount.editable = code != "great_work"
+		if code != "great_work":
+			standing_amount.set_value_no_signal(amounts[code]))
+	dialog.custom_action.connect(func(action):
+		if action == "standing":
+			make_standing())
 	if destinations.is_empty() or sources.is_empty():
 		quote.text = tr("planet.ship.no_destination") if destinations.is_empty() else tr("planet.panel.warehouse_empty")
 		quote.theme_type_variation = "DangerLabel"
-	_ship = {"from": from, "destination": destination, "mode": mode, "cargo": cargo, "amount": amount, "quote": quote}
-	cargo.item_selected.connect(func(_index): _fill_amount(); update_quote())
-	destination.item_selected.connect(func(_index): update_quote())
+	_ship = {"from": from, "destination": destination, "mode": mode, "cargo": cargo, "amount": amount, "quote": quote,
+		"rule": rule, "standing_amount": standing_amount}
+	if not _suggested.is_empty() and int(_suggested.region) == from:
+		_choose_suggested()
+	_offer_great_work_rule()
+	# The card's standing shipment for a good of the work: that rule first.
+	if not _suggested.is_empty() and int(_suggested.region) == from and _suggested.get("need") == null:
+		_choose_rule("great_work")
+	_frame_left = 0.0
+	cargo.item_selected.connect(func(_index): _fill_amount(); update_quote(); _offer_great_work_rule())
+	destination.item_selected.connect(func(_index): update_quote(); _offer_great_work_rule())
 	mode.item_selected.connect(func(_index): update_quote())
 	amount.value_changed.connect(func(_value): update_quote())
 	_fill_amount()
@@ -617,8 +781,71 @@ func open_send_dialog(from: int) -> ConfirmationDialog:
 	dialog.confirmed.connect(send_shipment)
 	dialog.canceled.connect(func(): _ship = {})
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(560, 300))
+	dialog.popup_centered(Vector2i(560, 460))
 	return dialog
+
+
+## The destination and the good of the step the card pointed at.
+func _choose_suggested() -> void:
+	var destination: OptionButton = _ship.destination
+	var cargo: OptionButton = _ship.cargo
+	var wanted: Variant = _suggested.get("need")
+	var code := str(_suggested.item) if wanted == null else str(wanted)
+	var to := destination.get_item_index(int(_suggested.to))
+	if to >= 0:
+		destination.select(to)
+	for index in range(cargo.item_count):
+		if str(cargo.get_item_metadata(index).cargo) == code:
+			cargo.select(index)
+			break
+
+
+## LOG1b: 「大事業「%s」に要る分だけ送る」 is a choice while the destination
+## and the good are those of the chosen great work.
+func _offer_great_work_rule() -> void:
+	var rule: OptionButton = _ship.rule
+	var work: Variant = state.get("great_work")
+	var offered := false
+	if work != null and _ship.destination.selected >= 0 and _ship.cargo.selected >= 0:
+		var cargo := str(_ship.cargo.get_item_metadata(_ship.cargo.selected).cargo)
+		offered = _ship.destination.get_item_id(_ship.destination.selected) == int(work.region) and work.goods.has(cargo)
+	var at := -1
+	for index in range(rule.item_count):
+		if str(rule.get_item_metadata(index)) == "great_work":
+			at = index
+	if offered and at < 0:
+		rule.add_item(standing_rule_text("great_work", 0.0, str(work.work)))
+		rule.set_item_metadata(rule.item_count - 1, "great_work")
+	elif not offered and at >= 0:
+		if rule.selected == at:
+			_choose_rule("daily")
+		rule.remove_item(at)
+
+
+func _choose_rule(code: String) -> void:
+	var rule: OptionButton = _ship.rule
+	for index in range(rule.item_count):
+		if str(rule.get_item_metadata(index)) == code:
+			rule.select(index)
+			rule.item_selected.emit(index)
+
+
+## 「定期便にする」
+func make_standing() -> Dictionary:
+	var request := ship_request()
+	if request.is_empty():
+		return {"ok": false}
+	var rule: OptionButton = _ship.rule
+	var response: Dictionary = Bar.invoke(self, "add_standing_shipment", [request.from, request.to, request.mode, request.source,
+		str(rule.get_item_metadata(rule.selected)), float(_ship.standing_amount.value)])
+	if response.get("ok", false):
+		_ship = {}
+		dialog.hide()
+	else:
+		var label: Label = _ship.quote
+		label.text = str(response.get("error", {}).get("message", ""))
+		label.theme_type_variation = "DangerLabel"
+	return response
 
 
 func _route_label(code: String) -> String:

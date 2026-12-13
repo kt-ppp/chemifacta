@@ -9,6 +9,9 @@
 //! phases), the first such good is.
 //!
 //! - Deliver: the work's region holds it and the daily sending is off.
+//! - LOG1 (docs/design/log1-standing-shipments.md 5): the good, or a material
+//!   a stopped works of its chain lacks, is in the warehouse of another region
+//!   with a route and no standing shipment brings it.
 //! - Works of phase 2 and later: the research sentence (their routes are
 //!   decided with the A/B choice).
 //! - Phase 1, the craft goods: the facility of the good and of its raw
@@ -28,7 +31,8 @@ use chemifacta_economy::regional::{
 use chemifacta_world::{Mineral, Position};
 
 use crate::{
-    GREAT_WORK_TOLERANCE_UG, GreatWorkDefinition, GreatWorks, RegionNumber, Result, World,
+    GREAT_WORK_TOLERANCE_UG, GreatWorkDefinition, GreatWorks, InterRegionNetwork, RegionNumber,
+    Result, RouteKind, World,
 };
 
 const UG_PER_KG: f64 = 1e9;
@@ -76,6 +80,8 @@ pub enum GuidanceCode {
     Coal,
     /// PH1g 「獣脂が手に入りません。町の水が硬くなり（%s mg/L）、…」
     HardWater,
+    /// LOG1 「%sの%sを、定期便で%sへ送りましょう。」
+    ShipStanding,
 }
 
 impl GuidanceCode {
@@ -93,6 +99,7 @@ impl GuidanceCode {
             Self::Order => "order",
             Self::Coal => "coal",
             Self::HardWater => "hard_water",
+            Self::ShipStanding => "ship_standing",
         }
     }
     /// Nothing for the player to do but wait (or study).
@@ -120,6 +127,8 @@ pub struct GuidanceStep {
     pub supplier: Option<(&'static str, bool)>,
     /// PH1g: the river hardness that leaves the soap works without tallow.
     pub hardness_mg_l: Option<f64>,
+    /// LOG1: where `ship_standing` sends to (`region` is where the goods are).
+    pub to: Option<RegionNumber>,
     /// Where to look on the map of `region`, when there is a place to show.
     pub region: RegionNumber,
     pub position: Option<Position>,
@@ -184,6 +193,23 @@ fn chain(item: &str) -> Vec<Facility> {
         "soap" => vec![Works(WorksKind::SoapWorks)],
         _ => Vec::new(),
     }
+}
+
+/// LOG1: the material another region could send to a works stopped by
+/// `reason` (the cargo id, also its name's code).
+fn shipped_material(reason: WorksReason) -> Option<&'static str> {
+    Some(match reason {
+        WorksReason::NoSodaAsh => "soda_ash",
+        WorksReason::NoLimestone => "limestone",
+        WorksReason::NoSand => "river_sand",
+        WorksReason::NoSalt => "salt",
+        WorksReason::NoQuicklime => "quicklime",
+        WorksReason::NoCoke => "coke",
+        WorksReason::NoPigIron => "pig_iron",
+        WorksReason::NoTallow => "tallow",
+        WorksReason::NoOre => "hematite_ore",
+        _ => return None,
+    })
 }
 
 /// One built facility as the card sees it.
@@ -423,7 +449,96 @@ impl World {
             need: None,
             supplier: None,
             hardness_mg_l: None,
+            to: None,
         }
+    }
+
+    /// LOG1: 「定期便で送りましょう」 when another region with a route to `to`
+    /// holds 1 t of `cargo` and no running standing shipment brings it there.
+    /// `need` names the material (None: the good itself).
+    fn ship_step(
+        &self,
+        item: &str,
+        need: Option<&'static str>,
+        cargo: &str,
+        min_fraction: Option<f64>,
+        to: RegionNumber,
+    ) -> Result<Option<GuidanceStep>> {
+        if self
+            .standing_shipments()
+            .values()
+            .any(|s| !s.paused && s.to == to && s.cargo == cargo)
+        {
+            return Ok(None);
+        }
+        for (&from, state) in self.regions() {
+            if from == to {
+                continue;
+            }
+            let held = match (need, CityGood::from_code(cargo)) {
+                // A good with a quality condition: only what passes.
+                (None, Some(good)) => {
+                    u128::from(state.industry().city_stock(good, min_fraction)?.passing_ug)
+                }
+                _ => self
+                    .standing_sources(from, cargo, None)?
+                    .iter()
+                    .map(|(_, ug)| ug)
+                    .sum(),
+            };
+            if held < u128::from(WORTH_SENDING_UG) || !self.can_carry(from, to, cargo)? {
+                continue;
+            }
+            let mut step =
+                Self::great_work_step(GuidanceCode::ShipStanding, item, None, from, None);
+            step.need = need;
+            step.to = Some(to);
+            return Ok(Some(step));
+        }
+        Ok(None)
+    }
+
+    /// Whether some direct route from `from` to `to` carries `cargo`.
+    fn can_carry(&self, from: RegionNumber, to: RegionNumber, cargo: &str) -> Result<bool> {
+        let catalog = self.region(from)?.industry().logistics().catalog();
+        let empty = InterRegionNetwork::default();
+        Ok([RouteKind::Road, RouteKind::Sea].into_iter().any(|kind| {
+            empty
+                .quote(
+                    self.config(),
+                    catalog,
+                    from,
+                    to,
+                    kind,
+                    cargo,
+                    1000,
+                    self.today(),
+                )
+                .is_ok()
+        }))
+    }
+
+    /// LOG1: a material a stopped works of the chain lacks and another region
+    /// holds.
+    fn ship_material_step(
+        &self,
+        item: &str,
+        links: &[(Facility, Vec<(RegionNumber, Built)>)],
+    ) -> Result<Option<GuidanceStep>> {
+        for (facility, all) in links {
+            let Facility::Works(_) = facility else {
+                continue;
+            };
+            for (number, one) in all {
+                let Some(cargo) = one.reason.and_then(shipped_material) else {
+                    continue;
+                };
+                if let Some(step) = self.ship_step(item, Some(cargo), cargo, None, *number)? {
+                    return Ok(Some(step));
+                }
+            }
+        }
+        Ok(None)
     }
 
     /// The coal deposit or the limestone deposit found in region `number`.
@@ -770,8 +885,25 @@ impl World {
             let first_of = |facility: Facility, all: &[(RegionNumber, Built)]| {
                 (facility, all.first().map(|(n, b)| (*n, b.position)))
             };
+            // LOG1: a good or a material another region could send.
+            // LOG1b: enough on the way (a shipment that stopped itself) is
+            // not asked for again.
+            let enough_coming = u128::from(passing)
+                .saturating_add(self.coming_ug(home, &good.item)?)
+                >= u128::from(remaining.saturating_sub(GREAT_WORK_TOLERANCE_UG));
+            let shipped = if passing < remaining.min(WORTH_SENDING_UG) && !enough_coming {
+                self.ship_step(&good.item, None, &good.item, good.min_fraction, home)?
+            } else {
+                None
+            };
+            let shipped = match shipped {
+                Some(s) => Some(s),
+                None => self.ship_material_step(&good.item, &links)?,
+            };
             let next = if !state.daily && passing >= remaining.min(WORTH_SENDING_UG) {
                 step(GuidanceCode::Deliver, None, None)
+            } else if let Some(shipped) = shipped {
+                shipped
             } else if work.phase > 1 {
                 match self.hard_water_stop(home)? {
                     Some((hardness, at)) if good.item == "soap" => {

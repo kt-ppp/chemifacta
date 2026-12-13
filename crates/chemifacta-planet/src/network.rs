@@ -177,6 +177,10 @@ pub struct Arrival {
 pub struct InterRegionNetwork {
     shipments: BTreeMap<u64, InterRegionShipment>,
     next_id: u64,
+    /// LOG1: the standing shipments (absent, and not saved, when there are
+    /// none).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) standing: BTreeMap<u64, crate::StandingShipment>,
 }
 
 /// BAL6 P9: a city merchant's freight to the remote market, silver per kg of

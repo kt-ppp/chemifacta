@@ -36,6 +36,7 @@ mod rubber_site;
 mod silver_refinery_site;
 mod soap_site;
 mod standing_orders;
+mod standing_shipments;
 mod world;
 
 pub use adv1_site::*;
@@ -65,6 +66,7 @@ pub use resin_site::*;
 pub use rubber_site::*;
 pub use silver_refinery_site::*;
 pub use soap_site::*;
+pub use standing_shipments::{StandingBlock, StandingDay, StandingRule, StandingShipment};
 pub use world::*;
 
 use chemifacta_logistics::Incompatibility;

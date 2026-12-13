@@ -489,6 +489,7 @@ impl World {
         if state.selected.as_deref() != Some(key) {
             state.selected = Some(key.to_owned());
             state.daily = false;
+            self.stop_standing_for_other_works(key);
         }
         Ok(())
     }

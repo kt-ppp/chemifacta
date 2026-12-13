@@ -42,6 +42,9 @@
 //!   ore=4 lime_mine=2 coal=4 coke=3 pig=1 the iron bridge (t a day)
 //!   salt=0.25 wash=improved|washed|traditional kiln=4 soap=1.36 tallow=600
 //!                    町の衛生
+//!   standing=on      LOG1: standing shipments between regions instead of
+//!                    weekly ones by hand (LOG1b: the iron bridge's goods by
+//!                    「大事業に要る分だけ送る」, which stops by itself)
 use std::collections::BTreeMap;
 
 use chemifacta_economy::{
@@ -555,6 +558,50 @@ impl Player {
             }
         }
         0.0
+    }
+
+    /// LOG1: once `from`'s warehouse holds `source`, makes the standing
+    /// shipment of it to `to` (the cheaper of sea and road); returns whether
+    /// it was made now.
+    fn stand(
+        &mut self,
+        from: RegionNumber,
+        to: RegionNumber,
+        source: ShipmentSource,
+        rule: StandingRule,
+    ) -> bool {
+        let held = self
+            .world
+            .region(from)
+            .unwrap()
+            .industry()
+            .shipment_micrograms(&source)
+            .map_or(0, |(_, ug)| ug);
+        if held < 1_000_000_000 {
+            return false;
+        }
+        let kind = [RouteKind::Sea, RouteKind::Road]
+            .into_iter()
+            .filter_map(|kind| {
+                let q = self
+                    .world
+                    .quote_shipment(from, to, kind, &source, held as f64 / 1e9)
+                    .ok()?;
+                Some((q.cost_silver, kind))
+            })
+            .min_by_key(|&(cost, _)| cost)
+            .map(|(_, kind)| kind);
+        let Some(kind) = kind else {
+            return false;
+        };
+        self.world
+            .add_standing_shipment(from, to, kind, &source, rule.clone())
+            .unwrap();
+        println!(
+            "  day {:4}: standing {source:?} {from} -> {to} by {kind:?}, {rule:?}",
+            self.day()
+        );
+        true
     }
 
     fn item_kg(&self, n: RegionNumber, item: &str) -> f64 {
@@ -1512,13 +1559,58 @@ fn phase2(args: &Args) {
     let mut done = None;
     let mut shipped: BTreeMap<String, f64> = BTreeMap::new();
     let mut sends = 0;
+    // LOG1: `standing=on` makes standing shipments instead of sending by hand.
+    let standing = arg(args, "standing", "off") == "on";
+    let mut wanted: Vec<(RegionNumber, ShipmentSource, StandingRule)> = Vec::new();
+    // LOG1b: 「大事業に要る分だけ送る」, the card's rule, with no amount kept.
+    let for_work = StandingRule::GreatWork { work: work.clone() };
+    if standing {
+        match work.as_str() {
+            "p2_iron_bridge" => {
+                for item in [works::PIG_IRON, works::COKE] {
+                    let source = ShipmentSource::WorksItem { item: item.into() };
+                    wanted.push((3, source, for_work.clone()));
+                }
+            }
+            "p2_town_sanitation" if soda != 0 => {
+                let all = StandingRule::Above { grams: 0 };
+                wanted.push((2, ShipmentSource::Warehouse { factory: soda }, all));
+            }
+            // The windows' soda ash also feeds the glass batch.
+            "p2_capital_windows" => {
+                let all = StandingRule::Above { grams: 0 };
+                wanted.push((2, ShipmentSource::Warehouse { factory: soda }, all));
+            }
+            _ => {}
+        }
+    }
+    // The limestone of the windows' batch: its lot appears with the mine.
+    let mut limestone_wanted =
+        standing && work == "p2_capital_windows" && !p.has_deposit(5, Mineral::Limestone);
     while p.day() < days {
+        wanted.retain(|(from, source, rule)| !p.stand(*from, region, source.clone(), rule.clone()));
+        if limestone_wanted {
+            let key = p
+                .world
+                .region(2)
+                .unwrap()
+                .industry()
+                .warehouse_lots()
+                .iter()
+                .find(|(_, y)| y.lot.material == works::LIMESTONE_MATERIAL)
+                .map(|(k, _)| k.code());
+            if let Some(key) = key {
+                // 3 t every 28 days, as by hand.
+                let rule = StandingRule::Daily { grams: 108_000 };
+                limestone_wanted = !p.stand(2, 5, ShipmentSource::DepotLot { key }, rule);
+            }
+        }
         p.sell_surplus(&work, &sell);
         if pause {
             pause_done(&mut p, &work);
         }
         // Weekly shipments by hand.
-        if p.day().is_multiple_of(7) {
+        if !standing && p.day().is_multiple_of(7) {
             if work == "p2_capital_windows" {
                 // Soda ash for the windows and the batch.
                 let held = p
@@ -1628,6 +1720,15 @@ fn phase2(args: &Args) {
     }
     p.report(&work, done);
     println!("shipments by hand: {sends} {shipped:?}");
+    println!(
+        "standing shipments: {}, stopped: {}",
+        p.world.standing_shipments().len(),
+        p.world
+            .standing_shipments()
+            .values()
+            .filter(|s| s.paused)
+            .count()
+    );
     println!(
         "card changes (first 30): {:?}",
         &p.steps[..p.steps.len().min(30)]

@@ -200,6 +200,30 @@ pub(crate) fn compute_day(inputs: DayInputs) -> Result<DayOutcome, String> {
         day: day.day,
         region,
     }));
+    notices.extend(
+        day.standing
+            .unpaid
+            .iter()
+            .map(|s| PlanetNotice::StandingUnpaid {
+                day: day.day,
+                from: s.from,
+                to: s.to,
+                cargo: s.cargo.clone(),
+                seam: s.seam.clone(),
+            }),
+    );
+    notices.extend(day.standing.met.iter().filter_map(|s| {
+        let chemifacta_planet::StandingRule::GreatWork { work } = &s.rule else {
+            return None;
+        };
+        Some(PlanetNotice::StandingMet {
+            day: day.day,
+            from: s.from,
+            to: s.to,
+            cargo: s.cargo.clone(),
+            work: work.clone(),
+        })
+    }));
     if planet.economy().soap_market_started() {
         for &n in day.regions.keys() {
             if let Ok(Some(view)) = planet.economy().soap_market_view(n, 0.0) {

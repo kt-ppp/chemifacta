@@ -1919,6 +1919,22 @@ planet.ship.send,送る
 planet.ship.cancel,やめる
 planet.ship.no_destination,送り先になる拠点がありません。別の地域に拠点を置いてください。
 planet.ship.factory_suffix,（工場 %d）
+planet.standing.heading,定期便
+planet.standing.make,定期便にする
+planet.standing.stop,止める
+planet.standing.resume,再開する
+planet.standing.remove,消す
+planet.standing.rule_daily,毎日 %s ずつ送る
+planet.standing.rule_above,倉庫に %s より多くある分を送る
+planet.standing.rule_great_work,大事業「%s」に要る分だけ送る
+planet.standing.row,%s → %s　%s　%s
+planet.standing.running,動いています
+planet.standing.stopped,止めています
+planet.standing.no_road,送れません（道がありません）
+planet.standing.capacity,送れません（道の容量を超えます）
+planet.standing.empty,定期便はありません。[b]別の地域へ送る[/b] で品と送り先を選び、[b]定期便にする[/b] を押します。
+planet.notice.standing_unpaid,資金が足りないため、%s の定期便を今日は送りませんでした。
+planet.notice.standing_met,大事業「%s」に要る%sがそろったので、定期便を止めました。
 planet.field.destination,送り先
 planet.field.mode,手段
 planet.field.cargo,品目
@@ -7963,6 +7979,7 @@ great_work.step.add,%sを建てましょう。
 great_work.step.order,倉庫の画面で、%sの注文を出しましょう。工場は、注文した品が届くと動きます。
 great_work.step.coal,%sには燃料の石炭が要ります。[b]炭鉱[/b] を建てましょう。資金が足りなければ、[b]帳簿[/b] の借入で用意できます。
 great_work.step.hard_water,獣脂が手に入りません。町の水が硬くなり（%s mg/L）、町の石けん屋が獣脂を多く使っています。上流の排水を見直しましょう。
+great_work.step.ship_standing,%sの%sを、定期便で%sへ送りましょう。
 great_work.guide.surplus,資金が少なくなっています。倉庫の余った%sは、市場で売れます。
 great_work.notice.orders_stopped,%s を使う工場がすべて止まったので、%s の注文を止めました。
 great_work.facility.coal_mine,炭鉱

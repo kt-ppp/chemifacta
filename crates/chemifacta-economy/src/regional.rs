@@ -6408,6 +6408,44 @@ impl RegionalIndustry {
         }
         Ok((cargo, mass(&stock)?))
     }
+    /// Every shippable lot of the region (warehouse, retained acid, depot),
+    /// with its cargo id and µg, in a fixed order: factory id, then cargo id.
+    /// Empty ones are left out.
+    pub fn shipment_sources(&self) -> Vec<(ShipmentSource, String, u128)> {
+        let mut candidates: Vec<ShipmentSource> = Vec::new();
+        for &factory in self.factories.keys() {
+            candidates.push(ShipmentSource::Warehouse { factory });
+            candidates.push(ShipmentSource::Byproduct { factory });
+        }
+        for cargo in self.depot.keys() {
+            candidates.push(ShipmentSource::Depot {
+                cargo: cargo.clone(),
+            });
+        }
+        // MET1d-3 (decision 2): ore, limestone and coal lots, fuel and pig iron.
+        for (key, y) in self.warehouse_lots() {
+            if lot_cargo(&y.lot.material).is_some() {
+                candidates.push(ShipmentSource::DepotLot { key: key.code() });
+            }
+        }
+        let crude = works::CRUDE_ITEMS.iter().map(|c| c.2);
+        for item in SHIPPABLE_WORKS_ITEMS.into_iter().chain(crude) {
+            candidates.push(ShipmentSource::WorksItem {
+                item: item.to_owned(),
+            });
+        }
+        // PET1d-2: the crude in the wells' tanks.
+        for &well in self.petroleum_works().tanks().keys() {
+            candidates.push(ShipmentSource::CrudeTank { well });
+        }
+        candidates
+            .into_iter()
+            .filter_map(|source| {
+                let (cargo, total) = self.shipment_micrograms(&source).ok()?;
+                (total > 0).then_some((source, cargo, total))
+            })
+            .collect()
+    }
     /// MET1d-3: the freight (silver) of `micrograms` of a lot source from
     /// the places it lies at to the city (0 for the other sources, which lie
     /// at the city).
