@@ -12,13 +12,18 @@
 //! - Goods of another region are first shipped to the work's region by the
 //!   ordinary inter-region freight.
 //! - A great work never opens a reaction, process, facility or measurement
-//!   (AGENTS.md 10). What a phase opens in the society is enforced by PH1c.
+//!   (AGENTS.md 10).
+//! - PH1c: what a phase opens in the society (the regions a survey party may
+//!   go to, the institute's researchers, the size of special orders) holds
+//!   only in a game that turned the phase limits on at its start. Older saves
+//!   and games without them are not limited. The flag is the economy's
+//!   `society_scale`, so every save form carries it.
 //! - No display text: phases, works, goods and refusals are keys.
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use chemifacta_economy::{
-    LedgerCategory,
+    Economy, LedgerCategory, SocietyScale,
     regional::{
         RegionalIndustry,
         works::delivery::{CityGood, CityStock},
@@ -48,6 +53,15 @@ pub struct PhaseData {
     pub researcher_limit: u32,
     /// PH1c: the factor on the size of special orders.
     pub order_multiplier: u32,
+}
+
+impl PhaseData {
+    fn scale(&self) -> SocietyScale {
+        SocietyScale {
+            phase: self.number,
+            order_multiplier: self.order_multiplier,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -152,6 +166,15 @@ impl GreatWorkData {
     }
     pub fn last_phase(&self) -> u8 {
         u8::try_from(self.phases.len()).unwrap_or(u8::MAX)
+    }
+    pub fn phase(&self, number: u8) -> Option<&PhaseData> {
+        self.phases.iter().find(|p| p.number == number)
+    }
+    /// PH1c: the researchers the institute may employ, all laboratories
+    /// together (None: the game has no phase limits).
+    pub fn researcher_limit(&self, economy: &Economy) -> Option<u32> {
+        let scale = economy.society_scale()?;
+        self.phase(scale.phase).map(|p| p.researcher_limit)
     }
     pub fn work(&self, key: &str) -> Option<&GreatWorkDefinition> {
         self.works.iter().find(|w| w.key == key)
@@ -275,6 +298,8 @@ pub enum GreatWorkRefusal {
     UnknownGood,
     /// The work belongs to a later phase.
     Locked,
+    /// PH1c: no survey party goes to that region in the current phase.
+    RegionLocked,
     Completed,
     /// Deliveries go to the chosen great work.
     NotSelected,
@@ -298,6 +323,7 @@ impl GreatWorkRefusal {
             Self::UnknownWork => "great_work.refusal.unknown_work",
             Self::UnknownGood => "great_work.refusal.unknown_good",
             Self::Locked => "great_work.refusal.locked",
+            Self::RegionLocked => "great_work.refusal.region_locked",
             Self::Completed => "great_work.refusal.completed",
             Self::NotSelected => "great_work.refusal.not_selected",
             Self::CityNotOpen => "great_work.refusal.city_not_open",
@@ -310,7 +336,7 @@ impl GreatWorkRefusal {
     }
 }
 
-fn refuse(refusal: GreatWorkRefusal) -> PlanetError {
+pub(crate) fn refuse(refusal: GreatWorkRefusal) -> PlanetError {
     PlanetError::GreatWork(refusal)
 }
 
@@ -405,6 +431,38 @@ impl World {
     /// The current phase (1 before any choice).
     pub fn great_work_phase(&self) -> u8 {
         self.great_works.as_ref().map_or(1, |g| g.phase)
+    }
+
+    /// PH1c: turn the phase limits on (one replayed economy command), at the
+    /// start of a new game only: never for an older save. Returns whether
+    /// they were off.
+    pub fn start_society_limits(&mut self) -> Result<bool> {
+        if self.economy().society_scale().is_some() {
+            return Ok(false);
+        }
+        let scale = self.phase_data()?.scale();
+        Ok(self.economy_mut().set_society_scale(scale)?)
+    }
+    /// PH1c: what the current phase opens, in a game with phase limits (None:
+    /// nothing is limited).
+    pub fn society_limits(&self) -> Option<&PhaseData> {
+        self.economy().society_scale()?;
+        self.great_work_data.phase(self.great_work_phase())
+    }
+    fn phase_data(&self) -> Result<&PhaseData> {
+        self.great_work_data
+            .phase(self.great_work_phase())
+            .ok_or(PlanetError::Missing("phase"))
+    }
+    /// Keep the economy's copy of the phase's order scale up to date (a new
+    /// phase, or revised phase data). A game without phase limits is left
+    /// alone.
+    fn sync_society(&mut self) -> Result<()> {
+        if self.economy().society_scale().is_some() {
+            let scale = self.phase_data()?.scale();
+            self.economy_mut().set_society_scale(scale)?;
+        }
+        Ok(())
     }
 
     /// 「この大事業を選ぶ」: any great work of the current or an earlier phase
@@ -558,8 +616,15 @@ impl World {
 
     /// The day's great works, after the regions, the economy and the freight
     /// of the day: arrivals count, complete works pay their reward and may
-    /// begin the next phase, then the daily sending sets out.
+    /// begin the next phase, then the daily sending sets out. A new phase's
+    /// order scale holds from the next day's orders.
     pub(crate) fn advance_great_works(&mut self) -> Result<GreatWorkDay> {
+        let day = self.arrive_and_send()?;
+        self.sync_society()?;
+        Ok(day)
+    }
+
+    fn arrive_and_send(&mut self) -> Result<GreatWorkDay> {
         let mut day = GreatWorkDay::default();
         let today = self.today();
         let data = self.great_work_data.clone();

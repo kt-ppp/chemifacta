@@ -26,7 +26,7 @@ fn lot(formula: &str, kg: f64) -> Vessel {
 /// The design table's port town (provisional): soda ×2.0, salt ×1.5,
 /// freight out of the region 1.2 silver/kg (BAL6 P9: 1,000 km of sea beyond
 /// the port), 60 t a month.
-fn port(population: u64, cap_kg: f64) -> CityMarketSettings {
+pub(crate) fn port(population: u64, cap_kg: f64) -> CityMarketSettings {
     let mut exports = ExportSettings::bundled().unwrap();
     exports.products[0].remote_freight_per_kg = 1.2;
     exports.products[0].monthly_cap_kg = cap_kg;

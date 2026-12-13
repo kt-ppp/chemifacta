@@ -73,7 +73,9 @@ func state() -> Dictionary:
 	result["speed"] = speed
 	return result
 
-func start_new(seed: int = 123, institution_name: Variant = null, region_seed: int = 8141) -> Dictionary:
+## `phase_limits` (PH1c): the great works' phases limit what the society opens
+## (regions, researchers, orders). The title screen's new game turns it on.
+func start_new(seed: int = 123, institution_name: Variant = null, region_seed: int = 8141, phase_limits: bool = false) -> Dictionary:
 	var refused := refuse_while_advancing()
 	if not refused.is_empty(): return refused
 	var candidate: RefCounted = ClassDB.instantiate("EconomySession")
@@ -91,6 +93,9 @@ func start_new(seed: int = 123, institution_name: Variant = null, region_seed: i
 	if not result.get("ok", false): return result
 	var transport: Dictionary = candidate.configure_transport(world)
 	if not transport.get("ok", false): return transport
+	if phase_limits:
+		var limited: Dictionary = candidate.start_society_limits(world)
+		if not limited.get("ok", false): return limited
 	cancel_requests()
 	RegionWorkspace.session = world
 	RegionWorkspace.reset_region()

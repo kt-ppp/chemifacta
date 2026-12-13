@@ -155,6 +155,19 @@ impl EconomySession {
     fn great_work_summary(&self) -> VarDictionary {
         planet_response(Ok(summary(self.planet.as_ref())))
     }
+    /// PH1c: a new game turns on what the phases open in the society (the
+    /// regions a survey party may go to, the institute's researchers, the
+    /// size of special orders). Never called for a loaded game.
+    #[func]
+    fn start_society_limits(&mut self, world: Gd<WorldSession>) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        planet_response(self.planet_command(world, |planet| {
+            planet.start_society_limits().map_err(refusal)?;
+            view(planet)
+        }))
+    }
     /// The great works (read only; before any choice too).
     #[func]
     fn great_works(&self, world: Gd<WorldSession>) -> VarDictionary {

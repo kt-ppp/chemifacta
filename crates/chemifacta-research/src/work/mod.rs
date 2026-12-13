@@ -37,6 +37,9 @@ pub type SpecimenId = u64;
 /// [`refusal_code`]; the screen words it (RT1c).
 pub mod refusal {
     pub const RESEARCHER_LIMIT: &str = "researcher limit";
+    /// PH1c: the institute's researchers, all laboratories together, in a game
+    /// with phase limits.
+    pub const INSTITUTE_RESEARCHER_LIMIT: &str = "institute researcher limit";
     pub const RESEARCHER_WORKING: &str = "researcher is working";
     pub const BENCH_LIMIT: &str = "bench limit";
     pub const BENCH_FUNDS: &str = "insufficient funds for the bench";
@@ -68,6 +71,7 @@ pub fn refusal_code(e: &ResearchError) -> Option<&'static str> {
     use refusal::*;
     Some(match message.as_str() {
         RESEARCHER_LIMIT => "researcher_limit",
+        INSTITUTE_RESEARCHER_LIMIT => "great_work.refusal.researcher_limit",
         RESEARCHER_WORKING => "researcher_working",
         BENCH_LIMIT => "bench_limit",
         BENCH_FUNDS => "funds",
@@ -797,6 +801,19 @@ impl WorkState {
         require(l.researchers < maximum, refusal::RESEARCHER_LIMIT)?;
         l.researchers += 1;
         Ok(())
+    }
+    /// Researchers of every laboratory together.
+    pub fn institute_researchers(&self) -> u32 {
+        self.laboratories.values().map(|l| l.researchers).sum()
+    }
+    /// PH1c: `hire` while the institute employs fewer than `limit` people
+    /// altogether. Station researchers count; a new station is never refused.
+    pub fn hire_within(&mut self, lab: LaboratoryId, limit: u32) -> Result<()> {
+        require(
+            self.institute_researchers() < limit,
+            refusal::INSTITUTE_RESEARCHER_LIMIT,
+        )?;
+        self.hire(lab)
     }
     /// One researcher fewer; a researcher on a running job stays.
     pub fn dismiss(&mut self, lab: LaboratoryId) -> Result<()> {

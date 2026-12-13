@@ -443,6 +443,14 @@ func _last_steps() -> void:
 	await _press("SandboxNav_planet")
 	await _frames(20)
 	_bubble_step("first_planet", 1, "RegionPanel", "other regions")
+	# PH1c: the title's new game has the phase limits; this step asks for no
+	# expedition, so the other regions being closed stops nothing.
+	var planet: Dictionary = sandbox.planet_state()
+	check(planet.get("regions", []).size() == 6 and planet.regions.filter(func(r: Dictionary):
+		return r.get("expedition_refusal", "") == "great_work.refusal.region_locked" and r.expedition_quote == null).size() == 5,
+		"phase 1 keeps the parties at home")
+	check(sandbox.send_expedition(2).get("error", {}).get("message", "") == "great_work.refusal.region_locked",
+		"an expedition is refused by key")
 	await _press("TutorialNext", _overlay().bubble)
 	check(_overlay().center_card.visible, "the closing card")
 	_clean_texts("closing card")

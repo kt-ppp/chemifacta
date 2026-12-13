@@ -4617,3 +4617,33 @@ fn a_save_from_before_finishes_its_short_work_today() {
     assert_eq!(old.specimen_record(a), loaded.specimen_record(a));
     assert_eq!(loaded.finish_same_day().unwrap(), 0);
 }
+
+/// PH1c: the institute's limit counts every laboratory; a station's own
+/// researcher is counted but never refused.
+#[test]
+fn the_institute_limit_counts_every_laboratory() {
+    let mut s = state();
+    assert_eq!(s.institute_researchers(), 2);
+    s.hire_within(CENTRAL_LABORATORY, 4).unwrap();
+    let station = s.ensure_station(1, 7).unwrap();
+    assert_eq!(s.institute_researchers(), 4);
+    let refused = |e| {
+        assert_eq!(
+            chemifacta_research::work::refusal_code(&e),
+            Some("great_work.refusal.researcher_limit")
+        )
+    };
+    refused(s.hire_within(CENTRAL_LABORATORY, 4).unwrap_err());
+    refused(s.hire_within(station, 4).unwrap_err());
+    // Another station still comes with its researcher.
+    s.ensure_station(2, 9).unwrap();
+    assert_eq!(s.institute_researchers(), 5);
+    // Room opens with a later phase, and after a dismissal.
+    s.hire_within(station, 8).unwrap();
+    s.dismiss(station).unwrap();
+    s.dismiss(CENTRAL_LABORATORY).unwrap();
+    s.dismiss(CENTRAL_LABORATORY).unwrap();
+    s.hire_within(CENTRAL_LABORATORY, 4).unwrap();
+    assert_eq!(s.institute_researchers(), 4);
+    s.validate().unwrap();
+}

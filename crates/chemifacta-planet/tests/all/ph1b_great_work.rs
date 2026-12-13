@@ -149,7 +149,7 @@ impl Home {
             .works_item_kg(item)
             .unwrap()
     }
-    fn audits(&self) {
+    pub(crate) fn audits(&self) {
         audits(&self.world)
     }
 }
@@ -193,7 +193,7 @@ pub(crate) fn set_goods(works: &mut [GreatWorkDefinition], key: &str, goods: Vec
 }
 
 /// Small versions of the phase-1 works, on the goods the test makes.
-fn small() -> GreatWorkData {
+pub(crate) fn small() -> GreatWorkData {
     data(|works| {
         set_goods(
             works,
@@ -512,7 +512,7 @@ fn completion_pays_opens_the_next_phase_and_the_rest_can_follow() {
     assert_eq!(loaded.save_json().unwrap(), saved);
 }
 
-fn step_report(world: &mut World, mine: u64, completed: &mut Vec<(String, Option<u8>)>) {
+pub(crate) fn step_report(world: &mut World, mine: u64, completed: &mut Vec<(String, Option<u8>)>) {
     world
         .with_region(HOME_REGION, |_, industry, _| {
             if industry.mine_yard(mine).is_some() {

@@ -32,9 +32,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use crate::{
-    Arrival, BaseKind, EstablishedBase, Expedition, GreatWorkData, GreatWorkDay, GreatWorks,
-    HOME_REGION, InterRegionNetwork, KnowledgeStage, PlanetConfig, PlanetError, PlanetKnowledge,
-    RegionNumber, RegionSummary, Result, RouteKind, ShipmentQuote, ensure,
+    Arrival, BaseKind, EstablishedBase, Expedition, GreatWorkData, GreatWorkDay, GreatWorkRefusal,
+    GreatWorks, HOME_REGION, InterRegionNetwork, KnowledgeStage, PlanetConfig, PlanetError,
+    PlanetKnowledge, RegionNumber, RegionSummary, Result, RouteKind, ShipmentQuote, ensure,
 };
 
 const SAVE_VERSION: u32 = 1;
@@ -3769,6 +3769,7 @@ impl World {
                 stage: k.stage,
             });
         }
+        self.check_survey_region(number)?;
         let distance = self
             .config
             .route_distance_km(HOME_REGION, number)
@@ -3813,7 +3814,19 @@ impl World {
         if !slot.kind.generation_implemented() {
             return Err(PlanetError::Unsupported(slot.kind.code()));
         }
+        self.check_survey_region(number)?;
         Ok(self.config.base(kind)?.cost_silver)
+    }
+    /// PH1c: in a game with phase limits, a survey party and a base go only to
+    /// the regions of the current phase.
+    fn check_survey_region(&self, number: RegionNumber) -> Result<()> {
+        if self
+            .society_limits()
+            .is_some_and(|p| !p.survey_regions.contains(&number))
+        {
+            return Err(crate::great_work::refuse(GreatWorkRefusal::RegionLocked));
+        }
+        Ok(())
     }
     /// 拠点を置く. The first base generates the region deterministically from
     /// the planet seed and slot number (never from earlier commands), lets its
