@@ -5257,7 +5257,17 @@ impl RegionalIndustry {
         if lot.components.is_empty() {
             return Ok(());
         }
-        let key = format!("{works}:{port}");
+        let mut key = format!("{works}:{port}");
+        // FIX15: a port that already holds another material (a mine that
+        // changed its explosive, two oils spilled by one fire) keeps the new
+        // one as a record of its own, because a `Lot` merges one material only.
+        if self
+            .works_released
+            .get(&key)
+            .is_some_and(|held| held.lot.material != lot.material)
+        {
+            key = format!("{key}:{}", lot.material);
+        }
         let next = match self.works_released.remove(&key) {
             Some(mut held) => {
                 held.lot = held.lot.merged(&lot).map_err(error)?;

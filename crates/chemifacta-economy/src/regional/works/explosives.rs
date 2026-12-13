@@ -1710,22 +1710,17 @@ impl RegionalIndustry {
                     ExplosiveKind::Dynamite,
                     mag_snap.kind_kg(ExplosiveKind::Dynamite) * loss_frac,
                 )?;
-                let mut combined: Option<Lot> = None;
-                for part in [bp_lost, dy_lost].into_iter().flatten() {
-                    combined = Some(match combined {
-                        Some(prev) => prev.merged(&part).map_err(error)?,
-                        None => part,
-                    });
-                }
+                // FIX15: the two explosives are two materials, so each is
+                // released as its own lot (a `Lot` merges one material only).
                 let mut lost_kg = 0.0;
                 let mut air_kg = 0.0;
                 let mut land_kg = 0.0;
-                if let Some(lot) = combined {
-                    lost_kg = lot_kg(&lot)?;
+                for lot in [bp_lost, dy_lost].into_iter().flatten() {
+                    lost_kg += lot_kg(&lot)?;
                     let (air_lot, land_lot) =
                         lot.split(s.accidents.magazine_air_share).map_err(error)?;
-                    air_kg = lot_kg(&air_lot)?;
-                    land_kg = lot_kg(&land_lot)?;
+                    air_kg += lot_kg(&air_lot)?;
+                    land_kg += lot_kg(&land_lot)?;
                     self.release_lot(
                         id,
                         "magazine-accident-air",
@@ -1850,7 +1845,10 @@ impl RegionalIndustry {
                 } else {
                     s.accidents.refinery_loss_share_plain
                 };
-                let mut taken: Option<Lot> = None;
+                // FIX15: the stock holds different materials (naphtha and
+                // lamp oil), so the losses are kept one lot a material; the
+                // burnt parts burn together.
+                let mut taken: Vec<Lot> = Vec::new();
                 for (item, avail) in [
                     (NAPHTHA, naphtha_kg),
                     (LAMP_OIL, lamp_kg),
@@ -1859,36 +1857,43 @@ impl RegionalIndustry {
                     if avail > 1e-9
                         && let Some(part) = self.store_take_even(item, avail * share)?
                     {
-                        taken = Some(match taken {
-                            Some(prev) => prev.merged(&part).map_err(error)?,
-                            None => part,
-                        });
+                        match taken.iter_mut().find(|l| l.material == part.material) {
+                            Some(held) => *held = held.merged(&part).map_err(error)?,
+                            None => taken.push(part),
+                        }
                     }
                 }
                 let mut lost_kg = 0.0;
                 let mut air_kg = 0.0;
                 let mut land_kg = 0.0;
-                if let Some(lot) = taken {
-                    lost_kg = lot_kg(&lot)?;
+                let mut burnt: BTreeMap<String, f64> = BTreeMap::new();
+                let mut spills = Vec::new();
+                for lot in taken {
+                    lost_kg += lot_kg(&lot)?;
                     let (burn_lot, spill_lot) =
                         lot.split(s.accidents.refinery_burn_share).map_err(error)?;
-                    let el = lot_elements(&burn_lot)?;
-                    if el.values().any(|n| *n > 0.0) {
-                        let (flue, air) = combustion(&el)?;
-                        let flue_stock = kg_stock(flue)?;
-                        air_kg = mass(&flue_stock)? as f64 / 1e9;
-                        self.works_account.inputs.add_elements(&air);
-                        self.works_account.emitted.add_stock(&flue_stock)?;
-                        merge(&mut self.works_emitted, &flue_stock)?;
-                        emissions.push(self.emission_at(
-                            w_snapshot.id,
-                            w_snapshot.position,
-                            "refinery-fire",
-                            flue_stock,
-                            day,
-                        )?);
+                    for (element, mol) in lot_elements(&burn_lot)? {
+                        *burnt.entry(element).or_default() += mol;
                     }
-                    land_kg = lot_kg(&spill_lot)?;
+                    spills.push(spill_lot);
+                }
+                if burnt.values().any(|n| *n > 0.0) {
+                    let (flue, air) = combustion(&burnt)?;
+                    let flue_stock = kg_stock(flue)?;
+                    air_kg = mass(&flue_stock)? as f64 / 1e9;
+                    self.works_account.inputs.add_elements(&air);
+                    self.works_account.emitted.add_stock(&flue_stock)?;
+                    merge(&mut self.works_emitted, &flue_stock)?;
+                    emissions.push(self.emission_at(
+                        w_snapshot.id,
+                        w_snapshot.position,
+                        "refinery-fire",
+                        flue_stock,
+                        day,
+                    )?);
+                }
+                for spill_lot in spills {
+                    land_kg += lot_kg(&spill_lot)?;
                     self.release_lot(
                         id,
                         "refinery-fire-spill",

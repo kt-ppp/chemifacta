@@ -7,7 +7,12 @@ use std::collections::BTreeMap;
 use chemifacta_core::{
     adv1_works::{self as adv, AdvBatch, ChlorosilaneMake, FurnaceMake},
     element::ElementTable,
-    metallurgy::lot::{Component, Lot},
+    metallurgy::{
+        ash,
+        carbonization::{self, carbonize_pilot, carbonize_wood},
+        lot::{Component, Lot},
+        retort::RetortSettings,
+    },
 };
 
 fn e() -> ElementTable {
@@ -340,4 +345,114 @@ fn chlorosilane_chlorine_charges_the_stoichiometric_chlorine() {
     }
     assert!(left[0] < 1e-3, "the silicon reacts: {} left", left[0]);
     assert!(left[1] > 0.4, "before FIX8 half was left: {}", left[1]);
+}
+
+/// The coke the ovens make of the B510 coal (its ash unresolved, or split by
+/// the stand-in analysis with a remainder left unresolved).
+fn oven_coke(kg: f64, analysed_ash: bool) -> Lot {
+    let el = e();
+    let entry = carbonization::pilot()
+        .unwrap()
+        .entries
+        .iter()
+        .find(|x| x.sample == "usbm-b510-390")
+        .unwrap();
+    let mut coal = Lot::coal(&entry.analysis(), 50.0, &el).unwrap();
+    if analysed_ash {
+        let a = ash::for_sample("usbm-b510-390").unwrap().unwrap();
+        coal = coal.with_ash(&a, &el).unwrap();
+    }
+    let program = RetortSettings {
+        heating_rate_k_per_min: 2.430_555_6,
+        final_temperature_k: 1173.15,
+        hold_minutes: 120.0,
+        pressure_pa: 101_325.0,
+    };
+    let coke = carbonize_pilot(&coal, &program, &el).unwrap().coke;
+    let total = coke.mass_kg(&el).unwrap();
+    coke.scaled(kg / total)
+}
+
+/// The charcoal a kiln makes of the pine, with its wood ash.
+fn kiln_charcoal(kg: f64, analysed_ash: bool) -> Lot {
+    let el = e();
+    let wood = carbonization::wood_data()
+        .unwrap()
+        .woods
+        .iter()
+        .find(|w| w.sample.contains("pine"))
+        .unwrap()
+        .analysis();
+    let mut charge = Lot::wood(&wood, 0.02, &el).unwrap();
+    if analysed_ash {
+        let a = ash::for_sample(&wood.sample).unwrap().unwrap();
+        charge = charge.with_ash(&a, &el).unwrap();
+    }
+    let program = RetortSettings {
+        heating_rate_k_per_min: 20.0,
+        final_temperature_k: 673.15,
+        hold_minutes: 60.0,
+        pressure_pa: 101_325.0,
+    };
+    let char = carbonize_wood(&charge, &program, &el).unwrap().coke;
+    let total = char.mass_kg(&el).unwrap();
+    char.scaled(kg / total)
+}
+
+/// FIX15: the carbon the works make (charcoal, oven coke) carries ash of
+/// unknown composition; the furnace takes it and the ash leaves unchanged
+/// in the furnace's residue.
+#[test]
+fn fix15_the_furnace_takes_charcoal_and_oven_coke_with_their_ash() {
+    let el = e();
+    let sd = sand(18.0);
+    for (name, carbon) in [
+        ("coke", oven_coke(1.0, false)),
+        ("coke, analysed ash", oven_coke(1.0, true)),
+        ("charcoal", kiln_charcoal(1.0, false)),
+        ("charcoal, analysed ash", kiln_charcoal(1.0, true)),
+    ] {
+        assert!(!carbon.unresolved_kg().is_empty(), "{name}");
+        for make in [FurnaceMake::Metal, FurnaceMake::Carbide] {
+            let ck = adv::furnace_carbon_kg(&sd, &carbon, make, &el).unwrap();
+            let c = carbon.scaled(ck);
+            let b = adv::run_furnace(&sd, &c, make, &el).unwrap();
+            let item = match make {
+                FurnaceMake::Metal => "silicon_metal",
+                FurnaceMake::Carbide => "silicon_carbide",
+            };
+            assert!(
+                b.products
+                    .iter()
+                    .any(|(i, l)| *i == item && !l.components.is_empty()),
+                "{name} {make:?}"
+            );
+            assert_nothing_lost(&b, &[&sd, &c], 0.0, &el);
+            // Every gram of the unknown ash leaves as it came, to the land.
+            let mut out = BTreeMap::new();
+            for w in &b.wastes {
+                for (r, kg) in w.lot.unresolved_kg() {
+                    assert_eq!(w.port, "furnace-residue", "{name} {make:?}");
+                    *out.entry(r).or_insert(0.0) += kg;
+                }
+            }
+            let given = c.unresolved_kg();
+            assert_eq!(out.len(), given.len(), "{name} {make:?}");
+            for (r, kg) in &given {
+                assert!((out[r] - kg).abs() <= 1e-12 * kg, "{name} {make:?} {r}");
+            }
+        }
+    }
+}
+
+/// An unknown part that is not ash is still not a feed the model takes.
+#[test]
+fn fix15_the_furnace_refuses_an_unknown_part_that_is_not_ash() {
+    let el = e();
+    let mut carbon = coke(10.0);
+    carbon.components.push(Component::Unresolved {
+        record: "material.coal_organic_matter".into(),
+        mass_kg: 1.0,
+    });
+    assert!(adv::furnace_carbon_kg(&sand(18.0), &carbon, FurnaceMake::Metal, &el).is_err());
 }

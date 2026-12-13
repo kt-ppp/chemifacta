@@ -305,6 +305,81 @@ fn the_furnace_makes_silicon_metal_from_sand_coke_and_current() {
     assert!(s.industry.works_item_kg(works::SILICON_METAL).unwrap() > 0.0);
 }
 
+/// FIX15: the furnace runs on the carbon the game makes (a kiln's charcoal and
+/// the ovens' coke), whose ash is of unknown composition.
+#[test]
+fn fix15_the_furnace_runs_on_the_kilns_charcoal_and_the_ovens_coke() {
+    let el = ElementTable::builtin().unwrap();
+    let pine = carbonization::wood_data()
+        .unwrap()
+        .woods
+        .iter()
+        .find(|w| w.sample.contains("pine"))
+        .unwrap()
+        .sample
+        .clone();
+    let charcoal = works::charcoal_estimate(&pine, 400).unwrap().0;
+    let entry = carbonization::pilot()
+        .unwrap()
+        .entries
+        .iter()
+        .find(|e| e.sample == "usbm-b510-390")
+        .unwrap();
+    let coal = CoalLot::coal(&entry.analysis(), 50.0, &el).unwrap();
+    let coke = carbonization::carbonize_pilot(
+        &coal,
+        &chemifacta_core::metallurgy::retort::RetortSettings {
+            heating_rate_k_per_min: 2.430_555_6,
+            final_temperature_k: carbonization::pilot().unwrap().wall_temperature_k,
+            hold_minutes: 120.0,
+            pressure_pa: 101_325.0,
+        },
+        &el,
+    )
+    .unwrap()
+    .coke;
+    for (item, carbon) in [(works::CHARCOAL, charcoal), (works::COKE, coke)] {
+        assert!(!carbon.unresolved_kg().is_empty(), "{item}");
+        let mut s = site(0x4348_454d);
+        let id = s.build(WorksKind::SiliconFurnaceWorks, AdvMake::SiliconMetal);
+        let kg = 10_000.0;
+        let sand = Lot::new(
+            works::SAND_MATERIAL,
+            "test-sand",
+            vec![chem("substance.quartz", "SiO2", "s", kg, 0.0600843)],
+        );
+        let ug = (kg * 1e9) as u128;
+        let stock =
+            Stock::new([(Chemical::new("SiO2", Phase::Solid).unwrap(), Micrograms(ug))]).unwrap();
+        s.industry
+            .receive_interregion_lot(2, "test-sand", &stock, &sand)
+            .unwrap();
+        let total = carbon.mass_kg(&el).unwrap();
+        s.give(item, carbon.scaled(4_000.0 / total));
+        for _ in 0..3 {
+            s.day();
+        }
+        let works = &s.industry.works()[&id];
+        assert!(
+            s.industry.works_item_kg(works::SILICON_METAL).unwrap() > 0.0,
+            "{item} {:?}",
+            works.reason
+        );
+        assert!(s.industry.works_item_kg(item).unwrap() < 4_000.0);
+        // The ash is in the residue, neither lost nor made.
+        let ash: f64 = s
+            .industry
+            .works_released()
+            .values()
+            .filter(|r| r.port == "furnace-residue")
+            .flat_map(|r| r.lot.unresolved_kg().into_values())
+            .sum();
+        assert!(ash > 0.0, "{item}");
+        let a = s.industry.conservation_audit(&s.region).unwrap();
+        assert!(a.balanced, "{item}: {a:?}");
+    }
+}
+
 /// Thirty days of the accumulator works and the still balance every day and
 /// repeat exactly.
 fn thirty_days() -> String {

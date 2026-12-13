@@ -20,7 +20,10 @@ use crate::{
         },
     },
     element::ElementTable,
-    metallurgy::lot::{Component, Lot},
+    metallurgy::lot::{
+        COAL_ASH_RECORD, COAL_ASH_REMAINDER_RECORD, Component, Lot, WOOD_ASH_RECORD,
+        WOOD_ASH_REMAINDER_RECORD,
+    },
     photo::{
         Substrate,
         process::dissolve_silver,
@@ -638,9 +641,33 @@ fn make_ratio(make: FurnaceMake) -> (f64, f64) {
     }
 }
 
-/// A feed lot as the furnace's oxides and carbon, and the elements left over.
-fn furnace_part(lot: &Lot, e: &ElementTable) -> R<(SiInv, BTreeMap<String, f64>)> {
-    let mut m = elements_of(lot, e)?;
+/// Ash whose composition nothing gives: the coal's or the wood's (MET1d-2),
+/// or what an ash analysis does not list (MET1d-2b).
+fn is_unknown_ash(c: &Component) -> bool {
+    matches!(c, Component::Unresolved { record, .. }
+        if [
+            COAL_ASH_RECORD,
+            WOOD_ASH_RECORD,
+            COAL_ASH_REMAINDER_RECORD,
+            WOOD_ASH_REMAINDER_RECORD,
+        ]
+        .contains(&record.as_str()))
+}
+
+/// A feed lot as the furnace's oxides and carbon, the elements left over, and
+/// its unknown ash. FIX15: charcoal and coke carry ash of unknown composition;
+/// it does not react and goes to the residue as it came [simplification: it
+/// takes no heat either]. Any other unknown part is refused.
+fn furnace_part(lot: &Lot, e: &ElementTable) -> R<(SiInv, BTreeMap<String, f64>, Vec<Component>)> {
+    let mut known = lot.clone();
+    let ash: Vec<Component> = known
+        .components
+        .iter()
+        .filter(|c| is_unknown_ash(c))
+        .cloned()
+        .collect();
+    known.components.retain(|c| !is_unknown_ash(c));
+    let mut m = elements_of(&known, e)?;
     let mut inv = SiInv::default();
     let si = take(&mut m, "Si");
     let al = take(&mut m, "Al");
@@ -664,7 +691,7 @@ fn furnace_part(lot: &Lot, e: &ElementTable) -> R<(SiInv, BTreeMap<String, f64>)
         *m.entry("O".into()).or_default() -= used;
     }
     m.retain(|_, v| *v > 1e-12);
-    Ok((inv, m))
+    Ok((inv, m, ash))
 }
 
 fn quartz_mol(sand: &Lot, e: &ElementTable) -> R<f64> {
@@ -688,8 +715,8 @@ pub fn run_furnace(sand: &Lot, carbon: &Lot, make: FurnaceMake, e: &ElementTable
     if n <= 0.0 {
         return Err(AdvError::Refused("no_sand"));
     }
-    let (mut charge, mut rest) = furnace_part(&sand.scaled(1.0 / n), e)?;
-    let (c_inv, c_rest) = furnace_part(&carbon.scaled(1.0 / n), e)?;
+    let (mut charge, mut rest, sand_ash) = furnace_part(&sand.scaled(1.0 / n), e)?;
+    let (c_inv, c_rest, carbon_ash) = furnace_part(&carbon.scaled(1.0 / n), e)?;
     charge.merge(&c_inv);
     for (k, v) in c_rest {
         *rest.entry(k).or_default() += v;
@@ -734,12 +761,12 @@ pub fn run_furnace(sand: &Lot, carbon: &Lot, make: FurnaceMake, e: &ElementTable
         Waste::Air,
         run.fume.lot(crate::silicon::species::SILICA_FUME, ""),
     ));
-    wastes.push(out(
-        "furnace-residue",
-        Waste::Land,
-        run.residue
-            .lot(crate::silicon::species::FURNACE_RESIDUE, ""),
-    ));
+    let residue_record = crate::silicon::species::FURNACE_RESIDUE;
+    let mut residue = run.residue.lot(residue_record, "");
+    let ash =
+        Lot::new(residue_record, "", sand_ash).merged(&Lot::new(residue_record, "", carbon_ash))?;
+    residue.components.extend(ash.components);
+    wastes.push(out("furnace-residue", Waste::Land, residue));
     wastes.extend(split_rest(&rest, e, 1.0, "furnace-volatiles", "feed-ash")?);
     let metal = run.metal.lot(METAL_MATERIAL, "");
     let carbide = run.carbide.lot(CARBIDE_MATERIAL, "");
