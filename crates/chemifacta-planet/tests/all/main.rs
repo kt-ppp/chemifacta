@@ -66,6 +66,7 @@ mod ph1c_society;
 mod ph1d_guidance;
 mod ph1g_friction;
 mod ph3_routes;
+mod ph3e_recipes;
 mod poly1c2_resin;
 mod poly1d2_cellulose;
 mod poly1e_rubber;
