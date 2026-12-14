@@ -68,6 +68,8 @@ var _frame := 0
 var _seen_scene: Node
 var _session: Object
 var _scrolled := false
+## The target's size when it was last brought into view.
+var _scrolled_size := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -665,11 +667,15 @@ func _follow(scene: Node, path: String, advance_on: String, look: bool) -> void:
 			_scrolled = false
 		_target_path = path
 		var found := resolve(scene, path)
+		# Rows added to it (or laid out late) after it was scrolled to.
+		if found != null and (found != _target or found.size != _scrolled_size):
+			_scrolled = false
 		if found != _target or lost:
 			_disconnect_press()
 			_target = found
 		if found != null and not _scrolled:
 			_scrolled = true
+			_scrolled_size = found.size
 			_reveal.call_deferred(found)
 	if is_instance_valid(_target) and advance_on == "press" and _pressed_target != _target:
 		_connect_press(_target)
@@ -681,7 +687,12 @@ func _reveal(control: Control) -> void:
 	var parent := control.get_parent()
 	while parent != null:
 		if parent is ScrollContainer:
-			(parent as ScrollContainer).ensure_control_visible(control)
+			var scroll := parent as ScrollContainer
+			if control.size.y > scroll.size.y:
+				# Too tall to show whole: from its top, not its end.
+				scroll.scroll_vertical += roundi(control.global_position.y - scroll.global_position.y)
+			else:
+				scroll.ensure_control_visible(control)
 		parent = parent.get_parent()
 
 
