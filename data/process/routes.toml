@@ -849,43 +849,44 @@ materials = ["madder_root"]
 reactions = []
 available = false
 
-# PH3e (docs/design/ph3e-recipe-cards.md, docs/process/PH3e.md): what each
-# step's facility takes and makes in a day, built with the build form's default
-# conditions. Weights in kg/day as the model records them (air is not listed).
+# PH3e/PH3f (docs/design/ph3e-recipe-cards.md, docs/process/PH3f.md): what the
+# facility of each band takes and makes in a day, built at the build form's
+# default size and settings. A band is the consecutive steps of a route that one
+# facility does (`steps`). Weights in kg/day as the model computes them (air is
+# not listed; estimates, not the player's records).
 # crates/chemifacta-planet/tests/all/ph3e_recipes.rs recomputes them and fails
-# when one is more than 5 % off. A step without a recipe (its facility does more
-# or other than the step) shows its names only. `route` replaces the recipe for
-# that route; `names_only` shows these inputs without amounts.
+# when one is more than 5 % off. `route` replaces the recipe for that route;
+# `names_only` shows these inputs without amounts (no facility does it so).
 
 [[recipes]]
-step = "salt_evaporate"
+steps = ["salt_evaporate"]
 date = "2026-12-14"
-conditions = "saltworks, pilot size, traditional conditions (no solar ponds)"
-inputs = [["brine", 10946.0]]
-fuel = [["coal", 1105.0]]
-outputs = [["salt", 561.5]]
+conditions = "saltworks, pilot size at the form's design factor 0.25, traditional conditions (no solar ponds)"
+inputs = [["brine", 2736.0]]
+fuel = [["coal", 276.3]]
+outputs = [["salt", 140.4]]
 
 [[recipes]]
-step = "salt_evaporate"
+steps = ["salt_evaporate"]
 route = "salt_solar_pond"
 names_only = ["brine"]
 
 [[recipes]]
-step = "preserve_salt"
+steps = ["preserve_salt"]
 date = "2026-12-14"
 conditions = "preserving_works 2 t/day, food tuber, cure salt"
 inputs = [["tuber", 2000.0], ["salt", 700.0]]
 outputs = [["preserved_food", 2264.0]]
 
 [[recipes]]
-step = "preserve_vinegar"
+steps = ["preserve_vinegar"]
 date = "2026-12-14"
 conditions = "preserving_works 2 t/day, food tuber, cure vinegar"
 inputs = [["tuber", 2000.0], ["acetic_acid", 360.0]]
 outputs = [["preserved_food", 2071.0]]
 
 [[recipes]]
-step = "limestone_burn"
+steps = ["limestone_burn"]
 date = "2026-12-14"
 conditions = "lime_kiln 4 t/day, coal"
 inputs = [["limestone", 4000.0]]
@@ -893,14 +894,14 @@ fuel = [["coal", 1041.0]]
 outputs = [["quicklime", 2531.0]]
 
 [[recipes]]
-step = "wood_carbonize"
+steps = ["wood_carbonize"]
 date = "2026-12-14"
 conditions = "charcoal_kiln 1 t/day, 400 C"
 inputs = [["wood", 1000.0]]
 outputs = [["charcoal", 180.0]]
 
 [[recipes]]
-step = "wood_distill"
+steps = ["wood_distill"]
 date = "2026-12-14"
 conditions = "wood_distillery 1 t/day"
 inputs = [["wood", 1000.0]]
@@ -908,7 +909,7 @@ fuel = [["coal", 74.05]]
 outputs = [["charcoal", 364.6], ["methanol", 4.5], ["acetic_acid", 15.0], ["wood_tar", 175.4]]
 
 [[recipes]]
-step = "starch"
+steps = ["starch"]
 date = "2026-12-14"
 conditions = "starch_sugar_works 1 t/day, starch extraction"
 inputs = [["tuber", 1000.0], ["water", 6000.0]]
@@ -916,7 +917,7 @@ fuel = [["coal", 11.61]]
 outputs = [["dried_starch", 175.9]]
 
 [[recipes]]
-step = "glue_boil"
+steps = ["glue_boil"]
 date = "2026-12-14"
 conditions = "glue_works 2 t/day, raw hide, glue"
 inputs = [["hide_pieces", 2000.0], ["quicklime", 200.0], ["hydrochloric_acid", 120.0]]
@@ -924,7 +925,7 @@ fuel = [["coal", 1957.0]]
 outputs = [["animal_glue", 386.1]]
 
 [[recipes]]
-step = "glass_melt"
+steps = ["glass_melt"]
 date = "2026-12-14"
 conditions = "glassworks 0.5 t/day, crucible, sand/soda/limestone 620/190/190, coal"
 inputs = [["river_sand", 310.0], ["soda_ash", 95.0], ["limestone", 95.0]]
@@ -932,7 +933,7 @@ fuel = [["coal", 3106.0]]
 outputs = [["glass", 425.7]]
 
 [[recipes]]
-step = "glass_melt_regenerative"
+steps = ["glass_melt_regenerative"]
 date = "2026-12-14"
 conditions = "glassworks 0.5 t/day, regenerative, sand/soda/limestone 620/190/190, coal"
 inputs = [["river_sand", 310.0], ["soda_ash", 95.0], ["limestone", 95.0]]
@@ -940,7 +941,7 @@ fuel = [["coal", 1612.0]]
 outputs = [["glass", 425.7]]
 
 [[recipes]]
-step = "iron_smelt_charcoal"
+steps = ["iron_smelt_charcoal"]
 date = "2026-12-14"
 conditions = "blast_furnace 1 t/day, charcoal, limestone 1 t/t, cold blast, region 3 ore"
 inputs = [["hematite", 779.5], ["limestone", 779.5]]
@@ -948,7 +949,7 @@ fuel = [["charcoal", 956.4]]
 outputs = [["pig_iron", 230.0], ["slag", 969.2]]
 
 [[recipes]]
-step = "iron_smelt_coke"
+steps = ["iron_smelt_coke"]
 date = "2026-12-14"
 conditions = "blast_furnace 1 t/day, coke, limestone 1 t/t, cold blast, region 3 ore"
 inputs = [["hematite", 1000.0], ["limestone", 1000.0]]
@@ -956,7 +957,7 @@ fuel = [["coke", 820.6]]
 outputs = [["pig_iron", 293.1], ["slag", 1329.0]]
 
 [[recipes]]
-step = "iron_smelt_hot"
+steps = ["iron_smelt_hot"]
 date = "2026-12-14"
 conditions = "blast_furnace 1 t/day, coke, limestone 1 t/t, hot blast stove, region 3 ore"
 inputs = [["hematite", 1000.0], ["limestone", 1000.0]]
@@ -964,28 +965,28 @@ fuel = [["coke", 749.1]]
 outputs = [["pig_iron", 293.1], ["slag", 1320.0]]
 
 [[recipes]]
-step = "coke"
+steps = ["coke"]
 date = "2026-12-14"
 conditions = "coke_ovens 1 t/day"
 inputs = [["coal", 1000.0]]
 outputs = [["coke", 770.9], ["coal_tar", 46.91], ["ammonia_liquor", 36.24]]
 
 [[recipes]]
-step = "lead_chamber"
+steps = ["lead_chamber"]
 date = "2026-12-14"
 conditions = "sulfuric_works, pilot size, default lead chamber conditions; the acid of the nitre pot is netted out of the acid made"
 inputs = [["sulfur", 1000.0], ["nitre", 80.0], ["water", 2239.0]]
 outputs = [["sulfuric_acid", 4652.0]]
 
 [[recipes]]
-step = "superphosphate"
+steps = ["superphosphate"]
 date = "2026-12-14"
 conditions = "superphosphate_works 3.6 t/day, phosphate rock, cured 14 days"
 inputs = [["phosphate", 3600.0], ["sulfuric_acid", 2987.0]]
 outputs = [["superphosphate", 6004.0]]
 
 [[recipes]]
-step = "ammonium_sulfate"
+steps = ["ammonium_sulfate"]
 date = "2026-12-14"
 conditions = "ammonium_sulfate_works 1 t/day, gas liquor, coal"
 inputs = [["ammonia_liquor", 724.8], ["sulfuric_acid", 89.79], ["quicklime", 38.6]]
@@ -993,19 +994,19 @@ fuel = [["coal", 15.08]]
 outputs = [["ammonium_sulfate", 90.74]]
 
 [[recipes]]
-step = "ammonium_sulfate"
+steps = ["ammonium_sulfate"]
 route = "amsulfate_synthetic"
 names_only = ["liquid_ammonia", "sulfuric_acid"]
 
 [[recipes]]
-step = "tar_distill"
+steps = ["tar_distill"]
 date = "2026-12-14"
 conditions = "tar_distillery 10 t/day"
 inputs = [["coal_tar", 938.3]]
 outputs = [["crude_anthracene", 6.456], ["anthracene_mother_liquor", 138.6], ["tar_light_oil", 173.7], ["tar_middle_oil", 96.68], ["tar_heavy_oil", 48.53], ["pitch", 443.9]]
 
 [[recipes]]
-step = "alizarin_synth"
+steps = ["alizarin_synth"]
 date = "2026-12-14"
 conditions = "alizarin_works 5 kg/day"
 inputs = [["crude_anthracene", 15.08], ["potassium_dichromate", 12.07], ["sulfuric_acid", 37.17], ["fuming_sulfuric_acid", 7.576], ["soda_ash", 12.3], ["quicklime", 6.233], ["limestone", 6.515], ["potassium_chlorate", 1.0]]
@@ -1013,27 +1014,27 @@ fuel = [["coal", 33.9]]
 outputs = [["alizarin_paste", 25.0]]
 
 [[recipes]]
-step = "copper_roast_smelt"
+steps = ["copper_roast_smelt"]
 date = "2026-12-14"
 conditions = "copper_smelter_works 10 t/day, bench rich ore, iron ore flux"
-inputs = [["copper_ore", 10000.0], ["hematite", 10041.0], ["river_sand", 234.7], ["limestone", 2333.0]]
+inputs = [["copper_ore", 10000.0], ["hematite", 10040.0], ["river_sand", 234.7], ["limestone", 2333.0]]
 fuel = [["coal", 6069.0]]
-outputs = [["blister_copper", 1841.0], ["slag", 17329.0]]
+outputs = [["blister_copper", 1841.0], ["slag", 17330.0]]
 
 [[recipes]]
-step = "copper_wet"
+steps = ["copper_wet"]
 date = "2026-12-14"
 conditions = "wet_copper_works 10 t/day, atacamite ore"
 inputs = [["oxide_copper_ore", 10000.0], ["sulfuric_acid", 2066.0], ["pig_iron", 2615.0]]
 outputs = [["cement_copper", 2464.0]]
 
 [[recipes]]
-step = "copper_fire"
+steps = ["copper_fire"]
 route = "copper_smelt"
 names_only = ["blister_copper"]
 
 [[recipes]]
-step = "copper_fire"
+steps = ["copper_fire"]
 date = "2026-12-14"
 conditions = "fire_refinery 1 t/day, cement copper"
 inputs = [["cement_copper", 1000.0], ["charcoal", 2.055]]
@@ -1041,14 +1042,14 @@ fuel = [["coal", 202.4]]
 outputs = [["anode_copper", 500.7], ["slag", 88.31]]
 
 [[recipes]]
-step = "copper_refine"
+steps = ["copper_refine"]
 date = "2026-12-14"
-conditions = "electrolytic_refinery 10 t/day (limited by a 150 kW power house); anodes net of the butts returned"
-inputs = [["anode_copper", 7248.0], ["sulfuric_acid", 4.552]]
-outputs = [["refined_copper", 7160.0], ["anode_slime", 86.5]]
+conditions = "electrolytic_refinery 10 t/day (two 150 kW power houses); anodes net of the butts returned"
+inputs = [["anode_copper", 10120.0], ["sulfuric_acid", 11.45]]
+outputs = [["refined_copper", 10000.0], ["anode_slime", 118.5]]
 
 [[recipes]]
-step = "lead_reverb"
+steps = ["lead_reverb"]
 date = "2026-12-14"
 conditions = "lead_reverberatory_works 10 t/day"
 inputs = [["lead_ore", 10000.0]]
@@ -1056,15 +1057,15 @@ fuel = [["coal", 4600.0]]
 outputs = [["lead_bullion", 1054.0]]
 
 [[recipes]]
-step = "lead_blast"
+steps = ["lead_blast"]
 date = "2026-12-14"
 conditions = "lead_blast_furnace_works 10 t/day, iron ore flux, calculated ratios"
-inputs = [["lead_ore", 10000.0], ["hematite", 21243.0], ["limestone", 14512.0]]
+inputs = [["lead_ore", 10000.0], ["hematite", 21240.0], ["limestone", 14510.0]]
 fuel = [["coke", 5491.0]]
-outputs = [["lead_bullion", 1973.0], ["slag", 35763.0]]
+outputs = [["lead_bullion", 1973.0], ["slag", 35760.0]]
 
 [[recipes]]
-step = "nitric_retort"
+steps = ["nitric_retort"]
 date = "2026-12-14"
 conditions = "nitric_works 200 kg/day, retort, 4 towers, 15 C water"
 inputs = [["nitratine", 272.9], ["sulfuric_acid", 351.9]]
@@ -1072,14 +1073,14 @@ fuel = [["coal", 63.28]]
 outputs = [["nitric_acid", 228.1], ["nitre_cake", 334.5]]
 
 [[recipes]]
-step = "ammonia_oxidize"
+steps = ["ammonia_oxidize"]
 date = "2026-12-14"
 conditions = "nitric_works 200 kg/day, oxidation, 4 towers, 15 C water; the tower water is not recorded"
 inputs = [["liquid_ammonia", 62.83]]
 outputs = [["nitric_acid", 400.0]]
 
 [[recipes]]
-step = "bayer"
+steps = ["bayer"]
 date = "2026-12-14"
 conditions = "alumina_works 1 t/day"
 inputs = [["bauxite", 1000.0], ["caustic_soda", 28.49]]
@@ -1087,7 +1088,7 @@ fuel = [["coal", 232.0]]
 outputs = [["alumina", 432.9]]
 
 [[recipes]]
-step = "anode"
+steps = ["anode"]
 date = "2026-12-14"
 conditions = "anode_works default size, petroleum coke"
 inputs = [["petroleum_coke", 100.0], ["pitch", 15.45]]
@@ -1095,7 +1096,7 @@ fuel = [["coal", 74.98]]
 outputs = [["carbon_anode", 95.28]]
 
 [[recipes]]
-step = "fluoride"
+steps = ["fluoride"]
 date = "2026-12-14"
 conditions = "fluoride_works default size, cryolite"
 inputs = [["fluorspar", 50.0], ["sulfuric_acid", 67.75], ["soda_ash", 30.0], ["alumina", 10.13]]
@@ -1103,14 +1104,14 @@ fuel = [["coal", 13.69]]
 outputs = [["cryolite", 40.05]]
 
 [[recipes]]
-step = "al_electrolysis"
+steps = ["al_electrolysis"]
 date = "2026-12-14"
-conditions = "aluminium_works default size (limited by a 150 kW power house)"
-inputs = [["alumina", 180.9], ["cryolite", 1.064], ["aluminium_fluoride", 0.8512], ["carbon_anode", 32.9]]
-outputs = [["aluminium", 95.76]]
+conditions = "aluminium_works default size (four 150 kW power houses)"
+inputs = [["alumina", 377.9], ["cryolite", 2.222], ["aluminium_fluoride", 1.778], ["carbon_anode", 68.72]]
+outputs = [["aluminium", 200.0]]
 
 [[recipes]]
-step = "petroleum_refine"
+steps = ["petroleum_refine"]
 date = "2026-12-14"
 conditions = "refinery 10 t/day, straight, naphtha/kerosene/heavy, wax pressed, region 2 crude"
 inputs = [["crude_oil", 10000.0], ["sulfuric_acid", 243.7], ["caustic_soda", 11.77]]
@@ -1118,24 +1119,24 @@ fuel = [["coal", 28.84]]
 outputs = [["lamp_oil", 5400.0], ["paraffin_wax", 225.0], ["naphtha", 1535.0], ["heavy_oil", 2017.0], ["petroleum_coke", 300.0]]
 
 [[recipes]]
-step = "petroleum_refine"
+steps = ["petroleum_refine"]
 route = "lamp_shale"
 date = "2026-12-14"
-conditions = "refinery 2 t/day, shale retort oil, caustic liquor"
-inputs = [["shale_crude_oil", 2000.0], ["sulfuric_acid", 32.52], ["caustic_soda", 1.904]]
-fuel = [["coal", 17.88]]
-outputs = [["lamp_oil", 589.5], ["paraffin_wax", 278.3], ["naphtha", 133.7], ["heavy_oil", 707.9], ["petroleum_coke", 70.0]]
+conditions = "refinery 10 t/day, shale retort oil, caustic liquor"
+inputs = [["shale_crude_oil", 10000.0], ["sulfuric_acid", 162.6], ["caustic_soda", 9.519]]
+fuel = [["coal", 89.38]]
+outputs = [["lamp_oil", 2947.0], ["paraffin_wax", 1392.0], ["naphtha", 668.3], ["heavy_oil", 3540.0], ["petroleum_coke", 350.0]]
 
 [[recipes]]
-step = "shale_retort"
+steps = ["shale_retort"]
 date = "2026-12-14"
 conditions = "shale_retort_works 50 t/day, oil shale"
 inputs = [["oil_shale", 50000.0]]
-fuel = [["coal", 10291.0]]
-outputs = [["shale_crude_oil", 6030.0], ["ammonia_liquor", 23156.0]]
+fuel = [["coal", 10290.0]]
+outputs = [["shale_crude_oil", 6030.0], ["ammonia_liquor", 23160.0]]
 
 [[recipes]]
-step = "rubber_cure"
+steps = ["rubber_cure"]
 date = "2026-12-14"
 conditions = "rubber_works 50 kg/day, default cure"
 inputs = [["crude_rubber", 50.0], ["sulfur", 4.15]]
@@ -1143,7 +1144,7 @@ fuel = [["coal", 450.0]]
 outputs = [["rubber_goods", 45.65]]
 
 [[recipes]]
-step = "formalin"
+steps = ["formalin"]
 date = "2026-12-14"
 conditions = "formalin_works 200 kg/day"
 inputs = [["methanol", 200.0]]
@@ -1151,7 +1152,7 @@ fuel = [["coal", 19.51]]
 outputs = [["formalin", 338.5]]
 
 [[recipes]]
-step = "tar_phenol"
+steps = ["tar_phenol"]
 date = "2026-12-14"
 conditions = "tar_phenol_works 1.2 t/day"
 inputs = [["tar_middle_oil", 1200.0], ["caustic_soda", 35.74], ["sulfuric_acid", 46.0]]
@@ -1159,7 +1160,7 @@ fuel = [["coal", 10.38]]
 outputs = [["phenol", 70.94], ["tar_heavy_oil", 1128.0]]
 
 [[recipes]]
-step = "synth_phenol"
+steps = ["synth_phenol"]
 date = "2026-12-14"
 conditions = "synthetic_phenol_works 1 t/day; light oil net of the oil returned"
 inputs = [["tar_light_oil", 1000.0], ["caustic_soda", 1075.0], ["slaked_lime", 739.8], ["soda_ash", 746.3], ["sulfuric_acid", 2825.0]]
@@ -1167,9 +1168,75 @@ fuel = [["coal", 709.4]]
 outputs = [["phenol", 785.6]]
 
 [[recipes]]
-step = "phenolic_cure"
+steps = ["phenolic_cure"]
 date = "2026-12-14"
 conditions = "phenolic_resin_works 100 kg/day, resol, unfilled"
 inputs = [["phenol", 100.0], ["formalin", 106.3]]
 fuel = [["coal", 39.01]]
 outputs = [["phenolic_resin", 115.9]]
+
+[[recipes]]
+steps = ["brine_purify"]
+names_only = ["brine", "soda_ash", "quicklime"]
+
+[[recipes]]
+steps = ["hcl_saltcake", "black_ash"]
+date = "2026-12-14"
+conditions = "soda_works, sulfate method, design factor 1, region 1, no acid capture"
+inputs = [["salt", 573.5], ["sulfuric_acid", 410.9], ["limestone", 445.8], ["coal", 253.1]]
+fuel = [["coal", 529.8]]
+outputs = [["soda_ash", 399.0]]
+
+[[recipes]]
+steps = ["ammonia_soda", "ammonia_recover"]
+date = "2026-12-14"
+conditions = "soda_works, ammonia method, design factor 1, region 1, sieve trays, lime-soda purification 1.05/1.05"
+inputs = [["brine", 4530.0], ["ammonia_gas", 232.4], ["limestone", 1272.0]]
+fuel = [["coal", 743.8]]
+outputs = [["soda_ash", 367.3]]
+
+[[recipes]]
+steps = ["causticize", "saponify"]
+date = "2026-12-14"
+conditions = "soap_works 1.36 t of fat a 4-day batch (a day is a quarter), tallow 60 %, wood"
+inputs = [["tallow", 204.0], ["coconut_oil", 136.0], ["soda_ash", 81.6], ["quicklime", 45.9], ["salt", 85.0]]
+fuel = [["wood", 104.1]]
+outputs = [["soap", 553.8], ["mud_scum", 204.5]]
+
+[[recipes]]
+steps = ["salt_electrolysis", "bleach"]
+date = "2026-12-14"
+conditions = "chlor_alkali_works 27 magnetite cells, 1.5 mol/L, liquor, bleaching chamber for a full day"
+inputs = [["salt", 360.2], ["water", 1568.0], ["quicklime", 107.4]]
+outputs = [["caustic_liquor", 1739.0], ["bleaching_powder", 229.1]]
+
+[[recipes]]
+steps = ["salt_electrolysis", "hydrogen_electro"]
+date = "2026-12-14"
+conditions = "as salt_electrolysis+bleach; the hydrogen (0.5 mol a faraday) kept for the ammonia works"
+inputs = [["salt", 360.2], ["water", 1568.0], ["quicklime", 107.4]]
+outputs = [["hydrogen", 3.327], ["caustic_liquor", 1739.0], ["bleaching_powder", 229.1]]
+
+[[recipes]]
+steps = ["ammonia_synth"]
+date = "2026-12-14"
+conditions = "ammonia_works 20 kg/day, electrolytic hydrogen (the form default), 200 atm, 500 C, steam drive"
+inputs = [["hydrogen", 5.055]]
+fuel = [["coal", 40.65]]
+outputs = [["liquid_ammonia", 20.0], ["ammonia_liquor", 0.5104]]
+
+[[recipes]]
+steps = ["ammonia_synth_electrolysis"]
+date = "2026-12-14"
+conditions = "ammonia_works 20 kg/day, electrolytic hydrogen, 200 atm, 500 C, steam drive"
+inputs = [["hydrogen", 5.055]]
+fuel = [["coal", 40.65]]
+outputs = [["liquid_ammonia", 20.0], ["ammonia_liquor", 0.5104]]
+
+[[recipes]]
+steps = ["syngas_coal", "ammonia_synth_coal"]
+date = "2026-12-14"
+conditions = "ammonia_works 20 kg/day, coal gas, 200 atm, 500 C, steam drive"
+inputs = [["coke", 34.06], ["water", 6428.0], ["soda_ash", 1.773], ["quicklime", 0.9974]]
+fuel = [["coal", 82.38]]
+outputs = [["liquid_ammonia", 20.0]]

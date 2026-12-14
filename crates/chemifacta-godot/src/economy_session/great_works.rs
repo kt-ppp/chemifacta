@@ -4,7 +4,9 @@
 use super::*;
 use crate::notebook_session::NotebookSession;
 use crate::planet_view::{Refusal, refusal};
-use chemifacta_core::routes::{Card, CardItem, RouteBook, RouteStep, StepProgress, card_amount};
+use chemifacta_core::routes::{
+    Card, CardItem, RouteBook, RouteStep, StepProgress, band_keys, card_amount,
+};
 use chemifacta_planet::{GreatWorkDay, GreatWorkShipment, RegionNumber};
 use chemifacta_research::route_study::{ResultRow, RouteStudies, route_studies};
 
@@ -33,8 +35,11 @@ fn step_value(step: &RouteStep) -> Value {
         "screen": step.screen, "tab": step.tab, "kind": step.facility.kind})
 }
 
-/// PH3e: a step's row of the recipe: item keys and written weights (null: the
-/// name only). Estimates of the data, not the player's records.
+/// The states of a step, the least advanced first.
+const STEP_STATES: [&str; 4] = ["untried", "bench", "pilot", "factory"];
+
+/// PH3e/PH3f: a band of the recipe: item keys and written tonnes a day (null:
+/// the name only). Estimates of the data, not the player's records.
 fn card_value(card: &Card) -> Value {
     let items = |list: &[CardItem]| {
         list.iter()
@@ -166,7 +171,8 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
             let chosen = work.and_then(|w| planet.great_work_route(w, item));
             let mut steps = Vec::new();
             let mut rows = Vec::new();
-            for (index, step) in book.steps_of(route).enumerate() {
+            let mut states = BTreeMap::new();
+            for step in book.steps_of(route) {
                 let study = studies.steps.get(&step.key);
                 let facility = planet
                     .route_step_facility(&step.key, home)
@@ -183,7 +189,13 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
                 };
                 let mut value = step_value(step);
                 value["state"] = json!(step_state);
-                value["card"] = card_value(&book.card(route, index));
+                states.insert(
+                    step.key.as_str(),
+                    STEP_STATES
+                        .iter()
+                        .position(|s| *s == step_state)
+                        .unwrap_or(0),
+                );
                 if let Some(f) = facility {
                     value["facility"] = json!({"code": f.facility, "region": f.region,
                         "x_m": f.position.x_m, "z_m": f.position.z_m});
@@ -200,15 +212,31 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
                         "yield_per_kg": f.yield_per_kg}));
                 }
             }
-            let mut value = json!({"key": route.key, "available": route.available,
+            // PH3f: a band for each facility, at the state of its least
+            // advanced step (which its state box opens). A route without a
+            // facility has one band, of its materials.
+            let mut bands: Vec<Value> = book
+                .bands(route)
+                .iter()
+                .enumerate()
+                .map(|(index, band)| {
+                    let (state, step) = band
+                        .iter()
+                        .map(|s| (states[s.key.as_str()], s.key.as_str()))
+                        .min_by_key(|(state, _)| *state)
+                        .unwrap_or_default();
+                    json!({"steps": band_keys(band), "kind": band[0].facility.kind,
+                        "state": STEP_STATES[state], "step": step,
+                        "card": card_value(&book.card(route, index))})
+                })
+                .collect();
+            if !route.available {
+                bands.push(json!({"steps": [], "card": card_value(&book.card(route, 0))}));
+            }
+            routes.push(json!({"key": route.key, "available": route.available,
                 "unverified": route.unverified, "reactions": route.reactions,
                 "chosen": chosen.is_some_and(|c| c.key == route.key),
-                "steps": steps, "rows": rows});
-            // PH3e: a route without a facility has its materials' names.
-            if !route.available {
-                value["card"] = card_value(&book.card(route, 0));
-            }
-            routes.push(value);
+                "steps": steps, "bands": bands, "rows": rows}));
         }
         listed.push(
             json!({"item": item, "work": work, "great_work": index < great_goods,
@@ -491,15 +519,16 @@ mod tests {
                         "chosen",
                         "steps",
                         "rows",
-                        "card",
+                        "bands",
                     ],
                 );
+                for band in route["bands"].as_array().unwrap() {
+                    only(band, &["steps", "kind", "state", "step", "card"]);
+                }
                 for step in route["steps"].as_array().unwrap() {
                     only(
                         step,
-                        &[
-                            "key", "inputs", "outputs", "screen", "tab", "kind", "state", "card",
-                        ],
+                        &["key", "inputs", "outputs", "screen", "tab", "kind", "state"],
                     );
                     assert_eq!(step["state"], "untried", "{step}");
                 }
