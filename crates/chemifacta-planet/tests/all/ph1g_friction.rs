@@ -26,7 +26,12 @@ fn rich() -> World {
 }
 
 fn step_of(world: &World) -> GuidanceStep {
-    world.great_work_guidance().unwrap().unwrap().step.unwrap()
+    world
+        .great_work_guidance(&support::tried_all())
+        .unwrap()
+        .unwrap()
+        .step
+        .unwrap()
 }
 
 fn city(world: &World) -> Position {

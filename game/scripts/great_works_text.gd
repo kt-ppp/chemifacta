@@ -3,6 +3,7 @@ extends RefCounted
 ## session answers with codes; every catalog key is written out here.
 
 const Bar = preload("res://scripts/sandbox_bar.gd")
+const RoutesText = preload("res://scripts/routes_text.gd")
 
 const PHASE_NAMES := ["great_work.phase.name_1", "great_work.phase.name_2", "great_work.phase.name_3", "great_work.phase.name_4"]
 ## key: [name, client, description].
@@ -39,14 +40,6 @@ const ITEMS := {
 const QUALITY_FORMULAS := {"salt": "NaCl", "soda_ash": "Na2CO3"}
 ## The clients that come with a phase.
 const NEW_CLIENTS := {2: "great_work.client.phase_2", 3: "great_work.client.phase_3", 4: "great_work.client.phase_4"}
-const BUILD_STEPS := {
-	"salt": "great_work.step.build_salt",
-	"preserved_food": "great_work.step.build_preserved_food",
-	"quicklime": "great_work.step.build_quicklime",
-	"charcoal": "great_work.step.build_charcoal",
-	"dried_starch": "great_work.step.build_dried_starch",
-	"animal_glue": "great_work.step.build_animal_glue",
-}
 const RESOURCES := {"limestone": "great_work.resource.limestone", "coal": "works.kiln_fuel.coal"}
 ## PH1g: what a stopped works lacks or is ordered, and what an order buys.
 const NEEDS := {
@@ -158,6 +151,10 @@ static func facility_name(code: String) -> String:
 		return t("RUST_INDUSTRY_ROUTE_SALTWORKS")
 	if code == "limestone_mine":
 		return t("mine.panel.heading")
+	if code == "soda_works":
+		return t("great_work.facility.soda_works")
+	if code == "sulfuric_works":
+		return t("great_work.facility.sulfuric_works")
 	return t("works.name." + code)
 
 
@@ -168,7 +165,17 @@ static func step_text(step: Dictionary) -> String:
 		"deliver":
 			return t("great_work.step.deliver") % item_name(item)
 		"build":
-			return t(BUILD_STEPS[item]) if BUILD_STEPS.has(item) else ""
+			return t("great_work.step.build_route") % [facility_name(str(step.get("facility", ""))),
+				RoutesText.step(_route_step(step), "site")]
+		"choose_route":
+			return t("great_work.step.choose_route") % item_name(item)
+		"experiment":
+			var tried: Dictionary = step.route_step
+			return t("great_work.step.experiment") % [RoutesText.step(str(tried.key), "name"),
+				RoutesText.screen_name(str(tried.screen)), RoutesText.materials(tried.inputs),
+				RoutesText.materials(tried.outputs)]
+		"pilot":
+			return t("great_work.step.pilot") % RoutesText.step(_route_step(step), "name")
 		"funds":
 			return t("great_work.step.funds")
 		"find_resource":
@@ -178,8 +185,6 @@ static func step_text(step: Dictionary) -> String:
 			return t("great_work.step.stopped") % facility_name(str(step.get("facility", "")))
 		"producing":
 			return t("great_work.step.producing") % item_name(item)
-		"research":
-			return t("great_work.step.research") % item_name(item)
 		"short":
 			var said := t("great_work.step.short") % [facility_name(str(step.get("facility", ""))), need_name(str(step.get("need", "")))]
 			if step.get("supplier") != null:
@@ -198,6 +203,12 @@ static func step_text(step: Dictionary) -> String:
 			var good := item_name(item) if step.get("need") == null else need_name(str(step.need))
 			return t("great_work.step.ship_standing") % [t(str(step.get("from_key", ""))), good, t(str(step.get("to_key", "")))]
 	return ""
+
+
+## The key of the step of a route a guidance step is about.
+static func _route_step(step: Dictionary) -> String:
+	var about: Variant = step.get("route_step")
+	return str(about.key) if about is Dictionary else ""
 
 
 static func hard_water_text(hardness_mg_l: float) -> String:

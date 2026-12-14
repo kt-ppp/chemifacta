@@ -10,6 +10,7 @@ pub mod preheater;
 mod procedure;
 mod record;
 mod recovery_prediction;
+pub mod route_study;
 pub mod saved;
 mod study;
 pub mod sulfuric_acid;

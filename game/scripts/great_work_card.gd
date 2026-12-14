@@ -7,6 +7,7 @@ extends PanelContainer
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Words = preload("res://scripts/great_works_text.gd")
+const Routes = preload("res://scripts/routes_panel.gd")
 const Overlay = preload("res://scripts/tutorial_overlay.gd")
 const PlanetScreen = preload("res://scripts/planet.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
@@ -18,6 +19,10 @@ const FRAME_SECONDS := 12.0
 ## The works a build step preselects on the map (the others have their own
 ## screen or panel).
 const FORM_KINDS := ["logging_camp", "charcoal_kiln", "lime_kiln", "starch_sugar_works", "glue_works", "preserving_works"]
+## The factories whose site is chosen in the location comparison.
+const COMPARED_SITES := ["saltworks", "soda_works", "sulfuric_works"]
+## PH3c: steps done on a screen, not at a place: no [地図で示す].
+const NO_PLACE := ["choose_route", "experiment", "pilot"]
 
 static var folded := false
 ## A step to point at once the region screen is up.
@@ -77,8 +82,22 @@ static func read(context: Node) -> Dictionary:
 	var regions := context.get_node_or_null("/root/RegionWorkspace")
 	if source == null or regions == null or not bool(source.get("active")) or source.get("session") == null:
 		return {}
-	var response: Dictionary = source.session.call("great_works", regions.session)
+	var response: Dictionary = source.session.call("great_works", regions.session, notebook(context))
 	return response if response.get("ok", false) else {}
+
+
+## PH3c: the research notebook (null without one), which says what was tried.
+static func notebook(context: Node) -> RefCounted:
+	var research := context.get_node_or_null("/root/NotebookWorkspace")
+	if research == null:
+		return null
+	research.ensure_sessions()
+	return research.notebook
+
+
+## Point at `step` once the region map is up.
+static func point_later(step: Dictionary) -> void:
+	pending_step = step
 
 
 ## The chosen great work's row of `read`, {} while none is (or it is complete).
@@ -204,8 +223,12 @@ func _build_chosen(work: Dictionary) -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.text = Words.step_text(guidance.step)
 		line.add_child(text)
-		_show = View.button(_body, tr("great_work.guide.show"), show_on_map)
-		_show.name = "GreatWorkShow"
+		if not str(guidance.step.code) in NO_PLACE:
+			_show = View.button(_body, tr("great_work.guide.show"), show_on_map)
+			_show.name = "GreatWorkShow"
+		var about := str(guidance.step.item)
+		var routes := View.button(_body, tr("routes.screen.open"), func(): Routes.open(get_tree().current_scene, about))
+		routes.name = "GreatWorkRoutes"
 	# PH1g: a good to sell while the money runs low.
 	if guidance.get("surplus") != null:
 		var surplus := View.label(tr("great_work.guide.surplus") % Words.item_name(str(guidance.surplus)), "WarningLabel", true)
@@ -336,8 +359,6 @@ func show_on_map() -> void:
 			_point_at(_deliver)
 		"funds":
 			_point_named("SandboxNav_ledger")
-		"research":
-			_point_named("SandboxNav_lab_bench")
 		"find_resource":
 			_on_region(step)
 		"ship_standing":
@@ -352,8 +373,8 @@ func show_on_map() -> void:
 			# The orders stand in the warehouse of the region screen.
 			_point_named("SandboxNav_region")
 		"build":
-			# The site of a saltworks is chosen in the location comparison.
-			if str(step.facility) == "saltworks":
+			# The site of a factory is chosen in the location comparison.
+			if str(step.facility) in COMPARED_SITES:
 				_point_named("SandboxNav_location_study")
 			else:
 				_on_region(step)

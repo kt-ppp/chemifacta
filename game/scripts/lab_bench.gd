@@ -1,6 +1,7 @@
 extends Control
 ## M5 presentation/controller. Chemistry and observations belong to LabSession.
 
+const RoutesPanel = preload("res://scripts/routes_panel.gd")
 const SAVE_PATH := "user://lab-experiment.json"
 const SCENARIO := "free-bench-v1"
 const SEED := 12345
@@ -186,6 +187,8 @@ func _ready() -> void:
 		SandboxWorkspace.changed.connect(refresh_state)
 	_accept_state(session.get_player_state())
 	_set_status(tr("lab_bench.ready.text") if NotebookWorkspace.is_challenge() else tr("lab_bench.ready.text_2"))
+	# PH3c: an experiment screen asked for from 「製法」.
+	RoutesPanel.open_pending.call_deferred(self)
 
 
 func _build_ui() -> void:

@@ -31,6 +31,7 @@ mod r3c;
 mod recovery_prediction;
 mod res3b_water;
 mod research;
+mod route_study;
 mod salt_lake;
 mod sulfuric_acid;
 mod test_tower;

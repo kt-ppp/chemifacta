@@ -7,6 +7,7 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Words = preload("res://scripts/great_works_text.gd")
 const Card = preload("res://scripts/great_work_card.gd")
+const Routes = preload("res://scripts/routes_panel.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
 const TEAL := Color("3BC4B0")
 const GREEN := Color("7CDB5A")
@@ -156,6 +157,7 @@ func _render_work(work: Dictionary) -> void:
 	box.add_child(View.label(Words.description(key), "", true))
 	for good: Dictionary in work.goods:
 		Card.goods_row(box, good)
+		_link_routes(box.get_child(box.get_child_count() - 1), str(good.item))
 	box.add_child(View.label(_reward_text(work), "MonoLabel"))
 	var done: bool = work.completed_day != null
 	if not done and not bool(work.unlocked):
@@ -177,6 +179,20 @@ func _render_work(work: Dictionary) -> void:
 		button.theme_type_variation = "AccentButton"
 	button.name = "GreatWorkPick"
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+
+## PH3c: pressing a good's row opens 「製法」 at that good.
+func _link_routes(row: Control, item: String) -> void:
+	row.name = "GreatWorkGood_" + item
+	row.tooltip_text = tr("routes.screen.open")
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	for child: Node in row.find_children("*", "Control", true, false):
+		(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.gui_input.connect(func(event: InputEvent):
+		var press := event as InputEventMouseButton
+		if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
+			Routes.open(self, item))
 
 
 func _render_next(current: int) -> void:
