@@ -338,7 +338,7 @@ func _records_and_split() -> void:
 	await _capture("tut1b-records.png")
 	await _act("Record_*")
 	_bubble_step("first_records", 1, "RecordDetailScroll", "record detail")
-	await _press("TutorialNext", _overlay().bubble)
+	await _press("TutorialOk", _overlay().bubble)
 	await _frames()
 
 	_at("first_split", 0, "split")
@@ -437,7 +437,7 @@ func _last_steps() -> void:
 	await _press("SandboxNav_ledger")
 	await _frames(20)
 	_bubble_step("first_ledger", 1, "LedgerScroll", "read the ledger")
-	await _press("TutorialNext", _overlay().bubble)
+	await _press("TutorialOk", _overlay().bubble)
 	await _frames()
 
 	_bubble_step("first_orders", 0, "SandboxNav_orders", "open the orders")
@@ -505,7 +505,8 @@ func _play(id: String) -> void:
 		if str(step.advance) == "press":
 			await _act(str(step.target))
 		else:
-			await _press("TutorialNext", _overlay().bubble)
+			# TUT2: 「OK」 on the last step.
+			await _press("TutorialOk" if index == steps.size() - 1 else "TutorialNext", _overlay().bubble)
 	await _frames()
 	check(tutorial.done.has(id), "finished " + id)
 

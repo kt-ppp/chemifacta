@@ -48,13 +48,19 @@ var task_done: Dictionary = {}
 var on_the_way := false
 var _dismissed: Dictionary = {}
 var _baseline: Dictionary = {}
-## Replayed steps only advance on a change (the player is often already there).
+## A step shown again only advances on a change (the player is often already there).
 var _edge: Dictionary = {}
 var _target: Control
 var _target_path := ""
-var _pressed_target: Control
-var _pressed_source: Object
-var _pressed_signal := ""
+## The controls listened to in this step, by instance id: [source, signal, callable].
+var _listened: Dictionary = {}
+## The listeners were dropped: connect the step's named buttons again.
+var _relisten := true
+## Counts entered and left steps: a queued advance only takes its own step.
+var _serial := 0
+## The step is shown again (◀) or replayed: only a change moves it on.
+var _revisit := false
+var _picked_before := Vector2.ZERO
 ## The game as it was when the step was entered, for the checks that wait for
 ## something new.
 var _records := 0
@@ -246,6 +252,16 @@ func forward() -> void:
 		advance()
 
 
+## TUT2: 「OK」 ends the tutorial from its last step, where × could.
+func finish() -> void:
+	if can_finish():
+		advance()
+
+
+func can_finish() -> bool:
+	return can_forward() or closable()
+
+
 ## PH1d: the card's first answer: go on, and open the screen it offers.
 func accept() -> void:
 	var screen := str(current_step().get("accept_screen", ""))
@@ -300,6 +316,10 @@ func _enter_step() -> void:
 	_target = null
 	_target_path = ""
 	_scrolled = false
+	_serial += 1
+	_relisten = true
+	_revisit = replay or view < int(reached.get(active_id, 0))
+	_picked_before = _picked_point()
 	_records = record_count()
 	_jobs_before = _jobs()
 	_surveys_before = _surveys()
@@ -311,6 +331,7 @@ func _enter_step() -> void:
 
 
 func _leave_step() -> void:
+	_serial += 1
 	_disconnect_press()
 	_target = null
 
@@ -440,7 +461,16 @@ func _watch(scene: Node, look: bool) -> void:
 		on_the_way = true
 		_follow(scene, str(step.via), "", look)
 	else:
-		_follow(scene, target, str(step.advance), look)
+		# A screen already open again: its opener pressed counts.
+		var pressed: bool = str(step.advance) == "press" or (_revisit and str(step.advance).begins_with("screen:"))
+		_follow(scene, target, "press" if pressed else "", look)
+		# TUT2: the buttons the step's text asks for.
+		var named := str(step.get("press", ""))
+		if not named.is_empty() and (look or _relisten):
+			_relisten = false
+			for button: Control in resolve_all(scene, named):
+				if button is BaseButton:
+					_listen(button)
 	var advance_on := str(step.advance)
 	if advance_on != "next" and advance_on != "press" and _holds(advance_on, "step", scene, look):
 		advance()
@@ -468,6 +498,9 @@ func _holds(condition: String, slot: String, scene: Node, look: bool, target: St
 	if condition.begins_with("camera_"):
 		return screen_id == "region" and _camera_moved(condition, slot, scene)
 	var value := false
+	if condition == "check:forest_site" and _revisit:
+		# The point picked before still stands: another pick is the action.
+		return look and _picked_point() != _picked_before and _check("forest_site")
 	if condition.begins_with("screen:"):
 		value = screen_id == condition.trim_prefix("screen:")
 	elif condition.begins_with("check:"):
@@ -476,7 +509,7 @@ func _holds(condition: String, slot: String, scene: Node, look: bool, target: St
 		value = _check(condition.trim_prefix("check:"))
 	else:
 		return false
-	if not replay:
+	if not _revisit:
 		return value
 	if not value:
 		_edge[slot] = true
@@ -492,6 +525,11 @@ func _seen_long_enough(slot: String, scene: Node, target: String) -> bool:
 	if not _baseline.has(slot):
 		_baseline[slot] = Time.get_ticks_msec()
 	return Time.get_ticks_msec() - int(_baseline[slot]) >= SEEN_MSEC
+
+
+func _picked_point() -> Vector2:
+	var region := _region()
+	return region.selected if region != null else Vector2.ZERO
 
 
 func _camera_moved(condition: String, slot: String, scene: Node) -> bool:
@@ -652,6 +690,29 @@ func _find(node: Node, parts: PackedStringArray, index: int) -> Node:
 	return null
 
 
+## Every shown control of every alternative of `path` (TUT2: all the buttons
+## that move a step on).
+func resolve_all(scene: Node, path: String) -> Array:
+	var found: Array = []
+	for alternative in path.split("|", false):
+		_find_all(scene, alternative.split("/"), 0, found)
+	return found
+
+
+func _find_all(node: Node, parts: PackedStringArray, index: int, found: Array) -> void:
+	for child in node.get_children():
+		if child == overlay or (child is CanvasItem and not (child as CanvasItem).visible):
+			continue
+		var next := index
+		if String(child.name).match(parts[index]):
+			if index == parts.size() - 1:
+				if child is Control and (child as Control).is_visible_in_tree():
+					found.append(child)
+			else:
+				next = index + 1
+		_find_all(child, parts, next, found)
+
+
 func target_control() -> Control:
 	if is_instance_valid(_target) and _target.is_visible_in_tree():
 		return _target
@@ -677,8 +738,8 @@ func _follow(scene: Node, path: String, advance_on: String, look: bool) -> void:
 			_scrolled = true
 			_scrolled_size = found.size
 			_reveal.call_deferred(found)
-	if is_instance_valid(_target) and advance_on == "press" and _pressed_target != _target:
-		_connect_press(_target)
+	if is_instance_valid(_target) and advance_on == "press":
+		_listen(_target)
 
 
 func _reveal(control: Control) -> void:
@@ -696,33 +757,34 @@ func _reveal(control: Control) -> void:
 		parent = parent.get_parent()
 
 
-func _connect_press(control: Control) -> void:
-	_disconnect_press()
-	_pressed_target = control
-	_pressed_source = control
+func _listen(control: Control) -> void:
+	var id := control.get_instance_id()
+	if _listened.has(id):
+		return
+	var source: Object = control
+	var signal_name := "gui_input"
+	var callable: Callable = _on_target_input
 	if control is OptionButton:
 		# Choosing the item already chosen counts too: the popup tells.
-		_pressed_source = (control as OptionButton).get_popup()
-		_pressed_signal = "index_pressed"
+		source = (control as OptionButton).get_popup()
+		signal_name = "index_pressed"
+		callable = _on_target_choice
 	elif control is MenuButton:
-		_pressed_signal = "about_to_popup"
+		signal_name = "about_to_popup"
+		callable = _on_target_pressed
 	elif control is BaseButton:
-		_pressed_signal = "pressed"
-	else:
-		_pressed_signal = "gui_input"
-	_pressed_source.connect(_pressed_signal, _on_target_input if _pressed_signal == "gui_input" else (
-		_on_target_choice if _pressed_signal == "index_pressed" else _on_target_pressed))
+		signal_name = "pressed"
+		callable = _on_target_pressed
+	source.connect(signal_name, callable)
+	_listened[id] = [source, signal_name, callable]
 
 
 func _disconnect_press() -> void:
-	if is_instance_valid(_pressed_source) and not _pressed_signal.is_empty():
-		for connection in _pressed_source.get_signal_connection_list(_pressed_signal):
-			var callable: Callable = connection.callable
-			if callable.get_object() == self:
-				_pressed_source.disconnect(_pressed_signal, callable)
-	_pressed_target = null
-	_pressed_source = null
-	_pressed_signal = ""
+	for entry: Array in _listened.values():
+		if is_instance_valid(entry[0]) and (entry[0] as Object).is_connected(entry[1], entry[2]):
+			(entry[0] as Object).disconnect(entry[1], entry[2])
+	_listened.clear()
+	_relisten = true
 
 
 func _on_target_input(event: InputEvent) -> void:
@@ -745,8 +807,14 @@ func _on_target_pressed() -> void:
 			_disconnect_press()
 		return
 	# The pressed button's own action runs first (it may change the screen).
-	advance.call_deferred()
+	_advance_from.call_deferred(_serial)
 	_disconnect_press()
+
+
+## One action moves one step: nothing happens if the step has moved on since.
+func _advance_from(serial: int) -> void:
+	if serial == _serial:
+		advance()
 
 
 # ---- What the advisor and the dots show -----------------------------------
