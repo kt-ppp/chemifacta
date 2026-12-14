@@ -156,8 +156,9 @@ func the_screen() -> void:
 	var card := find("GreatWorkCard") as Control
 	check(card.visible, "the guidance card appears")
 	check(text("GreatWorkCardTitle") == tr("great_work.guide.heading") % tr("great_work.work.salt_store.name"), "its heading")
-	# PH3c: salt has several routes: the card asks for one first.
-	check(text("GreatWorkNext") == (tr("great_work.step.choose_route") % tr("great_work.item.salt")).replace("[b]", "").replace("[/b]", ""), "choose a route: " + text("GreatWorkNext"))
+	# PH3d: salt has several routes: the first is followed until one is chosen.
+	check(str(works().guidance.step.code) == "experiment" and str(works().guidance.step.default_route) == "salt_open_pan", "the default route: " + str(works().guidance.step))
+	check((find("GreatWorkRouteNote") as RichTextLabel).get_parsed_text() == (tr("great_work.guide.default_route") % tr("routes.route.salt_open_pan.name")).replace("[b]", "").replace("[/b]", ""), "the card says so")
 	check((find("SandboxPhaseProgress") as Control).visible, "the bar of the chosen work")
 	await shot("ph1d-screen.png")
 	# A working saltworks ends the route's steps; [地図で示す] then frames the

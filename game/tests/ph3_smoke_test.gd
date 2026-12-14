@@ -112,8 +112,9 @@ func choose_a_route() -> void:
 	change_scene_to_file("res://scenes/great_works.tscn")
 	await frames(30)
 	await press("GreatWorkPick", find("GreatWork_" + SALT))
-	check(text("GreatWorkNext") == plain(tr("great_work.step.choose_route") % tr("great_work.item.salt")), "choose a route: " + text("GreatWorkNext"))
-	check(find("GreatWorkShow") == null, "no place to show while a route is chosen")
+	check(str(card_step().get("code", "")) == "experiment" and str(card_step().get("default_route", "")) == "salt_open_pan", "the first route by default: " + str(card_step()))
+	check(text("GreatWorkRouteNote") == plain(tr("great_work.guide.default_route") % tr("routes.route.salt_open_pan.name")), "says so: " + text("GreatWorkRouteNote"))
+	check(find("GreatWorkShow") == null, "no place to show for a bench step")
 	await press("GreatWorkRoutes")
 	var screen := panel()
 	if not check(screen != null, "the routes screen opens from the card"):
@@ -127,6 +128,7 @@ func choose_a_route() -> void:
 	check(find("RouteRecord_salt_open_pan_salt_evaporate", screen) == null, "no record yet")
 	check(text("RouteSource_salt_open_pan", screen).begins_with(tr("routes.screen.source").get_slice("%s", 0)), "a source")
 	check(find("RouteSource_salt_purified", screen) == null, "no unconfirmed source")
+	check(text("RouteReactions_salt_open_pan", screen) == tr("routes.screen.reactions"), "the heading of the reactions")
 	check(text("RoutesNote", screen) == tr("routes.screen.note"), "the note")
 	await shot("ph3-routes.png")
 	await press("RouteSelect_salt_open_pan", screen)
@@ -137,6 +139,7 @@ func choose_a_route() -> void:
 	check(not (find("RouteSelect_salt_solar_pond", screen) as Button).disabled, "the others stay")
 	await close_panel()
 	var step := card_step()
+	check(step.get("default_route") == null and find("GreatWorkRouteNote") == null, "a chosen route has no note")
 	check(str(step.get("code", "")) == "experiment" and str(step.route_step.key) == "salt_evaporate", "try it on the bench: " + str(step))
 	check(text("GreatWorkNext").contains(tr("sandbox_bar.navigation.text_5")), "names the screen: " + text("GreatWorkNext"))
 

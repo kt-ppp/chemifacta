@@ -8,6 +8,7 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Words = preload("res://scripts/great_works_text.gd")
 const Routes = preload("res://scripts/routes_panel.gd")
+const Texts = preload("res://scripts/routes_text.gd")
 const Overlay = preload("res://scripts/tutorial_overlay.gd")
 const PlanetScreen = preload("res://scripts/planet.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
@@ -22,7 +23,7 @@ const FORM_KINDS := ["logging_camp", "charcoal_kiln", "lime_kiln", "starch_sugar
 ## The factories whose site is chosen in the location comparison.
 const COMPARED_SITES := ["saltworks", "soda_works", "sulfuric_works"]
 ## PH3c: steps done on a screen, not at a place: no [地図で示す].
-const NO_PLACE := ["choose_route", "experiment", "pilot"]
+const NO_PLACE := ["experiment", "pilot"]
 
 static var folded := false
 ## A step to point at once the region screen is up.
@@ -223,6 +224,16 @@ func _build_chosen(work: Dictionary) -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.text = Words.step_text(guidance.step)
 		line.add_child(text)
+		# PH3d: the route is the default one until the player chooses.
+		if guidance.step.get("default_route") != null:
+			var note := RichTextLabel.new()
+			note.name = "GreatWorkRouteNote"
+			note.bbcode_enabled = true
+			note.fit_content = true
+			note.scroll_active = false
+			note.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+			note.text = tr("great_work.guide.default_route") % Texts.route(str(guidance.step.default_route), "name")
+			_body.add_child(note)
 		if not str(guidance.step.code) in NO_PLACE:
 			_show = View.button(_body, tr("great_work.guide.show"), show_on_map)
 			_show.name = "GreatWorkShow"

@@ -1287,16 +1287,6 @@ fn follow_card(p: &mut Player) {
     let Some(step) = card.step else { return };
     let n = step.region;
     match step.code {
-        // PH3c: the first route of the good the card asks about.
-        GuidanceCode::ChooseRoute => {
-            let route = chemifacta_core::routes::RouteBook::bundled()
-                .routes_of(&step.item)
-                .find(|r| r.available)
-                .unwrap();
-            p.world
-                .select_great_work_route(&card.work, &step.item, &route.key)
-                .unwrap();
-        }
         GuidanceCode::FindResource => p.survey(n),
         GuidanceCode::Build | GuidanceCode::AddFacility => {
             let facility = step.facility.unwrap();

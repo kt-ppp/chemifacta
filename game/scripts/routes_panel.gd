@@ -183,6 +183,9 @@ func _render_route(route: Dictionary, entry: Dictionary) -> void:
 	else:
 		var none := _text(box, tr("routes.screen.no_facility"), "WarningLabel")
 		none.name = "RouteNoFacility_" + key
+	if not (route.reactions as Array).is_empty():
+		var heading := _text(box, tr("routes.screen.reactions"), "MutedLabel")
+		heading.name = "RouteReactions_" + key
 	for reaction: Variant in route.reactions:
 		_text(box, str(reaction), "MonoLabel")
 	_list(box, tr("routes.screen.pros"), Texts.route(key, "pros"))

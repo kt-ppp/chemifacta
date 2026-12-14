@@ -54,6 +54,7 @@ fn guidance(planet: &World, progress: &StepProgress) -> Result<Value, Refusal> {
             "need": s.need, "supplier": s.supplier.map(|(code, _)| code),
             "supplier_build": s.supplier.map(|(_, build)| build),
             "hardness_mg_l": s.hardness_mg_l,
+            "default_route": s.default_route,
             "route_step": s.route_step.and_then(|k| RouteBook::bundled().step(k)).map(step_value),
             "from_key": region_key(planet, s.region),
             "to": s.to, "to_key": s.to.and_then(|n| region_key(planet, n)),
