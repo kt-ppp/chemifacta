@@ -4,7 +4,7 @@
 use super::*;
 use crate::notebook_session::NotebookSession;
 use crate::planet_view::{Refusal, refusal};
-use chemifacta_core::routes::{RouteBook, RouteStep, StepProgress};
+use chemifacta_core::routes::{Card, CardItem, RouteBook, RouteStep, StepProgress, card_amount};
 use chemifacta_planet::{GreatWorkDay, GreatWorkShipment, RegionNumber};
 use chemifacta_research::route_study::{ResultRow, RouteStudies, route_studies};
 
@@ -30,7 +30,19 @@ fn studies(notebook: Option<&Gd<NotebookSession>>) -> RouteStudies {
 /// A step of a route as the screens word it.
 fn step_value(step: &RouteStep) -> Value {
     json!({"key": step.key, "inputs": step.inputs, "outputs": step.outputs,
-        "screen": step.screen, "tab": step.tab})
+        "screen": step.screen, "tab": step.tab, "kind": step.facility.kind})
+}
+
+/// PH3e: a step's row of the recipe: item keys and written weights (null: the
+/// name only). Estimates of the data, not the player's records.
+fn card_value(card: &Card) -> Value {
+    let items = |list: &[CardItem]| {
+        list.iter()
+            .map(|i| json!({"key": i.key, "amount": i.amount.map(card_amount)}))
+            .collect::<Vec<_>>()
+    };
+    json!({"inputs": items(&card.inputs), "fuel": items(&card.fuel),
+        "targets": items(&card.targets), "byproducts": items(&card.byproducts)})
 }
 
 /// The catalog key of region `number`'s name.
@@ -154,7 +166,7 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
             let chosen = work.and_then(|w| planet.great_work_route(w, item));
             let mut steps = Vec::new();
             let mut rows = Vec::new();
-            for step in book.steps_of(route) {
+            for (index, step) in book.steps_of(route).enumerate() {
                 let study = studies.steps.get(&step.key);
                 let facility = planet
                     .route_step_facility(&step.key, home)
@@ -171,6 +183,7 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
                 };
                 let mut value = step_value(step);
                 value["state"] = json!(step_state);
+                value["card"] = card_value(&book.card(route, index));
                 if let Some(f) = facility {
                     value["facility"] = json!({"code": f.facility, "region": f.region,
                         "x_m": f.position.x_m, "z_m": f.position.z_m});
@@ -187,10 +200,15 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
                         "yield_per_kg": f.yield_per_kg}));
                 }
             }
-            routes.push(json!({"key": route.key, "available": route.available,
+            let mut value = json!({"key": route.key, "available": route.available,
                 "unverified": route.unverified, "reactions": route.reactions,
                 "chosen": chosen.is_some_and(|c| c.key == route.key),
-                "steps": steps, "rows": rows}));
+                "steps": steps, "rows": rows});
+            // PH3e: a route without a facility has its materials' names.
+            if !route.available {
+                value["card"] = card_value(&book.card(route, 0));
+            }
+            routes.push(value);
         }
         listed.push(
             json!({"item": item, "work": work, "great_work": index < great_goods,
@@ -473,12 +491,15 @@ mod tests {
                         "chosen",
                         "steps",
                         "rows",
+                        "card",
                     ],
                 );
                 for step in route["steps"].as_array().unwrap() {
                     only(
                         step,
-                        &["key", "inputs", "outputs", "screen", "tab", "state"],
+                        &[
+                            "key", "inputs", "outputs", "screen", "tab", "kind", "state", "card",
+                        ],
                     );
                     assert_eq!(step["state"], "untried", "{step}");
                 }

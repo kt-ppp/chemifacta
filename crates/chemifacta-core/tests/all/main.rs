@@ -78,6 +78,7 @@ mod org1f_alizarin;
 mod pet1c_refining;
 mod pet1d_plant;
 mod pet1e_cracking;
+mod ph3e_recipe_cards;
 mod pitzer;
 mod poly1a_polymers;
 mod poly1b_rubber;
