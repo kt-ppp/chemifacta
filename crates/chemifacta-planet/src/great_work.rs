@@ -24,6 +24,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
+use chemifacta_core::routes::RouteBook;
 use chemifacta_economy::{
     Economy, LedgerCategory, SocietyScale,
     regional::{
@@ -254,6 +255,15 @@ pub struct GreatWorks {
     /// Arrived, oldest first, at most `GREAT_WORK_LOG_LIMIT`.
     #[serde(default)]
     pub record: Vec<GreatWorkShipment>,
+    /// PH3c: the route chosen for a good (「この製法で進める」), by
+    /// [`route_mark`]. A good with one route has it without being written.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub routes: BTreeMap<String, String>,
+}
+
+/// PH3c: the key of `GreatWorks::routes`.
+pub fn route_mark(work: &str, item: &str) -> String {
+    format!("{work}/{item}")
 }
 
 impl GreatWorks {
@@ -265,6 +275,7 @@ impl GreatWorks {
             progress: BTreeMap::new(),
             shipments: Vec::new(),
             record: Vec::new(),
+            routes: BTreeMap::new(),
         }
     }
     pub fn delivered_ug(&self, work: &str, item: &str) -> u64 {
@@ -297,6 +308,16 @@ impl GreatWorks {
             )?;
         }
         ensure(!self.daily || self.selected.is_some(), "daily sending")?;
+        // The good may have left the work since (the data is bundled).
+        for (mark, route) in &self.routes {
+            let fits = mark.split_once('/').is_some_and(|(work, item)| {
+                data.work(work).is_some()
+                    && RouteBook::bundled()
+                        .route(route)
+                        .is_some_and(|r| r.available && r.product == item)
+            });
+            ensure(fits, "chosen route")?;
+        }
         for (key, progress) in &self.progress {
             ensure(data.work(key).is_some(), "great work progress")?;
             ensure(
@@ -533,6 +554,36 @@ impl World {
             state.daily = false;
             self.stop_standing_for_other_works(key);
         }
+        Ok(())
+    }
+
+    /// PH3c 「この製法で進める」: the route of a good of a great work of the
+    /// current or an earlier phase. It unlocks nothing: the guidance card
+    /// follows its steps.
+    pub fn select_great_work_route(&mut self, key: &str, item: &str, route: &str) -> Result<()> {
+        let work = self
+            .great_work_data
+            .work(key)
+            .ok_or_else(|| refuse(GreatWorkRefusal::UnknownWork))?;
+        if work.phase > self.great_work_phase() {
+            return Err(refuse(GreatWorkRefusal::Locked));
+        }
+        let book = RouteBook::bundled();
+        if !work.goods.iter().any(|g| g.item == item)
+            || !book
+                .route(route)
+                .is_some_and(|r| r.available && r.product == item)
+        {
+            return Err(refuse(GreatWorkRefusal::UnknownGood));
+        }
+        // A good with one route needs no note.
+        if book.routes_of(item).filter(|r| r.available).count() < 2 {
+            return Ok(());
+        }
+        self.great_works
+            .get_or_insert_with(GreatWorks::new)
+            .routes
+            .insert(route_mark(key, item), route.to_owned());
         Ok(())
     }
 

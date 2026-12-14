@@ -14,7 +14,10 @@ const INFIRMARY: &str = "p1_infirmary";
 const BRIDGE: &str = "p2_iron_bridge";
 
 fn guidance(world: &World) -> GreatWorkGuidance {
-    world.great_work_guidance().unwrap().unwrap()
+    world
+        .great_work_guidance(&support::tried_all())
+        .unwrap()
+        .unwrap()
 }
 
 fn step_of(world: &World) -> GuidanceStep {
@@ -29,7 +32,12 @@ fn said(world: &World) -> (GuidanceCode, String, Option<&'static str>) {
 #[test]
 fn without_a_choice_there_is_no_card() {
     let world = support::planet(support::SEED);
-    assert!(world.great_work_guidance().unwrap().is_none());
+    assert!(
+        world
+            .great_work_guidance(&support::tried_all())
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -44,6 +52,12 @@ fn a_new_game_builds_the_first_facility_or_asks_for_money() {
             .collect::<Vec<_>>(),
         [("salt", 0.0, None), ("preserved_food", 0.0, None)]
     );
+    // PH3c: salt has several routes: one is asked for first.
+    assert_eq!(
+        said(&world),
+        (GuidanceCode::ChooseRoute, "salt".into(), None)
+    );
+    support::choose_first_routes(&mut world, SALT_STORE);
     assert_eq!(
         said(&world),
         (GuidanceCode::Build, "salt".into(), Some("saltworks"))
@@ -57,6 +71,7 @@ fn a_new_game_builds_the_first_facility_or_asks_for_money() {
             set_goods(works, SALT_STORE, vec![good("preserved_food", 100, None)]);
         }))
         .unwrap();
+    support::choose_first_routes(&mut world, SALT_STORE);
     let step = step_of(&world);
     assert_eq!(
         (step.code, step.facility, step.region, step.position),
@@ -110,6 +125,11 @@ fn limestone_is_looked_for_before_the_mine_and_the_wood_chain_points_at_woodland
             set_goods(works, WATERWORKS, vec![good("charcoal", 100, None)]);
         }))
         .unwrap();
+    assert_eq!(
+        said(&world),
+        (GuidanceCode::ChooseRoute, "charcoal".into(), None)
+    );
+    support::choose_first_routes(&mut world, WATERWORKS);
     let step = step_of(&world);
     assert_eq!(
         (step.code, step.facility),
@@ -129,6 +149,7 @@ fn what_lies_in_the_warehouse_is_delivered_else_the_works_are_watched() {
         said(&home.world),
         (GuidanceCode::Deliver, "salt".into(), None)
     );
+    support::choose_first_routes(&mut home.world, SALT_STORE);
     let card = guidance(&home.world);
     let salt = &card.goods[0];
     assert!(salt.kg_per_day > 100.0, "{}", salt.kg_per_day);
@@ -205,7 +226,7 @@ fn lime_is_made_from_the_mine_and_the_kiln() {
 }
 
 #[test]
-fn later_phases_point_at_research_and_arrivals_end_the_card() {
+fn later_phases_ask_for_a_route_and_arrivals_end_the_card() {
     let mut world = support::planet(support::SEED);
     // The bridge is chosen as if it were of phase 1, then read as bundled.
     let mut early = (*GreatWorkData::bundled().unwrap()).clone();
@@ -222,7 +243,7 @@ fn later_phases_point_at_research_and_arrivals_end_the_card() {
         .unwrap();
     assert_eq!(
         said(&world),
-        (GuidanceCode::Research, "pig_iron".into(), None)
+        (GuidanceCode::ChooseRoute, "pig_iron".into(), None)
     );
     // Another choice, completed: no card until the next choice.
     let mut home = home();
@@ -245,7 +266,12 @@ fn later_phases_point_at_research_and_arrivals_end_the_card() {
             .completed_day(INFIRMARY)
             .is_some()
     );
-    assert!(home.world.great_work_guidance().unwrap().is_none());
+    assert!(
+        home.world
+            .great_work_guidance(&support::tried_all())
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]

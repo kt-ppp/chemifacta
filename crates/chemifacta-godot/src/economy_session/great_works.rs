@@ -2,8 +2,11 @@
 //! (docs/design/ph1-phases.md, ph1d-screens.md). The screens word phases,
 //! works, goods, the next thing to do and refusals by the keys returned here.
 use super::*;
+use crate::notebook_session::NotebookSession;
 use crate::planet_view::{Refusal, refusal};
-use chemifacta_planet::{GreatWorkDay, GreatWorkShipment};
+use chemifacta_core::routes::{RouteBook, RouteStep, StepProgress};
+use chemifacta_planet::{GreatWorkDay, GreatWorkShipment, RegionNumber};
+use chemifacta_research::route_study::{ResultRow, RouteStudies, route_studies};
 
 const UG_PER_KG: f64 = 1e9;
 
@@ -17,14 +20,27 @@ fn shipment_value(s: &GreatWorkShipment) -> Value {
         "arrival_day": s.arrival_day})
 }
 
+/// PH3c: what the research notebook says of the routes' steps.
+fn studies(notebook: Option<&Gd<NotebookSession>>) -> RouteStudies {
+    notebook.map_or_else(RouteStudies::default, |n| {
+        route_studies(n.bind().recovery_notebook(), RouteBook::bundled())
+    })
+}
+
+/// A step of a route as the screens word it.
+fn step_value(step: &RouteStep) -> Value {
+    json!({"key": step.key, "inputs": step.inputs, "outputs": step.outputs,
+        "screen": step.screen, "tab": step.tab})
+}
+
 /// The catalog key of region `number`'s name.
-fn region_key(planet: &World, number: chemifacta_planet::RegionNumber) -> Option<String> {
+fn region_key(planet: &World, number: RegionNumber) -> Option<String> {
     Some(planet.config().slot(number).ok()?.name_key.clone())
 }
 
 /// PH1d: the guidance card of the chosen work (null: none).
-fn guidance(planet: &World) -> Result<Value, Refusal> {
-    let Some(card) = planet.great_work_guidance().map_err(refusal)? else {
+fn guidance(planet: &World, progress: &StepProgress) -> Result<Value, Refusal> {
+    let Some(card) = planet.great_work_guidance(progress).map_err(refusal)? else {
         return Ok(Value::Null);
     };
     let goods: Vec<Value> = card
@@ -38,6 +54,7 @@ fn guidance(planet: &World) -> Result<Value, Refusal> {
             "need": s.need, "supplier": s.supplier.map(|(code, _)| code),
             "supplier_build": s.supplier.map(|(_, build)| build),
             "hardness_mg_l": s.hardness_mg_l,
+            "route_step": s.route_step.and_then(|k| RouteBook::bundled().step(k)).map(step_value),
             "from_key": region_key(planet, s.region),
             "to": s.to, "to_key": s.to.and_then(|n| region_key(planet, n)),
             "x_m": s.position.map(|p| p.x_m), "z_m": s.position.map(|p| p.z_m)})
@@ -88,8 +105,104 @@ pub(super) fn day_value(day: &GreatWorkDay) -> Option<Value> {
     }))
 }
 
+/// One record's row of the table of conditions and results.
+fn row_value(step: &str, row: &ResultRow) -> Value {
+    json!({"step": step, "record": row.record.0, "temperature_k": row.temperature_k,
+        "ratio": row.ratio, "yield_fraction": row.yield_fraction,
+        "yield_per_kg": row.yield_per_kg, "purity": row.purity})
+}
+
+/// PH3c: the screen 「製法」: every good with its routes, the state of their
+/// steps and the player's best records. Only the notebook and what the
+/// facility screens show go out.
+fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal> {
+    let book = RouteBook::bundled();
+    let data = planet.great_work_data();
+    let phase = planet.great_work_phase();
+    let state = planet.great_works();
+    let selected = state.and_then(|g| g.selected.as_deref());
+    let done = |key: &str| state.is_some_and(|g| g.completed_day(key).is_some());
+    // The goods of the great works, the chosen work's first, then by phase.
+    let mut works: Vec<_> = data.works.iter().collect();
+    works.sort_by_key(|w| (Some(w.key.as_str()) != selected, w.phase));
+    let mut goods: Vec<(&str, Option<&str>)> = Vec::new();
+    for work in &works {
+        for good in &work.goods {
+            // The great work a choice is kept for: one of this phase or an
+            // earlier one, unfinished first.
+            let open = (work.phase <= phase && !done(&work.key)).then_some(work.key.as_str());
+            match goods.iter_mut().find(|(item, _)| *item == good.item) {
+                Some((_, kept)) => *kept = kept.or(open),
+                None => goods.push((&good.item, open)),
+            }
+        }
+    }
+    let great_goods = goods.len();
+    for route in &book.routes {
+        if !goods.iter().any(|(item, _)| *item == route.product) {
+            goods.push((&route.product, None));
+        }
+    }
+    let home = selected
+        .and_then(|key| data.work(key))
+        .map_or(chemifacta_planet::HOME_REGION, |w| w.region);
+    let mut listed = Vec::new();
+    for (index, (item, work)) in goods.iter().enumerate() {
+        let mut routes = Vec::new();
+        for route in book.routes_of(item) {
+            let chosen = work.and_then(|w| planet.great_work_route(w, item));
+            let mut steps = Vec::new();
+            let mut rows = Vec::new();
+            for step in book.steps_of(route) {
+                let study = studies.steps.get(&step.key);
+                let facility = planet
+                    .route_step_facility(&step.key, home)
+                    .map_err(refusal)?;
+                let working = facility.is_some_and(|f| f.working);
+                let step_state = if working {
+                    "factory"
+                } else if study.is_some_and(|s| s.piloted) {
+                    "pilot"
+                } else if study.is_some_and(|s| s.experimented) {
+                    "bench"
+                } else {
+                    "untried"
+                };
+                let mut value = step_value(step);
+                value["state"] = json!(step_state);
+                if let Some(f) = facility {
+                    value["facility"] = json!({"code": f.facility, "region": f.region,
+                        "x_m": f.position.x_m, "z_m": f.position.z_m});
+                }
+                steps.push(value);
+                let best = study.and_then(|s| s.best.as_ref());
+                rows.push(best.map_or_else(
+                    || json!({"step": step.key}),
+                    |row| row_value(&step.key, row),
+                ));
+                if let Some(f) = facility.filter(|f| f.working) {
+                    rows.push(json!({"step": step.key, "factory": true,
+                        "temperature_k": f.temperature_c.map(|c| f64::from(c) + 273.15),
+                        "yield_per_kg": f.yield_per_kg}));
+                }
+            }
+            routes.push(json!({"key": route.key, "available": route.available,
+                "unverified": route.unverified, "reactions": route.reactions,
+                "chosen": chosen.is_some_and(|c| c.key == route.key),
+                "steps": steps, "rows": rows}));
+        }
+        listed.push(
+            json!({"item": item, "work": work, "great_work": index < great_goods,
+            "routes": routes}),
+        );
+    }
+    Ok(json!({"ok": true, "goods": listed}))
+}
+
 /// The phase, the chosen work and every great work with its progress.
-fn view(planet: &World) -> Result<Value, Refusal> {
+/// `progress`: the guidance card is filled in (null without it: the answers of
+/// commands, after which the screens read again).
+fn view(planet: &World, progress: Option<&StepProgress>) -> Result<Value, Refusal> {
     let works: Vec<Value> = planet
         .great_work_statuses()
         .map_err(refusal)?
@@ -125,7 +238,7 @@ fn view(planet: &World) -> Result<Value, Refusal> {
                 "researcher_limit": p.researcher_limit,
                 "order_multiplier": p.order_multiplier})
         }).collect::<Vec<_>>(),
-        "guidance": guidance(planet)?,
+        "guidance": progress.map_or(Ok(Value::Null), |p| guidance(planet, p))?,
         "region_name_keys": planet.config().slots.iter()
             .map(|s| (s.number.to_string(), json!(s.name_key)))
             .collect::<serde_json::Map<_, _>>(),
@@ -187,13 +300,52 @@ impl EconomySession {
         }
         planet_response(self.planet_command(world, |planet| {
             planet.start_society_limits().map_err(refusal)?;
-            view(planet)
+            view(planet, None)
         }))
     }
-    /// The great works (read only; before any choice too).
+    /// The great works (read only; before any choice too). The research
+    /// notebook says what the player has tried (PH3c).
     #[func]
-    fn great_works(&self, world: Gd<WorldSession>) -> VarDictionary {
-        planet_response((|| view(&self.assembled(&world)?))())
+    fn great_works(
+        &self,
+        world: Gd<WorldSession>,
+        notebook: Option<Gd<NotebookSession>>,
+    ) -> VarDictionary {
+        planet_response((|| {
+            let progress = studies(notebook.as_ref()).progress();
+            view(&self.assembled(&world)?, Some(&progress))
+        })())
+    }
+    /// PH3c: the screen 「製法」 (read only).
+    #[func]
+    fn great_work_routes(
+        &self,
+        world: Gd<WorldSession>,
+        notebook: Option<Gd<NotebookSession>>,
+    ) -> VarDictionary {
+        planet_response((|| {
+            let studies = studies(notebook.as_ref());
+            routes_view(&self.assembled(&world)?, &studies)
+        })())
+    }
+    /// PH3c 「この製法で進める」.
+    #[func]
+    fn select_great_work_route(
+        &mut self,
+        world: Gd<WorldSession>,
+        key: GString,
+        item: GString,
+        route: GString,
+    ) -> VarDictionary {
+        if let Some(refused) = self.refuse_while_busy() {
+            return refused;
+        }
+        planet_response(self.planet_command(world, |planet| {
+            planet
+                .select_great_work_route(&key.to_string(), &item.to_string(), &route.to_string())
+                .map_err(refusal)?;
+            Ok(json!({"ok": true}))
+        }))
     }
     #[func]
     fn select_great_work(&mut self, world: Gd<WorldSession>, key: GString) -> VarDictionary {
@@ -204,7 +356,7 @@ impl EconomySession {
             planet
                 .select_great_work(&key.to_string())
                 .map_err(refusal)?;
-            view(planet)
+            view(planet, None)
         }))
     }
     /// 「毎日、倉庫にある分を送る」 for the chosen great work.
@@ -215,7 +367,7 @@ impl EconomySession {
         }
         planet_response(self.planet_command(world, |planet| {
             planet.set_great_work_daily(on).map_err(refusal)?;
-            view(planet)
+            view(planet, None)
         }))
     }
     /// What delivering up to `kg` would send today (read only).
@@ -261,7 +413,7 @@ impl EconomySession {
                 })?
                 .goods = goods;
             planet.set_great_work_data(data).map_err(refusal)?;
-            view(planet)
+            view(planet, None)
         }))
     }
     #[func]
@@ -281,5 +433,60 @@ impl EconomySession {
                 .map_err(refusal)?;
             Ok(shipment_value(&shipment))
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// PH3c: 「製法」 sends no condition or result the player has not recorded:
+    /// with an empty notebook and nothing built, a row names its step only.
+    #[test]
+    fn an_empty_notebook_sends_no_condition_or_result() {
+        let planet = World::new(
+            chemifacta_planet::PlanetConfig::bundled().unwrap(),
+            8141,
+            chemifacta_economy::Economy::new(12).unwrap(),
+        )
+        .unwrap();
+        let view = routes_view(&planet, &RouteStudies::default()).unwrap();
+        let only = |value: &Value, keys: &[&str]| {
+            for key in value.as_object().unwrap().keys() {
+                assert!(keys.contains(&key.as_str()), "{key}: {value}");
+            }
+        };
+        let goods = view["goods"].as_array().unwrap();
+        assert!(goods.len() > 20);
+        let mut rows = 0;
+        for good in goods {
+            only(good, &["item", "work", "great_work", "routes"]);
+            for route in good["routes"].as_array().unwrap() {
+                only(
+                    route,
+                    &[
+                        "key",
+                        "available",
+                        "unverified",
+                        "reactions",
+                        "chosen",
+                        "steps",
+                        "rows",
+                    ],
+                );
+                for step in route["steps"].as_array().unwrap() {
+                    only(
+                        step,
+                        &["key", "inputs", "outputs", "screen", "tab", "state"],
+                    );
+                    assert_eq!(step["state"], "untried", "{step}");
+                }
+                for row in route["rows"].as_array().unwrap() {
+                    only(row, &["step"]);
+                    rows += 1;
+                }
+            }
+        }
+        assert!(rows > 40);
     }
 }

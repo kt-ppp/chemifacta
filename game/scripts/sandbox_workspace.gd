@@ -235,7 +235,7 @@ func great_works_after(tick: Dictionary) -> void:
 		show_phase_card(int(day.phase))
 
 func show_phase_card(phase: int) -> void:
-	var data: Dictionary = session.call("great_works", RegionWorkspace.session)
+	var data: Dictionary = session.call("great_works", RegionWorkspace.session, null)
 	if not data.get("ok", false): return
 	var old := get_node_or_null("GreatWorkPhaseCard")
 	if old != null:

@@ -5,34 +5,41 @@
 //!
 //! The goods not yet complete (arrived and on the way) are looked at from the
 //! top. The first good with something for the player to do is shown; when all
-//! of them only wait (「作っています」, or the research sentence of the later
-//! phases), the first such good is.
+//! of them only wait (「作っています」), the first such good is.
 //!
 //! - Deliver: the work's region holds it and the daily sending is off.
 //! - LOG1 (docs/design/log1-standing-shipments.md 5): the good, or a material
 //!   a stopped works of its chain lacks, is in the warehouse of another region
 //!   with a route and no standing shipment brings it.
-//! - Works of phase 2 and later: the research sentence (their routes are
-//!   decided with the A/B choice).
-//! - Phase 1, the craft goods: the facility of the good and of its raw
-//!   material. A mine cannot be built before its deposit is found, so
-//!   「探しましょう」 comes before 「建てましょう」 for it.
+//! - PH3c (docs/process/PH3a.md 4.4): the steps of the good's route, upstream
+//!   first. A working facility is done; a stopped one is traced; else choose
+//!   the route, try the step on the bench, confirm it by a pilot, find the
+//!   deposit, raise the money and build. Nothing is asked for while the
+//!   good's own facility works, so no one is told to try later what they
+//!   built without trying.
 //! - PH1g (docs/design/ph1g-friction.md 2, 4, 5): a facility stopped for want
 //!   of a material or fuel is traced to what supplies it (the works to add,
 //!   the order to place, the coal mine to build), a soap works without tallow
 //!   to the river's hardness, and when the money runs low the card names a
 //!   good of the warehouse that can be sold.
-use chemifacta_core::provisions::works::GlueTarget;
+use chemifacta_core::nitric::plant::NitricMethod;
+use chemifacta_core::provisions::works::{GlueTarget, PreserveMethod};
+use chemifacta_core::routes::{
+    FacilityRef, FacilitySetting, Route, RouteBook, RouteStep, StepProgress,
+};
 use chemifacta_economy::regional::{
-    FactoryProduct, FactoryStatus, RegionalIndustry,
+    Factory, FactoryMethod, FactoryProduct, FactoryStatus, RegionalIndustry,
     mine::{MineOutput, MineStatus},
-    works::{KilnFuel, PreMethod, Works, WorksKind, WorksReason, WorksStatus, delivery::CityGood},
+    works::{
+        FurnaceFuel, HydrogenSource, KilnFuel, PreMethod, Works, WorksKind, WorksReason,
+        WorksStatus, delivery::CityGood,
+    },
 };
 use chemifacta_world::{Mineral, Position};
 
 use crate::{
     GREAT_WORK_TOLERANCE_UG, GreatWorkDefinition, GreatWorks, InterRegionNetwork, RegionNumber,
-    Result, RouteKind, World,
+    ResourceKind, Result, RouteKind, World, route_mark,
 };
 
 const UG_PER_KG: f64 = 1e9;
@@ -67,8 +74,6 @@ pub enum GuidanceCode {
     Stopped,
     /// 「%sを作っています。…」
     Producing,
-    /// 「%sの作り方を研究しましょう。…」
-    Research,
     /// PH1g 「%sが止まっています。%sが足りません。」, then 「%sを増やしましょう。」
     /// or 「%sを建てましょう。」 when a supplier is named.
     Short,
@@ -82,6 +87,12 @@ pub enum GuidanceCode {
     HardWater,
     /// LOG1 「%sの%sを、定期便で%sへ送りましょう。」
     ShipStanding,
+    /// PH3c 「%sの作り方を選びましょう。…」
+    ChooseRoute,
+    /// PH3c 「%sを実験台で試しましょう。…」
+    Experiment,
+    /// PH3c 「%sをパイロットで確かめましょう。」
+    Pilot,
 }
 
 impl GuidanceCode {
@@ -93,18 +104,20 @@ impl GuidanceCode {
             Self::FindResource => "find_resource",
             Self::Stopped => "stopped",
             Self::Producing => "producing",
-            Self::Research => "research",
             Self::Short => "short",
             Self::AddFacility => "add_facility",
             Self::Order => "order",
             Self::Coal => "coal",
             Self::HardWater => "hard_water",
             Self::ShipStanding => "ship_standing",
+            Self::ChooseRoute => "choose_route",
+            Self::Experiment => "experiment",
+            Self::Pilot => "pilot",
         }
     }
-    /// Nothing for the player to do but wait (or study).
+    /// Nothing for the player to do but wait.
     fn waits(self) -> bool {
-        matches!(self, Self::Producing | Self::Research)
+        matches!(self, Self::Producing)
     }
 }
 
@@ -129,6 +142,8 @@ pub struct GuidanceStep {
     pub hardness_mg_l: Option<f64>,
     /// LOG1: where `ship_standing` sends to (`region` is where the goods are).
     pub to: Option<RegionNumber>,
+    /// PH3c: the step of the route to try, to confirm or to build.
+    pub route_step: Option<&'static str>,
     /// Where to look on the map of `region`, when there is a place to show.
     pub region: RegionNumber,
     pub position: Option<Position>,
@@ -142,6 +157,23 @@ pub struct GuidanceGood {
     pub kg_per_day: f64,
     /// Days until enough has been made (None: nothing made).
     pub days_left: Option<u64>,
+}
+
+/// PH3c: a built facility of a step of a route.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RouteStepFacility {
+    pub region: RegionNumber,
+    pub id: u64,
+    pub position: Position,
+    /// The facility's code (`saltworks`, a works kind, …).
+    pub facility: &'static str,
+    /// Not stopped, and it made something today or yesterday.
+    pub working: bool,
+    /// A kiln's set temperature, C (as its own screen shows).
+    pub temperature_c: Option<u32>,
+    /// kg of the step's product per kg fed on the last working day (both
+    /// shown on the works' screen).
+    pub yield_per_kg: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -165,7 +197,8 @@ impl Facility {
     fn code(self) -> &'static str {
         match self {
             Self::Factory(FactoryProduct::Salt) => "saltworks",
-            Self::Factory(_) => "soda_works",
+            Self::Factory(FactoryProduct::SodaAsh) => "soda_works",
+            Self::Factory(FactoryProduct::SulfuricAcid) => "sulfuric_works",
             Self::Works(kind) => kind.code(),
             Self::Mine(Mineral::Coal) => "coal_mine",
             Self::Mine(_) => "limestone_mine",
@@ -173,25 +206,76 @@ impl Facility {
     }
 }
 
-/// The facilities of a good, its raw material's first, its own last.
-fn chain(item: &str) -> Vec<Facility> {
-    use Facility::{Factory, Mine, Works};
-    match item {
-        "salt" => vec![Factory(FactoryProduct::Salt)],
-        "soda_ash" => vec![Factory(FactoryProduct::SodaAsh)],
-        "preserved_food" => vec![Works(WorksKind::PreservingWorks)],
-        "quicklime" => vec![Mine(Mineral::Limestone), Works(WorksKind::LimeKiln)],
-        "charcoal" => vec![
-            Works(WorksKind::LoggingCamp),
-            Works(WorksKind::CharcoalKiln),
-        ],
-        "dried_starch" => vec![Works(WorksKind::StarchSugarWorks)],
-        "animal_glue" => vec![Works(WorksKind::GlueWorks)],
-        "glass" => vec![Works(WorksKind::Glassworks)],
-        "pig_iron" => vec![Works(WorksKind::BlastFurnace)],
-        "coke" => vec![Works(WorksKind::CokeOvens)],
-        "soap" => vec![Works(WorksKind::SoapWorks)],
-        _ => Vec::new(),
+/// PH3c: the facility a step of a route asks for, with its setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Want {
+    facility: Facility,
+    setting: Option<FacilitySetting>,
+}
+
+impl Want {
+    fn of(facility: &FacilityRef) -> Option<Self> {
+        let kind = match facility.kind.as_str() {
+            "saltworks" => Facility::Factory(FactoryProduct::Salt),
+            "soda_works" => Facility::Factory(FactoryProduct::SodaAsh),
+            "sulfuric_works" => Facility::Factory(FactoryProduct::SulfuricAcid),
+            "limestone_mine" => Facility::Mine(Mineral::Limestone),
+            code => Facility::Works(WorksKind::from_code(code)?),
+        };
+        Some(Self {
+            facility: kind,
+            setting: facility.setting,
+        })
+    }
+}
+
+/// The facilities a step needs, the gathering ones first. `None` for a kind
+/// the world does not have (a test keeps the data to the ones it has).
+fn wants_of(step: &RouteStep) -> Vec<Want> {
+    step.supply
+        .iter()
+        .chain([&step.facility])
+        .filter_map(Want::of)
+        .collect()
+}
+
+fn factory_set(factory: &Factory, setting: Option<FacilitySetting>) -> bool {
+    match setting {
+        None => true,
+        Some(FacilitySetting::PurifiedBrine) => factory.brine_purification.is_some(),
+        Some(FacilitySetting::Sulfate) => factory.method == FactoryMethod::Sulfate,
+        Some(FacilitySetting::Ammonia) => factory.method == FactoryMethod::Ammonia,
+        Some(_) => false,
+    }
+}
+
+fn works_set(works: &Works, setting: Option<FacilitySetting>) -> bool {
+    use FacilitySetting as S;
+    let preserving = || {
+        works
+            .ferm
+            .as_ref()
+            .and_then(|f| f.preserving)
+            .map(|p| p.method)
+    };
+    let glass = || works.glassworks.as_ref().map(|g| g.furnace.code());
+    let furnace = || works.furnace.as_ref();
+    let hydrogen = || works.ammonia.as_ref().map(|a| a.input.source);
+    let nitric = || works.nitric.as_ref().map(|n| n.input.method);
+    match setting {
+        None => true,
+        Some(S::SaltCure) => preserving() == Some(PreserveMethod::Salt),
+        Some(S::VinegarCure) => preserving() == Some(PreserveMethod::Vinegar),
+        Some(S::Crucible) => glass() == Some("crucible"),
+        Some(S::Regenerative) => glass() == Some("regenerative"),
+        Some(S::Charcoal) => furnace().is_some_and(|f| f.fuel == FurnaceFuel::Charcoal),
+        Some(S::Coke) => furnace().is_some_and(|f| f.fuel == FurnaceFuel::Coke),
+        Some(S::HotBlast) => furnace().is_some_and(|f| f.stove),
+        Some(S::Electrolysis) => hydrogen() == Some(HydrogenSource::Electrolysis),
+        Some(S::CoalGas) => hydrogen() == Some(HydrogenSource::Coal),
+        Some(S::Retort) => nitric() == Some(NitricMethod::Retort),
+        Some(S::Oxidation) => nitric() == Some(NitricMethod::Oxidation),
+        Some(S::PurifiedBrine | S::Sulfate | S::Ammonia) => false,
     }
 }
 
@@ -226,6 +310,8 @@ struct Built {
     reason: Option<WorksReason>,
     /// A mine that keeps only the separated mineral (no lots).
     separated: bool,
+    /// PH3c: not stopped, and it made something today or yesterday.
+    worked: bool,
 }
 
 /// What a stopped works lacks.
@@ -285,28 +371,42 @@ fn built(
     item: &str,
     today: u64,
 ) -> Result<Vec<Built>> {
+    built_set(industry, facility, None, item, today)
+}
+
+/// The built `facility` of a region that has `setting`.
+fn built_set(
+    industry: &RegionalIndustry,
+    facility: Facility,
+    setting: Option<FacilitySetting>,
+    item: &str,
+    today: u64,
+) -> Result<Vec<Built>> {
     Ok(match facility {
         Facility::Factory(product) => industry
             .factories()
             .values()
-            .filter(|f| f.product() == product)
+            .filter(|f| f.product() == product && factory_set(f, setting))
             .map(|f| {
+                let stopped = !f.enabled || f.status == FactoryStatus::Stopped;
+                let kg = f.last_output_kg()?;
                 Ok(Built {
                     id: f.id,
                     position: f.position,
-                    stopped: !f.enabled || f.status == FactoryStatus::Stopped,
-                    kg_per_day: f.last_output_kg()?,
+                    stopped,
+                    kg_per_day: kg,
                     fresh: false,
                     exhausted: false,
                     reason: None,
                     separated: false,
+                    worked: !stopped && kg > 0.0,
                 })
             })
             .collect::<Result<_>>()?,
         Facility::Works(kind) => industry
             .works()
             .values()
-            .filter(|w| works_of(w, kind))
+            .filter(|w| works_of(w, kind) && works_set(w, setting))
             .map(|w| {
                 let stopped = matches!(
                     w.status(today),
@@ -337,6 +437,11 @@ fn built(
                     ),
                     reason,
                     separated: false,
+                    worked: !stopped
+                        && w.last.as_ref().is_some_and(|r| {
+                            r.day.saturating_add(1) >= today
+                                && (r.input_kg > 0.0 || r.outputs_kg.values().any(|&k| k > 0.0))
+                        }),
                 }
             })
             .collect(),
@@ -356,6 +461,7 @@ fn built(
                 ),
                 reason: None,
                 separated: m.output == MineOutput::Separated,
+                worked: false,
             })
             .collect(),
     })
@@ -369,13 +475,31 @@ impl World {
         facility: Facility,
         item: &str,
     ) -> Result<Vec<(RegionNumber, Built)>> {
+        self.great_work_wanted(
+            home,
+            Want {
+                facility,
+                setting: None,
+            },
+            item,
+        )
+    }
+
+    /// Every built facility of the planet that `want` names, the work's region
+    /// first.
+    fn great_work_wanted(
+        &self,
+        home: RegionNumber,
+        want: Want,
+        item: &str,
+    ) -> Result<Vec<(RegionNumber, Built)>> {
         let today = self.today();
         let mut out = Vec::new();
         let mut numbers: Vec<RegionNumber> = self.regions().keys().copied().collect();
         numbers.sort_by_key(|&n| (n != home, n));
         for number in numbers {
             let state = self.region(number)?;
-            for one in built(state.industry(), facility, item, today)? {
+            for one in built_set(state.industry(), want.facility, want.setting, item, today)? {
                 out.push((number, one));
             }
         }
@@ -455,6 +579,7 @@ impl World {
             supplier: None,
             hardness_mg_l: None,
             to: None,
+            route_step: None,
         }
     }
 
@@ -826,9 +951,261 @@ impl World {
         Ok(None)
     }
 
+    /// The route of `item` of great work `work`: the chosen one, or the only
+    /// one with a facility in the game.
+    pub fn great_work_route(&self, work: &str, item: &str) -> Option<&'static Route> {
+        let book = RouteBook::bundled();
+        let chosen = self
+            .great_works()
+            .and_then(|g| g.routes.get(&route_mark(work, item)));
+        if let Some(chosen) = chosen {
+            return book.route(chosen);
+        }
+        let mut open = book
+            .routes
+            .iter()
+            .filter(|r| r.available && r.product == item);
+        let first = open.next()?;
+        open.next().is_none().then_some(first)
+    }
+
+    /// PH3c: the facility that runs step `key` now (stopped ones do not
+    /// count), else one that is built: its region, place, code and whether it
+    /// works. None: not built.
+    pub fn route_step_facility(
+        &self,
+        key: &str,
+        home: RegionNumber,
+    ) -> Result<Option<RouteStepFacility>> {
+        let Some(step) = RouteBook::bundled().step(key) else {
+            return Ok(None);
+        };
+        let Some(want) = Want::of(&step.facility) else {
+            return Ok(None);
+        };
+        let item = step.outputs.first().map_or("", String::as_str);
+        let all = self.great_work_wanted(home, want, item)?;
+        let found = all.iter().find(|(_, b)| b.worked).or_else(|| all.first());
+        let Some((region, b)) = found else {
+            return Ok(None);
+        };
+        let works = match want.facility {
+            Facility::Works(_) => self.region(*region)?.industry().works().get(&b.id),
+            _ => None,
+        };
+        let yield_per_kg = works
+            .filter(|_| b.worked)
+            .and_then(|w| w.last.as_ref())
+            .filter(|r| r.input_kg > 0.0)
+            .and_then(|r| {
+                let made = step.outputs.iter().find_map(|o| r.outputs_kg.get(o))?;
+                (*made > 0.0).then(|| made / r.input_kg)
+            });
+        Ok(Some(RouteStepFacility {
+            region: *region,
+            id: b.id,
+            position: b.position,
+            facility: want.facility.code(),
+            working: b.worked,
+            temperature_c: works.and_then(|w| w.temperature_c),
+            yield_per_kg,
+        }))
+    }
+
+    /// Whether region `number` is known to have all a step's resources.
+    fn region_suits(&self, number: RegionNumber, needs: &[&Vec<String>]) -> Result<bool> {
+        let known: Vec<ResourceKind> = if number == crate::HOME_REGION {
+            self.config().slot(number)?.resources.clone()
+        } else {
+            self.knowledge()
+                .region(number)?
+                .report
+                .as_ref()
+                .map(|r| r.resources.clone())
+                .unwrap_or_default()
+        };
+        let has = |code: &String| {
+            known
+                .iter()
+                .any(|k| serde_json::to_value(k).is_ok_and(|v| v.as_str() == Some(code.as_str())))
+        };
+        Ok(needs.iter().all(|group| group.iter().any(has)))
+    }
+
+    /// PH3c: where to build a stage that needs `needs`: the work's region when
+    /// it is known to have them all, else the nearest region that is, else the
+    /// work's region.
+    fn suited_region(&self, home: RegionNumber, needs: &[&Vec<String>]) -> Result<RegionNumber> {
+        if needs.is_empty() || self.region_suits(home, needs)? {
+            return Ok(home);
+        }
+        let mut best: Option<(u32, RegionNumber)> = None;
+        for slot in &self.config().slots {
+            let number = slot.number;
+            if number == home || !self.region_suits(number, needs)? {
+                continue;
+            }
+            let distance = self
+                .config()
+                .routes
+                .iter()
+                .filter(|r| (r.a == home && r.b == number) || (r.b == home && r.a == number))
+                .map(|r| r.distance_km)
+                .min()
+                .unwrap_or(u32::MAX);
+            if best.is_none_or(|(d, _)| distance < d) {
+                best = Some((distance, number));
+            }
+        }
+        Ok(best.map_or(home, |(_, number)| number))
+    }
+
+    /// PH3c: the next thing to do along `route` while the good's own facility
+    /// does not work: the first stage (steps sharing a facility), upstream
+    /// first, that is not working.
+    fn route_guidance(
+        &self,
+        home: RegionNumber,
+        item: &str,
+        route: &'static Route,
+        progress: &StepProgress,
+    ) -> Result<Option<GuidanceStep>> {
+        let book = RouteBook::bundled();
+        let steps: Vec<&RouteStep> = book.steps_of(route).collect();
+        let mut seen: Vec<Want> = Vec::new();
+        for step in &steps {
+            let Some(own) = Want::of(&step.facility) else {
+                continue;
+            };
+            if seen.contains(&own) {
+                continue;
+            }
+            seen.push(own);
+            let group: Vec<&RouteStep> = steps
+                .iter()
+                .copied()
+                .filter(|s| Want::of(&s.facility) == Some(own))
+                .collect();
+            let mut wants: Vec<Want> = Vec::new();
+            for want in group.iter().flat_map(|s| wants_of(s)) {
+                if want != own && !wants.contains(&want) {
+                    wants.push(want);
+                }
+            }
+            wants.push(own);
+            let mut stage = Vec::new();
+            for want in &wants {
+                stage.push((want.facility, self.great_work_wanted(home, *want, item)?));
+            }
+            let own_built = stage.last().map_or(&[][..], |(_, all)| all);
+            if own_built.iter().any(|(_, b)| !b.stopped) {
+                continue;
+            }
+            let missing: Vec<Facility> = stage
+                .iter()
+                .filter(|(_, all)| all.is_empty())
+                .map(|(f, _)| *f)
+                .collect();
+            if !own_built.is_empty() && missing.is_empty() {
+                return Ok(Some(self.stopped_step(home, item, &stage)?));
+            }
+            let about = |code, step: &RouteStep, facility, region, position| {
+                let mut card = Self::great_work_step(code, item, facility, region, position);
+                card.route_step = book.step(&step.key).map(|s| s.key.as_str());
+                card
+            };
+            if let Some(s) = group
+                .iter()
+                .find(|s| !s.bench.is_empty() && !progress.experimented.contains(&s.key))
+            {
+                return Ok(Some(about(GuidanceCode::Experiment, s, None, home, None)));
+            }
+            if let Some(s) = group
+                .iter()
+                .find(|s| s.has_pilot() && !progress.piloted.contains(&s.key))
+            {
+                return Ok(Some(about(GuidanceCode::Pilot, s, None, home, None)));
+            }
+            let needs: Vec<&Vec<String>> = group.iter().flat_map(|s| &s.needs).collect();
+            let target = self.suited_region(home, &needs)?;
+            let unfound = missing.iter().copied().find(|&f| match f {
+                Facility::Mine(mineral) => self.found_deposit(target, mineral).is_none(),
+                _ => false,
+            });
+            // The first thing still to build (none: the stage's facility has
+            // lost its setting, so it is built anew).
+            let first = missing.first().copied().unwrap_or(own.facility);
+            if let Some(mine) = unfound {
+                let mut card = about(GuidanceCode::FindResource, step, Some(mine), target, None);
+                card.resource = Some("limestone");
+                return Ok(Some(card));
+            }
+            let cost = missing
+                .iter()
+                .map(|f| {
+                    self.great_work_data()
+                        .construction_silver
+                        .get(f.code())
+                        .copied()
+                        .unwrap_or(0)
+                })
+                .fold(0, u64::saturating_add);
+            if self.economy().funds() < cost {
+                return Ok(Some(about(
+                    GuidanceCode::Funds,
+                    step,
+                    Some(first),
+                    target,
+                    None,
+                )));
+            }
+            let position = self.great_work_site(target, first)?;
+            return Ok(Some(about(
+                GuidanceCode::Build,
+                step,
+                Some(first),
+                target,
+                position,
+            )));
+        }
+        Ok(None)
+    }
+
+    /// The card of built facilities of which one kind is all stopped: traced
+    /// to what is short, else 「止まっています」.
+    fn stopped_step(
+        &self,
+        home: RegionNumber,
+        item: &str,
+        links: &[(Facility, Vec<(RegionNumber, Built)>)],
+    ) -> Result<GuidanceStep> {
+        for (facility, all) in links {
+            if let Some(shortage) = self.trace_shortage(item, *facility, all, 0)? {
+                return Ok(shortage);
+            }
+        }
+        let stopped = links
+            .iter()
+            .find(|(_, all)| !all.is_empty() && all.iter().all(|(_, b)| b.stopped))
+            .or_else(|| links.last());
+        let facility = stopped.map(|(f, _)| *f);
+        let at = stopped.and_then(|(_, all)| all.first());
+        Ok(Self::great_work_step(
+            GuidanceCode::Stopped,
+            item,
+            facility,
+            at.map_or(home, |(n, _)| *n),
+            at.map(|(_, b)| b.position),
+        ))
+    }
+
     /// The guidance card of the chosen great work (None: none chosen, or the
-    /// chosen one is complete).
-    pub fn great_work_guidance(&self) -> Result<Option<GreatWorkGuidance>> {
+    /// chosen one is complete). `progress` is what the research notebook says
+    /// was tried.
+    pub fn great_work_guidance(
+        &self,
+        progress: &StepProgress,
+    ) -> Result<Option<GreatWorkGuidance>> {
         let Some(state) = self.great_works() else {
             return Ok(None);
         };
@@ -841,6 +1218,7 @@ impl World {
         if state.completed_day(key).is_some() {
             return Ok(None);
         }
+        let book = RouteBook::bundled();
         let home = work.region;
         let mut goods = Vec::new();
         let mut action = None;
@@ -858,16 +1236,25 @@ impl World {
                 }
                 _ => 0,
             };
-            let mut links = Vec::new();
-            for facility in chain(&good.item) {
-                links.push((
+            // The facilities that make the good itself, on any of its routes.
+            let mut finals: Vec<Facility> = Vec::new();
+            for route in book.routes.iter().filter(|r| r.product == good.item) {
+                let last = route.steps.last().and_then(|k| book.step(k));
+                if let Some(want) = last.and_then(|s| Want::of(&s.facility))
+                    && !finals.contains(&want.facility)
+                {
+                    finals.push(want.facility);
+                }
+            }
+            let mut made = Vec::new();
+            for &facility in &finals {
+                made.push((
                     facility,
                     self.great_work_facilities(home, facility, &good.item)?,
                 ));
             }
-            let rate: f64 = links
-                .last()
-                .map_or(0.0, |(_, all)| all.iter().map(|(_, b)| b.kg_per_day).sum());
+            let all_made = || made.iter().flat_map(|(_, all)| all);
+            let rate: f64 = all_made().map(|(_, b)| b.kg_per_day).sum();
             let to_make = remaining.saturating_sub(passing) as f64 / UG_PER_KG;
             goods.push(GuidanceGood {
                 item: good.item.clone(),
@@ -877,6 +1264,54 @@ impl World {
             if remaining < GREAT_WORK_TOLERANCE_UG {
                 continue;
             }
+            // The route the card follows: the chosen one, else the one whose
+            // product's facility is built.
+            let mut route = self.great_work_route(key, &good.item);
+            if route.is_none() && all_made().next().is_some() {
+                let open = || {
+                    book.routes
+                        .iter()
+                        .filter(|r| r.available && r.product == good.item)
+                };
+                let last_want = |r: &Route| {
+                    r.steps
+                        .last()
+                        .and_then(|k| book.step(k))
+                        .and_then(|s| Want::of(&s.facility))
+                };
+                for candidate in open() {
+                    if let Some(want) = last_want(candidate)
+                        && !self.great_work_wanted(home, want, &good.item)?.is_empty()
+                    {
+                        route = Some(candidate);
+                        break;
+                    }
+                }
+                route = route.or_else(|| {
+                    open().find(|r| {
+                        last_want(r).is_some_and(|w| {
+                            made.iter()
+                                .any(|(f, all)| *f == w.facility && !all.is_empty())
+                        })
+                    })
+                });
+            }
+            // The facilities of that route, upstream first.
+            let mut links = Vec::new();
+            if let Some(route) = route {
+                let mut wants: Vec<Want> = Vec::new();
+                for want in book.steps_of(route).flat_map(wants_of) {
+                    if !wants.contains(&want) {
+                        wants.push(want);
+                    }
+                }
+                for want in wants {
+                    links.push((
+                        want.facility,
+                        self.great_work_wanted(home, want, &good.item)?,
+                    ));
+                }
+            }
             let step = |code, facility: Option<Facility>, at: Option<(RegionNumber, Position)>| {
                 Self::great_work_step(
                     code,
@@ -885,10 +1320,6 @@ impl World {
                     at.map_or(home, |a| a.0),
                     at.map(|a| a.1),
                 )
-            };
-            let own = links.last();
-            let first_of = |facility: Facility, all: &[(RegionNumber, Built)]| {
-                (facility, all.first().map(|(n, b)| (*n, b.position)))
             };
             // LOG1: a good or a material another region could send.
             // LOG1b: enough on the way (a shipment that stopped itself) is
@@ -905,85 +1336,68 @@ impl World {
                 Some(s) => Some(s),
                 None => self.ship_material_step(&good.item, &links)?,
             };
+            let hard_water = if good.item == "soap" {
+                self.hard_water_stop(home)?
+            } else {
+                None
+            };
+            let running = all_made().any(|(_, b)| !b.stopped);
             let next = if !state.daily && passing >= remaining.min(WORTH_SENDING_UG) {
                 step(GuidanceCode::Deliver, None, None)
             } else if let Some(shipped) = shipped {
                 shipped
-            } else if work.phase > 1 {
-                match self.hard_water_stop(home)? {
-                    Some((hardness, at)) if good.item == "soap" => {
-                        let mut s = step(
-                            GuidanceCode::HardWater,
-                            Some(Facility::Works(WorksKind::SoapWorks)),
-                            Some((home, at)),
-                        );
-                        s.hardness_mg_l = Some(hardness);
-                        s
+            } else if let Some((hardness, at)) = hard_water {
+                let mut s = step(
+                    GuidanceCode::HardWater,
+                    Some(Facility::Works(WorksKind::SoapWorks)),
+                    Some((home, at)),
+                );
+                s.hardness_mg_l = Some(hardness);
+                s
+            } else if running {
+                // The good is made: only what is stopped is asked about (a
+                // raw material may come from elsewhere).
+                let mut shortage = None;
+                for (facility, all) in &links {
+                    shortage = self.trace_shortage(&good.item, *facility, all, 0)?;
+                    if shortage.is_some() {
+                        break;
                     }
-                    _ => step(GuidanceCode::Research, None, None),
                 }
-            } else {
-                let Some((product, made)) = own else {
-                    continue;
-                };
-                let running = made.iter().any(|(_, b)| !b.stopped);
-                // A raw material's facility is not asked for while the good's
-                // own one works (its stock may come from elsewhere).
-                let missing: Vec<Facility> = links
-                    .iter()
-                    .filter(|(_, all)| all.is_empty())
-                    .map(|(f, _)| *f)
-                    .collect();
                 let stopped = links
                     .iter()
                     .find(|(_, all)| !all.is_empty() && all.iter().all(|(_, b)| b.stopped));
-                if made.is_empty() || (!running && !missing.is_empty()) {
-                    let unfound = missing.iter().any(|&f| match f {
-                        Facility::Mine(mineral) => self.regions().get(&home).is_none_or(|r| {
-                            r.industry().found_deposits(r.region(), mineral).is_empty()
-                        }),
-                        _ => false,
-                    });
-                    let cost: u64 = missing
-                        .iter()
-                        .map(|f| {
-                            self.great_work_data()
-                                .construction_silver
-                                .get(f.code())
-                                .copied()
-                                .unwrap_or(0)
-                        })
-                        .fold(0, u64::saturating_add);
-                    // The first thing still to build, and its place.
-                    let first = missing.first().copied().unwrap_or(*product);
-                    if unfound {
-                        let mut s = step(GuidanceCode::FindResource, Some(first), None);
-                        s.resource = Some("limestone");
-                        s
-                    } else if self.economy().funds() < cost {
-                        step(GuidanceCode::Funds, Some(first), None)
-                    } else {
-                        let at = self.great_work_site(home, first)?.map(|p| (home, p));
-                        step(GuidanceCode::Build, Some(first), at)
-                    }
-                } else if let Some(shortage) = {
-                    let mut found = None;
-                    for (facility, all) in &links {
-                        found = self.trace_shortage(&good.item, *facility, all, 0)?;
-                        if found.is_some() {
-                            break;
-                        }
-                    }
-                    found
-                } {
+                if let Some(shortage) = shortage {
                     shortage
                 } else if let Some((facility, all)) = stopped {
-                    let (facility, at) = first_of(*facility, all);
-                    step(GuidanceCode::Stopped, Some(facility), at)
+                    step(
+                        GuidanceCode::Stopped,
+                        Some(*facility),
+                        all.first().map(|(n, b)| (*n, b.position)),
+                    )
                 } else {
-                    let (facility, at) = first_of(*product, made);
-                    step(GuidanceCode::Producing, Some(facility), at)
+                    let product = made.iter().find(|(_, all)| !all.is_empty());
+                    step(
+                        GuidanceCode::Producing,
+                        product.map(|(f, _)| *f),
+                        product
+                            .and_then(|(_, all)| all.first())
+                            .map(|(n, b)| (*n, b.position)),
+                    )
                 }
+            } else if let Some(route) = route {
+                match self.route_guidance(home, &good.item, route, progress)? {
+                    Some(next) => next,
+                    None => continue,
+                }
+            } else if book
+                .routes
+                .iter()
+                .any(|r| r.available && r.product == good.item)
+            {
+                step(GuidanceCode::ChooseRoute, None, None)
+            } else {
+                continue;
             };
             if next.code.waits() {
                 waiting.get_or_insert(next);

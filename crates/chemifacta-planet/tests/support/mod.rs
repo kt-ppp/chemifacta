@@ -154,3 +154,30 @@ pub fn region_bytes(world: &World, region: RegionNumber) -> (Vec<u8>, Vec<u8>) {
 }
 
 pub mod archive_parts;
+
+/// PH3c: every step of the routes already tried on the bench and in a pilot.
+pub fn tried_all() -> chemifacta_core::routes::StepProgress {
+    let keys: std::collections::BTreeSet<String> = chemifacta_core::routes::RouteBook::bundled()
+        .steps
+        .iter()
+        .map(|s| s.key.clone())
+        .collect();
+    chemifacta_core::routes::StepProgress {
+        experimented: keys.clone(),
+        piloted: keys,
+    }
+}
+
+/// PH3c 「この製法で進める」: the first route of every good of `work`.
+pub fn choose_first_routes(world: &mut World, work: &str) {
+    let goods = world.great_work_data().work(work).unwrap().goods.clone();
+    for good in goods {
+        let book = chemifacta_core::routes::RouteBook::bundled();
+        let first = book.routes_of(&good.item).find(|r| r.available);
+        if let Some(route) = first {
+            world
+                .select_great_work_route(work, &good.item, &route.key)
+                .unwrap();
+        }
+    }
+}

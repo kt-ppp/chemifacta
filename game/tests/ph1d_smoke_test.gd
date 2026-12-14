@@ -72,7 +72,7 @@ func shot(file_name: String) -> void:
 
 
 func works() -> Dictionary:
-	return sandbox.session.call("great_works", region.session)
+	return sandbox.session.call("great_works", region.session, root.get_node("NotebookWorkspace").notebook)
 
 
 func work(key: String) -> Dictionary:
@@ -156,10 +156,23 @@ func the_screen() -> void:
 	var card := find("GreatWorkCard") as Control
 	check(card.visible, "the guidance card appears")
 	check(text("GreatWorkCardTitle") == tr("great_work.guide.heading") % tr("great_work.work.salt_store.name"), "its heading")
-	check(text("GreatWorkNext") == tr("great_work.step.build_salt").replace("[b]", "").replace("[/b]", ""), "build the saltworks: " + text("GreatWorkNext"))
+	# PH3c: salt has several routes: the card asks for one first.
+	check(text("GreatWorkNext") == (tr("great_work.step.choose_route") % tr("great_work.item.salt")).replace("[b]", "").replace("[/b]", ""), "choose a route: " + text("GreatWorkNext"))
 	check((find("SandboxPhaseProgress") as Control).visible, "the bar of the chosen work")
 	await shot("ph1d-screen.png")
-	await press("GreatWorkShow")
+	# A working saltworks ends the route's steps; [地図で示す] then frames the
+	# place of the next thing to do: here the lake is not yet built on.
+	for item in ["salt", "preserved_food"]:
+		var route: String = {"salt": "salt_open_pan", "preserved_food": "preserve_salted"}[item]
+		check(sandbox.session.call("select_great_work_route", region.session, SALT, item, route).get("ok", false), "a route of " + item)
+	sandbox.changed.emit()
+	await frames()
+	check(str(works().guidance.step.code) == "experiment", "then the bench " + str(works().guidance.step))
+	check(find("GreatWorkShow") == null, "no place to show for a bench step")
+	# The site of a saltworks is chosen in the location comparison: the card's
+	# map button frames it.
+	card.data.guidance.step = {"code": "build", "facility": "saltworks", "region": 1}
+	card.show_on_map()
 	await frames(10)
 	var frame: Control = card.get("_frame")
 	check(frame.visible and frame.get_global_rect().intersects((find("SandboxNav_location_study") as Control).get_global_rect()), "the map button frames the location study")

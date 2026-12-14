@@ -1,0 +1,842 @@
+# PH3c (docs/design/ph3-routes.md, docs/process/PH3a.md): the historical routes
+# of the goods. Player reference material: it unlocks nothing. No temperature,
+# amount, ratio, yield, purity or scale is written here (the table of the
+# screen is filled from the player's own records); the names of fields in
+# `measure` say where in a notebook record those are read. No display text:
+# the screens word the keys (routes.route.<key>.*, routes.step.<key>.*).
+# `unverified` = the parts of a route's text whose date or source was not
+# confirmed (docs/design/ph3b-route-texts.md) and so is not shown.
+schema = 1
+
+[[steps]]
+key = "salt_evaporate"
+inputs = ["brine"]
+outputs = ["salt"]
+screen = "bench"
+bench = [{ op = "EvaporateFor" }, { op = "Evaporate" }]
+process_pilot = true
+facility = { kind = "saltworks" }
+needs = [["lake_brine", "seawater"]]
+
+[[steps]]
+key = "brine_purify"
+inputs = ["brine", "soda_ash", "quicklime"]
+outputs = ["purified_brine"]
+facility = { kind = "saltworks", setting = "purified_brine" }
+needs = [["lake_brine", "seawater"]]
+
+[[steps]]
+key = "preserve_salt"
+inputs = ["meat", "crops", "salt"]
+outputs = ["preserved_food"]
+screen = "chemistry"
+tab = "provisions"
+bench = [{ op = "Provision.Cure", positive = "salt_kg" }]
+facility = { kind = "preserving_works", setting = "salt_cure" }
+measure = { temperature = ["temperature_k"], ratio = ["salt_kg", "food_kg"], product = "into", feed_kg = "food_kg" }
+
+[[steps]]
+key = "preserve_vinegar"
+inputs = ["meat", "crops", "vinegar"]
+outputs = ["preserved_food"]
+screen = "chemistry"
+tab = "provisions"
+bench = [{ op = "Provision.Cure", field = "liquid", from = ["pv-vinegar"], positive = "liquid_kg" }]
+facility = { kind = "preserving_works", setting = "vinegar_cure" }
+measure = { temperature = ["temperature_k"], ratio = ["liquid_kg", "food_kg"], product = "into", feed_kg = "food_kg" }
+
+[[steps]]
+key = "limestone_burn"
+inputs = ["limestone"]
+outputs = ["quicklime"]
+screen = "ceramics"
+tab = "lime"
+bench = [{ op = "CalcineLot" }]
+facility = { kind = "lime_kiln" }
+supply = [{ kind = "limestone_mine" }]
+needs = [["limestone"]]
+measure = { temperature = ["settings.temperature_k"], product = "product", feed_lot = "charge" }
+
+[[steps]]
+key = "wood_carbonize"
+inputs = ["wood"]
+outputs = ["charcoal"]
+screen = "metallurgy"
+bench = [{ op = "CarbonizeInRetort", field = "coke", from = ["met-woodchar-"] }]
+facility = { kind = "charcoal_kiln" }
+supply = [{ kind = "logging_camp" }]
+measure = { temperature = ["settings.final_temperature_k"], product = "coke", feed_lot = "charge" }
+
+[[steps]]
+key = "wood_distill"
+inputs = ["wood"]
+outputs = ["charcoal", "methanol"]
+screen = "polymer"
+tab = "resin"
+bench = [{ op = "DistillWoodResin" }]
+facility = { kind = "wood_distillery" }
+supply = [{ kind = "logging_camp" }]
+measure = { temperature = ["temperature_k"], product = "charcoal_to", feed_kg = "wood_kg" }
+
+[[steps]]
+key = "starch"
+inputs = ["tuber", "water"]
+outputs = ["dried_starch"]
+screen = "chemistry"
+tab = "provisions"
+bench = [{ op = "Provision.Rasp" }, { op = "Provision.Settle" }, { op = "Provision.DryStarch" }]
+facility = { kind = "starch_sugar_works" }
+measure = { temperature = ["air_k"], ratio = ["water_kg", "tuber_kg"], product = "cake", feed_kg = "tuber_kg" }
+
+[[steps]]
+key = "glue_boil"
+inputs = ["hide_pieces", "bone", "quicklime"]
+outputs = ["animal_glue"]
+screen = "chemistry"
+tab = "provisions"
+bench = [{ op = "Provision.Lime" }, { op = "Provision.Boil" }, { op = "Provision.Demineralise" }]
+facility = { kind = "glue_works" }
+measure = { temperature = ["temperature_k"], product = "into" }
+
+[[steps]]
+key = "glass_melt"
+inputs = ["river_sand", "soda_ash", "limestone"]
+outputs = ["glass"]
+screen = "ceramics"
+tab = "glass"
+bench = [{ op = "MeltBatch" }]
+facility = { kind = "glassworks", setting = "crucible" }
+needs = [["river_sand", "limestone"]]
+measure = { temperature = ["settings.temperature_k"], product = "melt", feed_lot = "batch" }
+
+[[steps]]
+key = "glass_melt_regenerative"
+inputs = ["river_sand", "soda_ash", "limestone"]
+outputs = ["glass"]
+screen = "ceramics"
+tab = "glass"
+bench = [{ op = "MeltBatch" }]
+facility = { kind = "glassworks", setting = "regenerative" }
+needs = [["river_sand", "limestone"]]
+measure = { temperature = ["settings.temperature_k"], product = "melt", feed_lot = "batch" }
+
+[[steps]]
+key = "hcl_saltcake"
+inputs = ["salt", "sulfuric_acid"]
+outputs = ["salt_cake", "hydrochloric_acid"]
+screen = "fertilizer"
+tab = "hcl"
+bench = [{ op = "GenerateHclGas" }, { op = "AbsorbHclGas" }]
+facility = { kind = "soda_works", setting = "sulfate" }
+measure = { temperature = ["settings.temperature_k"], ratio = ["acid_kg", "salt_kg"], product = "residue", feed_kg = "salt_kg" }
+
+[[steps]]
+key = "black_ash"
+inputs = ["salt_cake", "limestone", "coal"]
+outputs = ["soda_ash"]
+facility = { kind = "soda_works", setting = "sulfate" }
+needs = [["limestone"], ["coal"]]
+
+[[steps]]
+key = "ammonia_soda"
+inputs = ["brine", "ammonia_gas", "limestone"]
+outputs = ["soda_ash"]
+facility = { kind = "soda_works", setting = "ammonia" }
+needs = [["lake_brine", "seawater"], ["limestone"], ["coal"]]
+
+[[steps]]
+key = "ammonia_recover"
+inputs = ["ammonia_mother_liquor", "slaked_lime"]
+outputs = ["ammonia_gas", "soda_ash"]
+screen = "recovery"
+bench = [{ op = "DistillAmmonia" }, { op = "DistillWithoutLime" }, { op = "DistillWithLime" }]
+pilot = ["RecoverAmmoniaPilot", "RunPreheaterPilot"]
+facility = { kind = "soda_works", setting = "ammonia" }
+needs = [["limestone"]]
+measure = { yield_ops = ["CalculateAmmoniaRecovery"] }
+
+[[steps]]
+key = "iron_smelt_charcoal"
+inputs = ["hematite", "charcoal", "limestone"]
+outputs = ["pig_iron"]
+screen = "metallurgy"
+bench = [{ op = "FireCrucible", field = "charge", from = ["met-ore"] }]
+facility = { kind = "blast_furnace", setting = "charcoal" }
+needs = [["hematite"], ["limestone"]]
+measure = { temperature = ["settings.heating.Temperature.kelvin"], product = "product", feed_lot = "charge", purity_ops = ["CalculateIronFraction"] }
+
+[[steps]]
+key = "iron_smelt_coke"
+inputs = ["hematite", "coke", "limestone"]
+outputs = ["pig_iron"]
+screen = "metallurgy"
+bench = [{ op = "FireCrucible", field = "charge", from = ["met-ore"] }]
+facility = { kind = "blast_furnace", setting = "coke" }
+needs = [["hematite"], ["limestone"]]
+measure = { temperature = ["settings.heating.Temperature.kelvin"], product = "product", feed_lot = "charge", purity_ops = ["CalculateIronFraction"] }
+
+[[steps]]
+key = "iron_smelt_hot"
+inputs = ["hematite", "coke", "limestone"]
+outputs = ["pig_iron"]
+screen = "metallurgy"
+bench = [{ op = "FireCrucible", field = "charge", from = ["met-ore"] }]
+facility = { kind = "blast_furnace", setting = "hot_blast" }
+needs = [["hematite"], ["limestone"]]
+measure = { temperature = ["settings.heating.Temperature.kelvin"], product = "product", feed_lot = "charge", purity_ops = ["CalculateIronFraction"] }
+
+[[steps]]
+key = "coke"
+inputs = ["coal"]
+outputs = ["coke", "coal_tar", "ammonia_liquor"]
+screen = "metallurgy"
+bench = [{ op = "CarbonizeInRetort", field = "coke", from = ["met-coke-", "met-semicoke-"] }]
+facility = { kind = "coke_ovens" }
+needs = [["coal"]]
+measure = { temperature = ["settings.final_temperature_k"], product = "coke", feed_lot = "charge" }
+
+[[steps]]
+key = "causticize"
+inputs = ["soda_ash", "quicklime"]
+outputs = ["caustic_liquor"]
+screen = "soap"
+bench = [{ op = "CausticizeLye" }]
+facility = { kind = "soap_works" }
+measure = { temperature = ["settings.temperature_k"] }
+
+[[steps]]
+key = "saponify"
+inputs = ["fat", "caustic_liquor", "salt"]
+outputs = ["soap"]
+screen = "soap"
+bench = [{ op = "SaponifyKettle" }]
+facility = { kind = "soap_works" }
+measure = { temperature = ["settings.temperature_k"] }
+
+[[steps]]
+key = "lead_chamber"
+inputs = ["sulfur", "nitre", "water"]
+outputs = ["sulfuric_acid"]
+screen = "sulfuric"
+bench = [{ op = "BurnInBellJar" }, { op = "TestSulfatePrecipitate" }]
+pilot = ["RunLeadChamberPilot"]
+facility = { kind = "sulfuric_works" }
+needs = [["native_sulfur"]]
+measure = { temperature = ["temperature_k"], ratio = ["nitre_kg", "sulfur_kg"], yield_ops = ["CalculateSulfateFraction"] }
+
+[[steps]]
+key = "superphosphate"
+inputs = ["phosphate", "sulfuric_acid"]
+outputs = ["superphosphate"]
+screen = "fertilizer"
+tab = "superphosphate"
+bench = [{ op = "MixSuperphosphate" }]
+facility = { kind = "superphosphate_works" }
+measure = { ratio = ["acid_kg", "phosphate_kg"], product = "product", feed_kg = "phosphate_kg" }
+
+[[steps]]
+key = "ammonium_sulfate"
+inputs = ["ammonia_liquor", "sulfuric_acid"]
+outputs = ["ammonium_sulfate"]
+screen = "fertilizer"
+tab = "ammonium_sulfate"
+bench = [{ op = "CrystallizeAmmoniumSulfate" }]
+facility = { kind = "ammonium_sulfate_works" }
+measure = { temperature = ["settings.crystallization_temperature_k"], ratio = ["acid_kg", "liquor_kg"], product = "crystals", feed_kg = "liquor_kg" }
+
+[[steps]]
+key = "salt_electrolysis"
+inputs = ["salt", "water"]
+outputs = ["caustic_soda", "chlorine", "hydrogen"]
+screen = "elec"
+tab = "salt"
+bench = [{ op = "RunDiaphragmCell" }]
+facility = { kind = "chlor_alkali_works" }
+measure = { temperature = ["temperature_k"] }
+
+[[steps]]
+key = "bleach"
+inputs = ["chlorine", "slaked_lime"]
+outputs = ["bleaching_powder"]
+screen = "elec"
+tab = "salt"
+bench = [{ op = "AbsorbChlorine" }]
+facility = { kind = "chlor_alkali_works" }
+measure = { temperature = ["temperature_k"], product = "into", feed_kg = "lime_kg", purity_ops = ["AssayAvailableChlorine"] }
+
+[[steps]]
+key = "tar_distill"
+inputs = ["coal_tar"]
+outputs = ["crude_anthracene", "tar_oils"]
+screen = "organic"
+tab = "tar"
+bench = [{ op = "DistillCoalTar" }]
+facility = { kind = "tar_distillery" }
+
+[[steps]]
+key = "alizarin_synth"
+inputs = ["crude_anthracene", "sulfuric_acid", "caustic_soda"]
+outputs = ["alizarin_paste"]
+facility = { kind = "alizarin_works" }
+
+[[steps]]
+key = "copper_roast_smelt"
+inputs = ["copper_ore", "coal"]
+outputs = ["blister_copper"]
+screen = "metallurgy"
+bench = [{ op = "FireCopperRoast" }, { op = "FireCopperMatteFurnace" }, { op = "BlowCopperConverter" }]
+facility = { kind = "copper_smelter_works" }
+needs = [["copper_ore"]]
+measure = { temperature = ["settings.temperature_k"], product = "blister", feed_lot = "charge" }
+
+[[steps]]
+key = "copper_wet"
+inputs = ["oxide_copper_ore", "sulfuric_acid", "pig_iron"]
+outputs = ["cement_copper"]
+screen = "elec"
+tab = "copper"
+bench = [{ op = "RunWetCopperTank" }]
+facility = { kind = "wet_copper_works" }
+needs = [["copper_ore"]]
+measure = { temperature = ["temperature_k"] }
+
+[[steps]]
+key = "copper_fire"
+inputs = ["blister_copper", "coal"]
+outputs = ["anode_copper"]
+screen = "elec"
+tab = "copper"
+bench = [{ op = "BlowCopperHearth" }, { op = "PoleCopperHearth" }, { op = "CastCopperAnode" }]
+facility = { kind = "fire_refinery" }
+measure = { product = "anode_into" }
+
+[[steps]]
+key = "copper_refine"
+inputs = ["anode_copper"]
+outputs = ["refined_copper"]
+screen = "elec"
+tab = "copper"
+bench = [{ op = "RunRefiningCell" }]
+facility = { kind = "electrolytic_refinery" }
+measure = { temperature = ["temperature_k"], purity_ops = ["AssayRefiningSolid"] }
+
+[[steps]]
+key = "lead_reverb"
+inputs = ["lead_ore", "coal"]
+outputs = ["lead_bullion"]
+screen = "metallurgy"
+bench = [{ op = "FireLeadFurnace" }]
+facility = { kind = "lead_reverberatory_works" }
+needs = [["lead_ore"]]
+measure = { temperature = ["settings.react_k"], product = "bullion", feed_lot = "charge", purity_ops = ["AssayLead", "CalculateLeadFraction"] }
+
+[[steps]]
+key = "lead_blast"
+inputs = ["lead_ore", "hematite", "limestone", "coke"]
+outputs = ["lead_bullion"]
+screen = "metallurgy"
+bench = [{ op = "FireCrucible", field = "charge", from = ["lead-ore-"] }]
+facility = { kind = "lead_blast_furnace_works" }
+needs = [["lead_ore"], ["hematite"], ["limestone"]]
+measure = { temperature = ["settings.heating.Temperature.kelvin"], product = "product", feed_lot = "charge", purity_ops = ["AssayLead", "CalculateLeadFraction"] }
+
+[[steps]]
+key = "hydrogen_electro"
+inputs = ["hydrogen", "air"]
+outputs = ["synthesis_gas"]
+screen = "high_pressure"
+tab = "source"
+bench = [{ op = "HpWashGas" }, { op = "HpDeoxidizeGas" }, { op = "HpBurnHydrogen" }, { op = "HpMixGases" }, { op = "HpDryGas" }]
+facility = { kind = "chlor_alkali_works" }
+measure = { ratio = ["first_mol", "second_mol"] }
+
+[[steps]]
+key = "syngas_coal"
+inputs = ["coke", "water", "air"]
+outputs = ["synthesis_gas"]
+screen = "high_pressure"
+tab = "coal"
+bench = [{ op = "CoalRunGenerator" }, { op = "CoalShiftGas" }, { op = "CoalScrubGas" }, { op = "CoalCopperWash" }]
+facility = { kind = "ammonia_works", setting = "coal_gas" }
+needs = [["coal"]]
+measure = { temperature = ["inlet_temperature_k"] }
+
+[[steps]]
+key = "ammonia_synth"
+inputs = ["synthesis_gas"]
+outputs = ["liquid_ammonia"]
+screen = "high_pressure"
+tab = "synthesis"
+bench = [{ op = "HpRunSynthesisTube" }]
+facility = { kind = "ammonia_works" }
+measure = { temperature = ["bed_temperature_k"] }
+
+[[steps]]
+key = "ammonia_synth_electrolysis"
+inputs = ["synthesis_gas"]
+outputs = ["liquid_ammonia"]
+screen = "high_pressure"
+tab = "synthesis"
+bench = [{ op = "HpRunSynthesisTube" }]
+facility = { kind = "ammonia_works", setting = "electrolysis" }
+measure = { temperature = ["bed_temperature_k"] }
+
+[[steps]]
+key = "ammonia_synth_coal"
+inputs = ["synthesis_gas"]
+outputs = ["liquid_ammonia"]
+screen = "high_pressure"
+tab = "synthesis"
+bench = [{ op = "HpRunSynthesisTube" }]
+facility = { kind = "ammonia_works", setting = "coal_gas" }
+measure = { temperature = ["bed_temperature_k"] }
+
+[[steps]]
+key = "nitric_retort"
+inputs = ["nitratine", "sulfuric_acid"]
+outputs = ["nitric_acid"]
+screen = "fertilizer"
+tab = "nitric"
+bench = [{ op = "NitricRetort" }]
+facility = { kind = "nitric_works", setting = "retort" }
+measure = { temperature = ["pot_temperature_k"], ratio = ["acid_kg", "nitre_kg"], product = "distillate_into", feed_kg = "nitre_kg", purity_ops = ["NitricTitrate"] }
+
+[[steps]]
+key = "ammonia_oxidize"
+inputs = ["liquid_ammonia", "air", "water"]
+outputs = ["nitric_acid"]
+screen = "fertilizer"
+tab = "nitric"
+bench = [{ op = "NitricOxidizeAmmonia" }, { op = "NitricAbsorbGas" }]
+facility = { kind = "nitric_works", setting = "oxidation" }
+measure = { temperature = ["cooled_temperature_k"], ratio = ["air_mol", "ammonia_mol"], product = "acid_into", purity_ops = ["NitricTitrate"] }
+
+[[steps]]
+key = "bayer"
+inputs = ["bauxite", "caustic_soda"]
+outputs = ["alumina"]
+facility = { kind = "alumina_works" }
+needs = [["aluminium_ore"]]
+
+[[steps]]
+key = "anode"
+inputs = ["coke", "pitch"]
+outputs = ["carbon_anode"]
+screen = "elec"
+tab = "pot-materials"
+bench = [{ op = "CalcineCoke" }, { op = "MixAnodePaste" }, { op = "BakeAnode" }]
+facility = { kind = "anode_works" }
+measure = { temperature = ["temperature_k"], ratio = ["pitch_kg", "filler_kg"], product = "into" }
+
+[[steps]]
+key = "fluoride"
+inputs = ["fluorspar", "sulfuric_acid"]
+outputs = ["cryolite", "aluminium_fluoride"]
+screen = "elec"
+tab = "pot-materials"
+bench = [{ op = "MakeHydrofluoricAcid" }, { op = "PrecipitateCryolite" }, { op = "FluorinateAlumina" }]
+facility = { kind = "fluoride_works" }
+measure = { temperature = ["temperature_k"], ratio = ["acid_kg", "spar_kg"] }
+
+[[steps]]
+key = "al_electrolysis"
+inputs = ["alumina", "cryolite", "carbon_anode"]
+outputs = ["aluminium"]
+screen = "elec"
+tab = "aluminium"
+bench = [{ op = "RunSmelter" }, { op = "HeatSmelter" }, { op = "TapSmelterMetal" }]
+facility = { kind = "aluminium_works" }
+measure = { temperature = ["target_k"] }
+
+[[steps]]
+key = "petroleum_refine"
+inputs = ["crude_oil"]
+outputs = ["lamp_oil"]
+screen = "petroleum"
+tab = "distill"
+bench = [{ op = "DistillPetroleum" }]
+facility = { kind = "refinery" }
+
+[[steps]]
+key = "shale_retort"
+inputs = ["oil_shale"]
+outputs = ["shale_crude_oil"]
+screen = "petroleum"
+tab = "retort"
+bench = [{ op = "RetortShale" }]
+facility = { kind = "shale_retort_works" }
+measure = { product = "oil_to", feed_kg = "charge_kg" }
+
+[[steps]]
+key = "rubber_cure"
+inputs = ["crude_rubber", "sulfur"]
+outputs = ["rubber_goods"]
+screen = "polymer"
+tab = "rubber"
+bench = [{ op = "MillSulphur" }, { op = "CureRubber" }]
+facility = { kind = "rubber_works" }
+measure = { temperature = ["temperature_k"], ratio = ["sulphur_kg", "rubber_kg"] }
+
+[[steps]]
+key = "formalin"
+inputs = ["methanol", "air"]
+outputs = ["formalin"]
+screen = "polymer"
+tab = "resin"
+bench = [{ op = "OxidizeMethanolResin" }]
+facility = { kind = "formalin_works" }
+measure = { temperature = ["temperature_k"], ratio = ["oxygen_kg", "methanol_kg"], product = "formalin_to", feed_kg = "methanol_kg" }
+
+[[steps]]
+key = "tar_phenol"
+inputs = ["tar_oils", "caustic_soda"]
+outputs = ["phenol"]
+facility = { kind = "tar_phenol_works" }
+
+[[steps]]
+key = "synth_phenol"
+inputs = ["tar_oils", "sulfuric_acid", "caustic_soda"]
+outputs = ["phenol"]
+facility = { kind = "synthetic_phenol_works" }
+
+[[steps]]
+key = "phenolic_cure"
+inputs = ["phenol", "formalin"]
+outputs = ["phenolic_resin"]
+screen = "polymer"
+tab = "resin"
+bench = [{ op = "CondensePhenolicResin" }, { op = "CurePhenolicResin" }]
+facility = { kind = "phenolic_resin_works" }
+measure = { temperature = ["temperature_k"], ratio = ["formalin_kg", "phenol_kg"], product = "resin_to", feed_kg = "phenol_kg" }
+
+[[routes]]
+key = "salt_open_pan"
+product = "salt"
+steps = ["salt_evaporate"]
+reactions = ["Na⁺ + Cl− → NaCl"]
+available = true
+
+[[routes]]
+key = "salt_solar_pond"
+product = "salt"
+steps = ["salt_evaporate"]
+reactions = ["Na⁺ + Cl− → NaCl"]
+available = true
+
+[[routes]]
+key = "salt_purified"
+product = "salt"
+steps = ["brine_purify", "salt_evaporate"]
+reactions = ["Ca²⁺ + CO₃²− → CaCO₃", "Mg²⁺ + 2OH− → Mg(OH)₂"]
+available = true
+unverified = ["era", "source"]
+
+[[routes]]
+key = "preserve_salted"
+product = "preserved_food"
+steps = ["preserve_salt"]
+reactions = []
+available = true
+
+[[routes]]
+key = "preserve_pickled"
+product = "preserved_food"
+steps = ["preserve_vinegar"]
+reactions = []
+available = true
+
+[[routes]]
+key = "lime_kiln"
+product = "quicklime"
+steps = ["limestone_burn"]
+reactions = ["CaCO₃ → CaO + CO₂"]
+available = true
+
+[[routes]]
+key = "charcoal_kiln"
+product = "charcoal"
+steps = ["wood_carbonize"]
+reactions = []
+available = true
+
+[[routes]]
+key = "charcoal_retort"
+product = "charcoal"
+steps = ["wood_distill"]
+reactions = []
+available = true
+
+[[routes]]
+key = "starch_grating"
+product = "dried_starch"
+steps = ["starch"]
+reactions = []
+available = true
+unverified = ["era"]
+
+[[routes]]
+key = "glue_liming"
+product = "animal_glue"
+steps = ["glue_boil"]
+reactions = []
+available = true
+
+[[routes]]
+key = "glass_pot"
+product = "glass"
+steps = ["glass_melt"]
+reactions = ["Na₂CO₃ + SiO₂ → Na₂SiO₃ + CO₂", "CaCO₃ + SiO₂ → CaSiO₃ + CO₂"]
+available = true
+
+[[routes]]
+key = "glass_regenerative"
+product = "glass"
+steps = ["glass_melt_regenerative"]
+reactions = ["Na₂CO₃ + SiO₂ → Na₂SiO₃ + CO₂", "CaCO₃ + SiO₂ → CaSiO₃ + CO₂"]
+available = true
+
+[[routes]]
+key = "soda_leblanc"
+product = "soda_ash"
+steps = ["hcl_saltcake", "black_ash"]
+reactions = ["2NaCl + H₂SO₄ → Na₂SO₄ + 2HCl", "Na₂SO₄ + 2C → Na₂S + 2CO₂", "Na₂S + CaCO₃ → Na₂CO₃ + CaS"]
+available = true
+
+[[routes]]
+key = "soda_solvay"
+product = "soda_ash"
+steps = ["ammonia_soda", "ammonia_recover"]
+reactions = ["NaCl + NH₃ + CO₂ + H₂O → NaHCO₃ + NH₄Cl", "2NaHCO₃ → Na₂CO₃ + H₂O + CO₂", "2NH₄Cl + Ca(OH)₂ → 2NH₃ + CaCl₂ + 2H₂O"]
+available = true
+
+[[routes]]
+key = "iron_charcoal"
+product = "pig_iron"
+steps = ["wood_carbonize", "iron_smelt_charcoal"]
+reactions = ["Fe₂O₃ + 3CO → 2Fe + 3CO₂"]
+available = true
+
+[[routes]]
+key = "iron_coke"
+product = "pig_iron"
+steps = ["coke", "iron_smelt_coke"]
+reactions = ["Fe₂O₃ + 3CO → 2Fe + 3CO₂", "C + CO₂ → 2CO"]
+available = true
+
+[[routes]]
+key = "iron_hot_blast"
+product = "pig_iron"
+steps = ["coke", "iron_smelt_hot"]
+reactions = ["Fe₂O₃ + 3CO → 2Fe + 3CO₂", "C + CO₂ → 2CO"]
+available = true
+
+[[routes]]
+key = "coke_byproduct"
+product = "coke"
+steps = ["coke"]
+reactions = []
+available = true
+
+[[routes]]
+key = "soap_boiling"
+product = "soap"
+steps = ["causticize", "saponify"]
+reactions = ["Na₂CO₃ + Ca(OH)₂ → 2NaOH + CaCO₃", "C₃H₅(OOCR)₃ + 3NaOH → 3RCOONa + C₃H₅(OH)₃"]
+available = true
+
+[[routes]]
+key = "superphosphate_sulfuric"
+product = "superphosphate"
+steps = ["lead_chamber", "superphosphate"]
+reactions = ["Ca₃(PO₄)₂ + 2H₂SO₄ → Ca(H₂PO₄)₂ + 2CaSO₄"]
+available = true
+
+[[routes]]
+key = "amsulfate_gas_liquor"
+product = "ammonium_sulfate"
+steps = ["coke", "ammonium_sulfate"]
+reactions = ["2NH₃ + H₂SO₄ → (NH₄)₂SO₄"]
+available = true
+
+[[routes]]
+key = "amsulfate_synthetic"
+product = "ammonium_sulfate"
+steps = ["ammonia_synth", "ammonium_sulfate"]
+reactions = ["2NH₃ + H₂SO₄ → (NH₄)₂SO₄"]
+available = true
+
+[[routes]]
+key = "bleach_electrolytic"
+product = "bleaching_powder"
+steps = ["salt_electrolysis", "bleach"]
+reactions = ["2NaCl + 2H₂O → 2NaOH + Cl₂ + H₂", "Ca(OH)₂ + Cl₂ → CaCl(OCl) + H₂O"]
+available = true
+
+[[routes]]
+key = "alizarin_anthracene"
+product = "alizarin_paste"
+steps = ["coke", "tar_distill", "alizarin_synth"]
+reactions = ["C₁₄H₁₀ → C₁₄H₈O₂ → C₁₄H₈O₄"]
+available = true
+
+[[routes]]
+key = "copper_smelt"
+product = "refined_copper"
+steps = ["copper_roast_smelt", "copper_fire", "copper_refine"]
+reactions = ["Cu₂S + O₂ → 2Cu + SO₂", "Cu → Cu²⁺ → Cu"]
+available = true
+
+[[routes]]
+key = "copper_leach"
+product = "refined_copper"
+steps = ["copper_wet", "copper_fire", "copper_refine"]
+reactions = ["Cu²⁺ + Fe → Cu + Fe²⁺", "Cu → Cu²⁺ → Cu"]
+available = true
+
+[[routes]]
+key = "copper_bought"
+product = "refined_copper"
+steps = ["copper_refine"]
+reactions = ["Cu → Cu²⁺ → Cu"]
+available = true
+
+[[routes]]
+key = "lead_reverb"
+product = "lead_bullion"
+steps = ["lead_reverb"]
+reactions = ["2PbS + 3O₂ → 2PbO + 2SO₂", "PbS + 2PbO → 3Pb + SO₂"]
+available = true
+
+[[routes]]
+key = "lead_blast"
+product = "lead_bullion"
+steps = ["coke", "lead_blast"]
+reactions = ["PbO + CO → Pb + CO₂"]
+available = true
+
+[[routes]]
+key = "ammonia_haber_electrolysis"
+product = "liquid_ammonia"
+steps = ["salt_electrolysis", "hydrogen_electro", "ammonia_synth_electrolysis"]
+reactions = ["N₂ + 3H₂ ⇌ 2NH₃"]
+available = true
+
+[[routes]]
+key = "ammonia_haber_coal"
+product = "liquid_ammonia"
+steps = ["coke", "syngas_coal", "ammonia_synth_coal"]
+reactions = ["C + H₂O → CO + H₂", "CO + H₂O → CO₂ + H₂", "N₂ + 3H₂ ⇌ 2NH₃"]
+available = true
+
+[[routes]]
+key = "nitric_retort"
+product = "nitric_acid"
+steps = ["nitric_retort"]
+reactions = ["NaNO₃ + H₂SO₄ → NaHSO₄ + HNO₃"]
+available = true
+
+[[routes]]
+key = "nitric_ostwald"
+product = "nitric_acid"
+steps = ["ammonia_synth", "ammonia_oxidize"]
+reactions = ["4NH₃ + 5O₂ → 4NO + 6H₂O", "4NO₂ + O₂ + 2H₂O → 4HNO₃"]
+available = true
+
+[[routes]]
+key = "aluminium_hall"
+product = "aluminium"
+steps = ["bayer", "anode", "fluoride", "al_electrolysis"]
+reactions = ["Al(OH)₃ + NaOH → NaAlO₂ + 2H₂O", "2Al₂O₃ + 3C → 4Al + 3CO₂"]
+available = true
+
+[[routes]]
+key = "lamp_crude"
+product = "lamp_oil"
+steps = ["petroleum_refine"]
+reactions = []
+available = true
+
+[[routes]]
+key = "lamp_shale"
+product = "lamp_oil"
+steps = ["shale_retort", "petroleum_refine"]
+reactions = []
+available = true
+
+[[routes]]
+key = "rubber_vulcanize"
+product = "rubber_goods"
+steps = ["rubber_cure"]
+reactions = []
+available = true
+
+[[routes]]
+key = "resin_bakelite"
+product = "phenolic_resin"
+steps = ["wood_distill", "formalin", "coke", "tar_distill", "tar_phenol", "phenolic_cure"]
+reactions = ["CH₃OH + ½O₂ → HCHO + H₂O"]
+available = true
+
+[[routes]]
+key = "resin_synthetic_phenol"
+product = "phenolic_resin"
+steps = ["wood_distill", "formalin", "coke", "tar_distill", "synth_phenol", "phenolic_cure"]
+reactions = ["C₆H₆ → C₆H₅OH"]
+available = true
+unverified = ["era"]
+
+[[routes]]
+key = "soda_plant_ash"
+product = "soda_ash"
+steps = []
+reactions = []
+available = false
+
+[[routes]]
+key = "bleach_manganese"
+product = "bleaching_powder"
+steps = []
+reactions = ["MnO₂ + 4HCl → MnCl₂ + Cl₂ + 2H₂O"]
+available = false
+
+[[routes]]
+key = "bleach_deacon"
+product = "bleaching_powder"
+steps = []
+reactions = ["4HCl + O₂ → 2Cl₂ + 2H₂O"]
+available = false
+
+[[routes]]
+key = "sulfuric_contact"
+product = "sulfuric_acid"
+steps = []
+reactions = ["2SO₂ + O₂ → 2SO₃", "SO₃ + H₂O → H₂SO₄"]
+available = false
+
+[[routes]]
+key = "ammonia_cyanamide"
+product = "liquid_ammonia"
+steps = []
+reactions = ["CaC₂ + N₂ → CaCN₂ + C", "CaCN₂ + 3H₂O → CaCO₃ + 2NH₃"]
+available = false
+
+[[routes]]
+key = "nitric_arc"
+product = "nitric_acid"
+steps = []
+reactions = ["N₂ + O₂ → 2NO"]
+available = false
+
+[[routes]]
+key = "aluminium_sodium"
+product = "aluminium"
+steps = []
+reactions = ["AlCl₃ + 3Na → Al + 3NaCl"]
+available = false
+
+[[routes]]
+key = "alizarin_madder"
+product = "alizarin_paste"
+steps = []
+reactions = []
+available = false

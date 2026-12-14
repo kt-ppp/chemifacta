@@ -238,7 +238,7 @@ impl Player {
         }
         if let Some(step) = self
             .world
-            .great_work_guidance()
+            .great_work_guidance(&tried_all())
             .unwrap()
             .and_then(|g| g.step)
         {
@@ -1257,9 +1257,23 @@ fn build_as_card(p: &mut Player, n: RegionNumber, facility: &str, at: Option<Pos
     }
 }
 
+/// PH3c: the plays judge the factories, so every step of the routes counts as
+/// already tried on the bench.
+fn tried_all() -> chemifacta_core::routes::StepProgress {
+    let keys: std::collections::BTreeSet<String> = chemifacta_core::routes::RouteBook::bundled()
+        .steps
+        .iter()
+        .map(|s| s.key.clone())
+        .collect();
+    chemifacta_core::routes::StepProgress {
+        experimented: keys.clone(),
+        piloted: keys,
+    }
+}
+
 /// Does what the card says today.
 fn follow_card(p: &mut Player) {
-    let card = p.world.great_work_guidance().unwrap().unwrap();
+    let card = p.world.great_work_guidance(&tried_all()).unwrap().unwrap();
     if let Some(item) = &card.surplus {
         let before = p.world.economy().funds();
         if item == "salt" {
@@ -1273,6 +1287,16 @@ fn follow_card(p: &mut Player) {
     let Some(step) = card.step else { return };
     let n = step.region;
     match step.code {
+        // PH3c: the first route of the good the card asks about.
+        GuidanceCode::ChooseRoute => {
+            let route = chemifacta_core::routes::RouteBook::bundled()
+                .routes_of(&step.item)
+                .find(|r| r.available)
+                .unwrap();
+            p.world
+                .select_great_work_route(&card.work, &step.item, &route.key)
+                .unwrap();
+        }
         GuidanceCode::FindResource => p.survey(n),
         GuidanceCode::Build | GuidanceCode::AddFacility => {
             let facility = step.facility.unwrap();

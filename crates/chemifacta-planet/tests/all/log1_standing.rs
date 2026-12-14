@@ -278,7 +278,12 @@ fn the_card_asks_for_a_standing_shipment_until_one_runs() {
     while salt_ug(world, HOME_REGION) < 1000 * KG {
         step(world, home.mine);
     }
-    let shown = world.great_work_guidance().unwrap().unwrap().step.unwrap();
+    let shown = world
+        .great_work_guidance(&support::tried_all())
+        .unwrap()
+        .unwrap()
+        .step
+        .unwrap();
     assert_eq!(
         (shown.code, shown.item.as_str(), shown.region, shown.to),
         (GuidanceCode::ShipStanding, "salt", HOME_REGION, Some(2))
@@ -292,10 +297,20 @@ fn the_card_asks_for_a_standing_shipment_until_one_runs() {
             StandingRule::Above { grams: 0 },
         )
         .unwrap();
-    let shown = world.great_work_guidance().unwrap().unwrap().step.unwrap();
+    let shown = world
+        .great_work_guidance(&support::tried_all())
+        .unwrap()
+        .unwrap()
+        .step
+        .unwrap();
     assert_ne!(shown.code, GuidanceCode::ShipStanding);
     world.set_standing_paused(id, true).unwrap();
-    let shown = world.great_work_guidance().unwrap().unwrap().step.unwrap();
+    let shown = world
+        .great_work_guidance(&support::tried_all())
+        .unwrap()
+        .unwrap()
+        .step
+        .unwrap();
     assert_eq!(shown.code, GuidanceCode::ShipStanding);
 }
 
@@ -345,7 +360,11 @@ fn what_a_great_work_lacks_goes_and_then_it_stops() {
     assert_eq!(met.len(), 1);
     assert_eq!(met[0].id, id);
     // The last lots are still on the way: the card does not ask again.
-    let shown = world.great_work_guidance().unwrap().unwrap().step;
+    let shown = world
+        .great_work_guidance(&support::tried_all())
+        .unwrap()
+        .unwrap()
+        .step;
     assert!(shown.is_none_or(|s| s.code != GuidanceCode::ShipStanding));
     assert!(world.standing_shipments()[&id].paused);
     assert_eq!(

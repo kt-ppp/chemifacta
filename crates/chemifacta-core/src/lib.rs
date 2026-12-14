@@ -53,6 +53,7 @@ pub mod provenance;
 pub mod provisions;
 pub mod reaction;
 pub mod resin;
+pub mod routes;
 pub mod rubber;
 pub mod saved_text;
 pub mod silicon;
