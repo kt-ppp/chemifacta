@@ -83,8 +83,18 @@ func _framed(node_name: String, with_bubble: bool, label: String) -> void:
 	if not check(target != null and frame.visible, label + " frame shown on " + node_name):
 		return
 	var rect := target.get_global_rect()
-	check(frame.get_global_rect().grow(0.5).encloses(rect) and frame.get_global_rect().size.x <= rect.size.x + 7.0
-		and frame.get_global_rect().size.y <= rect.size.y + 7.0, "%s frame %s around %s" % [label, frame.get_global_rect(), rect])
+	# FIX16: a target taller than its scroll area shows from its top, and the
+	# frame goes around the part in view.
+	var around := rect
+	var parent := target.get_parent()
+	while parent != null:
+		if parent is ScrollContainer and rect.size.y > (parent as Control).size.y:
+			var view := (parent as Control).get_global_rect()
+			check(absf(rect.position.y - view.position.y) < 1.5, "%s top of the target %s in view %s" % [label, rect, view])
+			around = rect.intersection(view)
+		parent = parent.get_parent()
+	check(frame.get_global_rect().grow(0.5).encloses(around) and frame.get_global_rect().size.x <= around.size.x + 7.0
+		and frame.get_global_rect().size.y <= around.size.y + 7.0, "%s frame %s around %s" % [label, frame.get_global_rect(), around])
 	var bubble: Control = _overlay().bubble
 	check(bubble.visible == with_bubble, label + " balloon " + ("shown" if with_bubble else "not shown"))
 	if with_bubble and bubble.visible:
