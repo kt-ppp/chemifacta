@@ -8513,145 +8513,145 @@ routes.route.alizarin_madder.cons,"根の収穫まで長い栽培期間と広い
 合成法に比べ大量生産と費用の面で不利"
 routes.route.alizarin_madder.needs,原料は茜の根／燃料は不要／栽培に向く農地がある地域が向く
 routes.route.alizarin_madder.source,Rubia tinctorum（https://en.wikipedia.org/wiki/Rubia_tinctorum）、Alizarin（https://en.wikipedia.org/wiki/Alizarin）
-routes.step.salt_evaporate.name,（仮）鹹水の煮詰め
-routes.step.salt_evaporate.site,（仮）鹹水か海水と燃料がある場所
-routes.step.brine_purify.name,（仮）鹹水の清め
-routes.step.brine_purify.site,（仮）鹹水がある場所
-routes.step.preserve_salt.name,（仮）塩漬け
-routes.step.preserve_salt.site,（仮）町のそば
-routes.step.preserve_salt.ratio,（仮）塩 : 食料
-routes.step.preserve_vinegar.name,（仮）酢漬け
-routes.step.preserve_vinegar.site,（仮）町のそば
-routes.step.preserve_vinegar.ratio,（仮）酢 : 食料
-routes.step.limestone_burn.name,（仮）石灰石の焼成
-routes.step.limestone_burn.site,（仮）石灰石と燃料が近い場所
-routes.step.wood_carbonize.name,（仮）炭焼き
-routes.step.wood_carbonize.site,（仮）森の近く
-routes.step.wood_distill.name,（仮）木材の乾留
-routes.step.wood_distill.site,（仮）森と石炭の近く
-routes.step.starch.name,（仮）デンプン取り
-routes.step.starch.site,（仮）町のそば
-routes.step.starch.ratio,（仮）水 : 丸芋
-routes.step.glue_boil.name,（仮）膠の煮出し
-routes.step.glue_boil.site,（仮）町のそば
-routes.step.glass_melt.name,（仮）ガラスの溶融
-routes.step.glass_melt.site,（仮）砂か石灰石と燃料が近い場所
-routes.step.glass_melt_regenerative.name,（仮）蓄熱式の窯の溶融
-routes.step.glass_melt_regenerative.site,（仮）砂か石灰石と燃料が近い場所
-routes.step.hcl_saltcake.name,（仮）食塩の硫酸分解
-routes.step.hcl_saltcake.site,（仮）塩と硫酸が届く場所
-routes.step.hcl_saltcake.ratio,（仮）硫酸 : 食塩
-routes.step.black_ash.name,（仮）黒灰の焼成
-routes.step.black_ash.site,（仮）石灰石と石炭が近い場所
-routes.step.ammonia_soda.name,（仮）アンモニアと炭酸の反応
-routes.step.ammonia_soda.site,（仮）鹹水と石灰石と石炭が近い場所
-routes.step.ammonia_recover.name,（仮）アンモニアの回収
-routes.step.ammonia_recover.site,（仮）石灰石が近い場所
-routes.step.iron_smelt_charcoal.name,（仮）木炭の高炉
-routes.step.iron_smelt_charcoal.site,（仮）赤鉄鉱と石灰石がある場所
-routes.step.iron_smelt_coke.name,（仮）コークスの高炉
-routes.step.iron_smelt_coke.site,（仮）赤鉄鉱と石灰石がある場所
-routes.step.iron_smelt_hot.name,（仮）熱風の高炉
-routes.step.iron_smelt_hot.site,（仮）赤鉄鉱と石灰石がある場所
-routes.step.coke.name,（仮）コークスの乾留
-routes.step.coke.site,（仮）石炭の産地
-routes.step.causticize.name,（仮）苛性化
-routes.step.causticize.site,（仮）町のそば
-routes.step.saponify.name,（仮）石けんの煮込み
-routes.step.saponify.site,（仮）町のそば
-routes.step.lead_chamber.name,（仮）鉛室の硫酸
-routes.step.lead_chamber.site,（仮）硫黄が手に入る場所
-routes.step.lead_chamber.ratio,（仮）硝石 : 硫黄
-routes.step.superphosphate.name,（仮）リン鉱の分解
-routes.step.superphosphate.site,（仮）硫酸とリン鉱が届く場所
-routes.step.superphosphate.ratio,（仮）硫酸 : リン鉱
-routes.step.ammonium_sulfate.name,（仮）硫安の結晶
-routes.step.ammonium_sulfate.site,（仮）硫酸とアンモニアが届く場所
-routes.step.ammonium_sulfate.ratio,（仮）硫酸 : アンモニア水
-routes.step.salt_electrolysis.name,（仮）食塩の電解
-routes.step.salt_electrolysis.site,（仮）塩と安い動力がある場所
-routes.step.bleach.name,（仮）塩素の吸収
-routes.step.bleach.site,（仮）食塩電解の工場と同じ場所
-routes.step.tar_distill.name,（仮）タールの分留
-routes.step.tar_distill.site,（仮）コークス炉の近く
-routes.step.alizarin_synth.name,（仮）アリザリンの合成
-routes.step.alizarin_synth.site,（仮）酸とアルカリが届く場所
-routes.step.copper_roast_smelt.name,（仮）銅の乾式製錬
-routes.step.copper_roast_smelt.site,（仮）銅鉱と燃料がある場所
-routes.step.copper_wet.name,（仮）銅の浸出と置換
-routes.step.copper_wet.site,（仮）銅鉱と硫酸がある場所
-routes.step.copper_fire.name,（仮）銅の火の精製
-routes.step.copper_fire.site,（仮）燃料がある場所
-routes.step.copper_refine.name,（仮）銅の電解精錬
-routes.step.copper_refine.site,（仮）安い動力がある場所
-routes.step.lead_reverb.name,（仮）鉛の反射炉
-routes.step.lead_reverb.site,（仮）方鉛鉱と石炭がある場所
-routes.step.lead_blast.name,（仮）鉛の溶鉱炉
-routes.step.lead_blast.site,（仮）方鉛鉱と赤鉄鉱と石灰石がある場所
-routes.step.hydrogen_electro.name,（仮）電解の水素の精製
-routes.step.hydrogen_electro.site,（仮）食塩電解の工場と同じ場所
-routes.step.hydrogen_electro.ratio,（仮）1 本目のガス : 2 本目のガス
-routes.step.syngas_coal.name,（仮）石炭のガス作り
-routes.step.syngas_coal.site,（仮）石炭の産地
-routes.step.ammonia_synth.name,（仮）アンモニアの合成
-routes.step.ammonia_synth.site,（仮）水素と動力がある場所
-routes.step.ammonia_synth_electrolysis.name,（仮）アンモニアの合成
-routes.step.ammonia_synth_electrolysis.site,（仮）食塩電解の工場の近く
-routes.step.ammonia_synth_coal.name,（仮）アンモニアの合成
-routes.step.ammonia_synth_coal.site,（仮）石炭の産地
-routes.step.nitric_retort.name,（仮）硝石の蒸留
-routes.step.nitric_retort.site,（仮）硝石と硫酸が届く場所
-routes.step.nitric_retort.ratio,（仮）硫酸 : 硝石
-routes.step.ammonia_oxidize.name,（仮）アンモニアの酸化
-routes.step.ammonia_oxidize.site,（仮）アンモニアと冷却水がある場所
-routes.step.ammonia_oxidize.ratio,（仮）空気 : アンモニア
-routes.step.bayer.name,（仮）アルミナの精製
-routes.step.bayer.site,（仮）ボーキサイトがある場所
-routes.step.anode.name,（仮）炭素の陽極作り
-routes.step.anode.site,（仮）コークスが届く場所
-routes.step.anode.ratio,（仮）ピッチ : コークス
-routes.step.fluoride.name,（仮）フッ化物作り
-routes.step.fluoride.site,（仮）蛍石と硫酸が届く場所
-routes.step.fluoride.ratio,（仮）硫酸 : 蛍石
-routes.step.al_electrolysis.name,（仮）アルミニウムの電解
-routes.step.al_electrolysis.site,（仮）安い大きな動力がある場所
-routes.step.petroleum_refine.name,（仮）原油の分留
-routes.step.petroleum_refine.site,（仮）原油が届く場所
-routes.step.shale_retort.name,（仮）頁岩の乾留
-routes.step.shale_retort.site,（仮）頁岩の層がある場所
-routes.step.rubber_cure.name,（仮）加硫
-routes.step.rubber_cure.site,（仮）港の近く
-routes.step.rubber_cure.ratio,（仮）硫黄 : 生ゴム
-routes.step.formalin.name,（仮）メタノールの酸化
-routes.step.formalin.site,（仮）木材の乾留所の近く
-routes.step.formalin.ratio,（仮）酸素 : メタノール
-routes.step.tar_phenol.name,（仮）タール酸の抽出
-routes.step.tar_phenol.site,（仮）タール蒸留所の近く
-routes.step.synth_phenol.name,（仮）フェノールの合成
-routes.step.synth_phenol.site,（仮）酸とアルカリが届く場所
-routes.step.phenolic_cure.name,（仮）樹脂の縮合と硬化
-routes.step.phenolic_cure.site,（仮）フェノールとホルマリンが届く場所
-routes.step.phenolic_cure.ratio,（仮）ホルマリン : フェノール
-routes.material.brine,（仮）鹹水か海水
-routes.material.purified_brine,（仮）清めた鹹水
-routes.material.crops,（仮）作物
-routes.material.vinegar,（仮）酢
-routes.material.water,（仮）水
-routes.material.sulfuric_acid,（仮）硫酸
-routes.material.salt_cake,（仮）芒硝
-routes.material.ammonia_gas,（仮）アンモニアのガス
-routes.material.ammonia_mother_liquor,（仮）アンモニアの母液
-routes.material.fat,（仮）油脂
-routes.material.phosphate,（仮）リン鉱石か骨灰
-routes.material.chlorine,（仮）塩素
-routes.material.hydrogen,（仮）水素
-routes.material.tar_oils,（仮）タールの油
-routes.material.oxide_copper_ore,（仮）酸化銅の鉱石
-routes.material.air,（仮）空気
-routes.material.synthesis_gas,（仮）水素と窒素のガス
-routes.material.fluorspar,（仮）蛍石
-routes.material.crude_oil,（仮）原油
-routes.material.oil_shale,（仮）油母頁岩
+routes.step.salt_evaporate.name,鹹水の煮詰め
+routes.step.salt_evaporate.site,鹹水か海水と燃料がある場所
+routes.step.brine_purify.name,鹹水の清め
+routes.step.brine_purify.site,鹹水がある場所
+routes.step.preserve_salt.name,塩漬け
+routes.step.preserve_salt.site,町のそば
+routes.step.preserve_salt.ratio,塩 : 食料
+routes.step.preserve_vinegar.name,酢漬け
+routes.step.preserve_vinegar.site,町のそば
+routes.step.preserve_vinegar.ratio,酢 : 食料
+routes.step.limestone_burn.name,石灰石の焼成
+routes.step.limestone_burn.site,石灰石と燃料が近い場所
+routes.step.wood_carbonize.name,炭焼き
+routes.step.wood_carbonize.site,森の近く
+routes.step.wood_distill.name,木材の乾留
+routes.step.wood_distill.site,森と石炭の近く
+routes.step.starch.name,デンプン取り
+routes.step.starch.site,町のそば
+routes.step.starch.ratio,水 : 丸芋
+routes.step.glue_boil.name,膠の煮出し
+routes.step.glue_boil.site,町のそば
+routes.step.glass_melt.name,ガラスの溶融
+routes.step.glass_melt.site,砂か石灰石と燃料が近い場所
+routes.step.glass_melt_regenerative.name,蓄熱式の窯の溶融
+routes.step.glass_melt_regenerative.site,砂か石灰石と燃料が近い場所
+routes.step.hcl_saltcake.name,食塩の硫酸分解
+routes.step.hcl_saltcake.site,塩と硫酸が届く場所
+routes.step.hcl_saltcake.ratio,硫酸 : 食塩
+routes.step.black_ash.name,黒灰の焼成
+routes.step.black_ash.site,石灰石と石炭が近い場所
+routes.step.ammonia_soda.name,鹹水の炭酸化と焼き上げ
+routes.step.ammonia_soda.site,鹹水と石灰石と石炭が近い場所
+routes.step.ammonia_recover.name,アンモニアの回収
+routes.step.ammonia_recover.site,石灰石が近い場所
+routes.step.iron_smelt_charcoal.name,木炭の高炉
+routes.step.iron_smelt_charcoal.site,赤鉄鉱と石灰石がある場所
+routes.step.iron_smelt_coke.name,コークスの高炉
+routes.step.iron_smelt_coke.site,赤鉄鉱と石灰石がある場所
+routes.step.iron_smelt_hot.name,熱風の高炉
+routes.step.iron_smelt_hot.site,赤鉄鉱と石灰石がある場所
+routes.step.coke.name,石炭の乾留（コークス炉）
+routes.step.coke.site,石炭の産地
+routes.step.causticize.name,苛性化
+routes.step.causticize.site,町のそば
+routes.step.saponify.name,石けんの煮込み
+routes.step.saponify.site,町のそば
+routes.step.lead_chamber.name,鉛室の硫酸
+routes.step.lead_chamber.site,硫黄が手に入る場所
+routes.step.lead_chamber.ratio,硝石 : 硫黄
+routes.step.superphosphate.name,リン鉱の分解
+routes.step.superphosphate.site,硫酸とリン鉱が届く場所
+routes.step.superphosphate.ratio,硫酸 : リン鉱
+routes.step.ammonium_sulfate.name,硫安の結晶
+routes.step.ammonium_sulfate.site,硫酸とアンモニアが届く場所
+routes.step.ammonium_sulfate.ratio,硫酸 : アンモニア水
+routes.step.salt_electrolysis.name,食塩の電解
+routes.step.salt_electrolysis.site,塩と安い動力がある場所
+routes.step.bleach.name,塩素の吸収
+routes.step.bleach.site,食塩電解の工場と同じ場所
+routes.step.tar_distill.name,タールの分留
+routes.step.tar_distill.site,コークス炉の近く
+routes.step.alizarin_synth.name,アリザリンの合成
+routes.step.alizarin_synth.site,酸とアルカリが届く場所
+routes.step.copper_roast_smelt.name,銅の乾式製錬
+routes.step.copper_roast_smelt.site,銅鉱と燃料がある場所
+routes.step.copper_wet.name,銅の浸出と置換
+routes.step.copper_wet.site,銅鉱と硫酸がある場所
+routes.step.copper_fire.name,銅の火の精製
+routes.step.copper_fire.site,燃料がある場所
+routes.step.copper_refine.name,銅の電解精錬
+routes.step.copper_refine.site,安い動力がある場所
+routes.step.lead_reverb.name,鉛の反射炉
+routes.step.lead_reverb.site,方鉛鉱と石炭がある場所
+routes.step.lead_blast.name,鉛の溶鉱炉
+routes.step.lead_blast.site,方鉛鉱と赤鉄鉱と石灰石がある場所
+routes.step.hydrogen_electro.name,電解の水素の精製
+routes.step.hydrogen_electro.site,食塩電解の工場と同じ場所
+routes.step.hydrogen_electro.ratio,水素 : 窒素
+routes.step.syngas_coal.name,石炭のガス作り
+routes.step.syngas_coal.site,石炭の産地
+routes.step.ammonia_synth.name,アンモニアの合成
+routes.step.ammonia_synth.site,水素と動力がある場所
+routes.step.ammonia_synth_electrolysis.name,アンモニアの合成
+routes.step.ammonia_synth_electrolysis.site,食塩電解の工場の近く
+routes.step.ammonia_synth_coal.name,アンモニアの合成
+routes.step.ammonia_synth_coal.site,石炭の産地
+routes.step.nitric_retort.name,硝石の蒸留
+routes.step.nitric_retort.site,硝石と硫酸が届く場所
+routes.step.nitric_retort.ratio,硫酸 : 硝石
+routes.step.ammonia_oxidize.name,アンモニアの酸化
+routes.step.ammonia_oxidize.site,アンモニアと冷却水がある場所
+routes.step.ammonia_oxidize.ratio,空気 : アンモニア
+routes.step.bayer.name,アルミナの精製
+routes.step.bayer.site,ボーキサイトがある場所
+routes.step.anode.name,炭素の陽極作り
+routes.step.anode.site,コークスが届く場所
+routes.step.anode.ratio,ピッチ : コークス
+routes.step.fluoride.name,フッ化物作り
+routes.step.fluoride.site,蛍石と硫酸が届く場所
+routes.step.fluoride.ratio,硫酸 : 蛍石
+routes.step.al_electrolysis.name,アルミニウムの電解
+routes.step.al_electrolysis.site,安い大きな動力がある場所
+routes.step.petroleum_refine.name,原油の分留
+routes.step.petroleum_refine.site,原油が届く場所
+routes.step.shale_retort.name,頁岩の乾留
+routes.step.shale_retort.site,頁岩の層がある場所
+routes.step.rubber_cure.name,加硫
+routes.step.rubber_cure.site,生ゴムが届く港の近く
+routes.step.rubber_cure.ratio,硫黄 : 生ゴム
+routes.step.formalin.name,メタノールの酸化
+routes.step.formalin.site,木材の乾留所の近く
+routes.step.formalin.ratio,酸素 : メタノール
+routes.step.tar_phenol.name,フェノールの抽出
+routes.step.tar_phenol.site,タール蒸留所の近く
+routes.step.synth_phenol.name,フェノールの合成
+routes.step.synth_phenol.site,酸とアルカリが届く場所
+routes.step.phenolic_cure.name,樹脂の縮合と硬化
+routes.step.phenolic_cure.site,フェノールとホルマリンが届く場所
+routes.step.phenolic_cure.ratio,ホルマリン : フェノール
+routes.material.brine,鹹水か海水
+routes.material.purified_brine,清めた鹹水
+routes.material.crops,作物
+routes.material.vinegar,酢
+routes.material.water,水
+routes.material.sulfuric_acid,硫酸
+routes.material.salt_cake,芒硝
+routes.material.ammonia_gas,アンモニアのガス
+routes.material.ammonia_mother_liquor,アンモニアの母液
+routes.material.fat,油脂
+routes.material.phosphate,リン鉱石か骨灰
+routes.material.chlorine,塩素
+routes.material.hydrogen,水素
+routes.material.tar_oils,タールの油
+routes.material.oxide_copper_ore,酸化銅の鉱石
+routes.material.air,空気
+routes.material.synthesis_gas,水素と窒素のガス
+routes.material.fluorspar,蛍石
+routes.material.crude_oil,原油
+routes.material.oil_shale,油母頁岩
 routes.screen.title,製法
 routes.screen.group_great,大事業の品
 routes.screen.group_other,そのほかの品
@@ -8682,5 +8682,5 @@ great_work.step.choose_route,%sの作り方を選びましょう。[b]製法を�
 great_work.step.experiment,%sを実験台で試しましょう。[b]%s[/b] の画面で、%sから%sを作ります。
 great_work.step.pilot,%sをパイロットで確かめましょう。
 great_work.step.build_route,%sを建てましょう。%sが向いています。
-great_work.facility.soda_works,（仮）ソーダ工場
-great_work.facility.sulfuric_works,（仮）硫酸工場
+great_work.facility.soda_works,ソーダ工場
+great_work.facility.sulfuric_works,硫酸工場
