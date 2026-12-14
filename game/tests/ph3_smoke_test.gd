@@ -122,26 +122,56 @@ func choose_a_route() -> void:
 	for key in ["salt_open_pan", "salt_solar_pond", "salt_purified"]:
 		check(find("Route_" + key, screen) != null, "a route " + key)
 	check(text(CHIP, screen).contains(tr("routes.state.untried")), "untried: " + text(CHIP, screen))
-	for column in 4:
-		var cell := "RouteCell_salt_open_pan_salt_evaporate_%d" % column
-		check(text(cell, screen) == tr("routes.table.unknown"), "nothing known yet: " + cell + " " + text(cell, screen))
-	check(find("RouteRecord_salt_open_pan_salt_evaporate", screen) == null, "no record yet")
-	check(text("RouteSource_salt_open_pan", screen).begins_with(tr("routes.screen.source").get_slice("%s", 0)), "a source")
-	check(find("RouteSource_salt_purified", screen) == null, "no unconfirmed source")
-	check(text("RouteReactions_salt_open_pan", screen) == tr("routes.screen.reactions"), "the heading of the reactions")
+	check(text("RoutesRecipeNote", screen) == tr("routes.recipe.note"), "the note on the numbers")
 	check(text("RoutesNote", screen) == tr("routes.screen.note"), "the note")
+	bands_and_records(screen)
 	await shot("ph3-routes.png")
+	await details(screen)
 	await press("RouteSelect_salt_open_pan", screen)
 	await frames()
 	screen = panel()
 	var chosen := find("RouteSelect_salt_open_pan", screen) as Button
 	check(chosen.disabled and chosen.text == tr("routes.screen.selected"), "chosen")
+	check(find("RouteActive_salt_open_pan", screen) != null and find("RouteActive_salt_solar_pond", screen) == null, "tagged")
 	check(not (find("RouteSelect_salt_solar_pond", screen) as Button).disabled, "the others stay")
 	await close_panel()
 	var step := card_step()
 	check(step.get("default_route") == null and find("GreatWorkRouteNote") == null, "a chosen route has no note")
 	check(str(step.get("code", "")) == "experiment" and str(step.route_step.key) == "salt_evaporate", "try it on the bench: " + str(step))
 	check(text("GreatWorkNext").contains(tr("sandbox_bar.navigation.text_5")), "names the screen: " + text("GreatWorkNext"))
+
+
+## The band of a facility: its heading, its squares and a day's tonnes; no
+## amounts where no facility does the band so.
+func bands_and_records(screen: Node) -> void:
+	check(text("RouteBandName_salt_open_pan_0", screen) == "▤ " + tr("routes.step.salt_evaporate.name"), "the band's steps: " + text("RouteBandName_salt_open_pan_0", screen))
+	check(text("RouteBandFacility_salt_open_pan_0", screen) == tr("RUST_INDUSTRY_ROUTE_SALTWORKS"), "the facility")
+	check(text("RouteDay_salt_open_pan_0", screen) == tr("routes.recipe.day"), "a day")
+	var band := find("RouteBand_salt_open_pan_0", screen)
+	var brine := find("RouteSlot_brine", band)
+	check(brine != null and text("SlotName", brine) == tr("routes.material.brine"), "brine goes in")
+	check(brine != null and text("SlotAmount", brine) == "2.7", "its tonnes: " + text("SlotAmount", brine))
+	check(find("RouteSlot_salt", band) != null and find("RouteSlot_coal", band) != null, "salt and the fuel")
+	check(text("RouteDay_salt_solar_pond_0", screen) == tr("routes.recipe.no_facility"), "no numbers for the ponds")
+	check(find("SlotAmount", find("RouteBand_salt_solar_pond_0", screen)) == null, "names only")
+	check(text("RouteSite_salt_open_pan_good", screen) == tr("routes.route.salt_open_pan.good_site"), "where it suits")
+	check(text("RouteSite_salt_open_pan_bad", screen) == tr("routes.route.salt_open_pan.bad_site"), "and does not")
+	check(text("RouteNoRecord_salt_open_pan", screen) == tr("routes.records.empty"), "nothing recorded yet")
+	check(find("RouteTable_salt_open_pan", screen) == null and find("RouteRecord_salt_open_pan_salt_evaporate", screen) == null, "no table")
+	check(find("RouteBand_salt_purified_1", screen) != null, "two facilities, two bands")
+
+
+## 「くわしく」 is closed until pressed: the story, reactions and source.
+func details(screen: Node) -> void:
+	var box := find("RouteDetails_salt_open_pan", screen) as Control
+	check(box != null and not box.visible, "closed")
+	await press("RouteMore_salt_open_pan", screen)
+	check(box.visible, "opened")
+	check(text("RouteSource_salt_open_pan", screen).begins_with(tr("routes.screen.source").get_slice("%s", 0)), "a source")
+	check(find("RouteSource_salt_purified", screen) == null, "no unconfirmed source")
+	check(text("RouteReactions_salt_open_pan", screen) == tr("routes.screen.reactions"), "the heading of the reactions")
+	await press("RouteMore_salt_open_pan", screen)
+	check(not box.visible, "closed again")
 
 
 ## An evaporation in the notebook: the step is tried, the card asks for the
@@ -167,6 +197,8 @@ func record_an_experiment() -> void:
 	await press("GreatWorkRoutes")
 	var screen := panel()
 	check(text(CHIP, screen).contains(tr("routes.state.bench")), "tried: " + text(CHIP, screen))
+	check(find("RouteNoRecord_salt_open_pan", screen) == null, "a table now")
+	check(text("RouteRecordsTitle_salt_open_pan", screen) == tr("routes.records.title"), "titled")
 	var link := find("RouteRecord_salt_open_pan_salt_evaporate", screen) as Button
 	check(link != null and link.text == tr("routes.table.record") % id, "the record is linked")
 	# The table of the second picture: the record's row and the sources.
@@ -188,6 +220,19 @@ func the_other_ways_in() -> void:
 	check(find("Route_sulfuric_contact", screen) != null, "a route of a good no great work asks for")
 	check(find("RouteNoFacility_sulfuric_contact", screen) != null, "it has no facility")
 	check(find("RouteSelect_sulfuric_contact", screen) == null, "and is not chosen")
+	check(text("RouteDay_sulfuric_contact_0", screen) == tr("routes.recipe.no_facility"), "its materials without numbers")
+	check(find("RouteSlot_sulfur", find("RouteBand_sulfuric_contact_0", screen)) != null, "sulfur goes in")
+	var scroll := find("RoutesScroll", screen) as ScrollContainer
+	scroll.ensure_control_visible(find("Route_sulfuric_contact", screen))
+	await shot("ph3f-no-facility.png")
+	await press("RoutesGood_aluminium", screen)
+	screen = panel()
+	check(find("RouteBand_aluminium_hall_3", screen) != null, "four facilities, four bands")
+	await shot("ph3f-four-bands.png")
+	await press("RoutesGood_soda_ash", screen)
+	screen = panel()
+	check(text("RouteBandName_soda_leblanc_0", screen) == "▤ " + tr("routes.step.hcl_saltcake.name") + tr("routes.recipe.join") + tr("routes.step.black_ash.name"), "one works, one band")
+	await shot("ph3f-soda.png")
 	var search := find("RoutesSearch", screen) as LineEdit
 	search.text = tr("great_work.item.soap")
 	search.text_changed.emit(search.text)

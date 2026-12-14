@@ -1,20 +1,34 @@
 extends PanelContainer
-## PH3c: the screen 「製法」 (docs/design/ph3-routes.md): the goods on the
-## left, the routes of the chosen one in the middle. Each route has its path of
-## steps, what it is good and bad at, and the table of conditions and results
-## filled from the player's own records. It unlocks nothing.
+## PH3c/PH3f: the screen 「製法」 (docs/design/ph3-routes.md,
+## ph3e-recipe-cards.md): the goods on the left, the routes of the chosen one in
+## the middle. Each route is a recipe band a facility (materials → product, in
+## a day's tonnes), where it suits and does not, the player's own records and,
+## folded away, its story and sources. It unlocks nothing.
 
 const View = preload("res://scripts/research_notebook.gd")
 const Words = preload("res://scripts/great_works_text.gd")
 const Texts = preload("res://scripts/routes_text.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
 const Overlay = preload("res://scripts/overlay_panel.gd")
-const TEAL := Color("3BC4B0")
-const MUTED := Color("4A5566")
-const CHIP := Color("1A2029")
-const ON_TEAL := Color("0E1216")
 const LEFT := 240.0
 const RECORD_KELVIN := 273.15
+const INK := Color("E4EAF1")
+const NOTE := Color("93A1B0")
+const BAND := Color("D5DBE2")
+const SLOT := Color("1E2630")
+const EMPTY := Color("E6EAEE")
+const EDGE := Color("B5BEC8")
+const RAW_LINE := Color("5AA8E6")
+const FUEL_LINE := Color("F0B44A")
+const TARGET_LINE := Color("3BC4B0")
+const BYPRODUCT_LINE := Color("93A1B0")
+const ARROW := Color("6B7785")
+const DAY := Color("3A4552")
+const TAG := Color("F0B44A")
+const TAG_TEXT := Color("1A2029")
+const STATE_COLOURS := {"untried": Color("6B7785"), "bench": Color("5AA8E6"),
+	"pilot": Color("3BC4B0"), "factory": Color("2E9E8C")}
+const SLOT_SIZE := 72.0
 
 ## An experiment screen to open once the lab bench is up.
 static var pending_experiment: Dictionary = {}
@@ -26,6 +40,9 @@ var _goods: VBoxContainer
 var _routes: VBoxContainer
 var _scroll: ScrollContainer
 var _error: Label
+## The routes whose 「くわしく」 is open.
+var _opened: Dictionary = {}
+var _bold: FontVariation
 
 
 static func open(parent: Node, item_code: String = "") -> Control:
@@ -143,9 +160,12 @@ func _render_goods() -> void:
 
 func _render_routes() -> void:
 	View.clear(_routes)
-	var entry := _entry(item)
-	for route: Dictionary in entry.get("routes", []):
-		_render_route(route, entry)
+	var routes: Array = _entry(item).get("routes", [])
+	if not routes.is_empty():
+		var note := _label(_routes, tr("routes.recipe.note"), 12, NOTE)
+		note.name = "RoutesRecipeNote"
+	for route: Dictionary in routes:
+		_render_route(route, _entry(item))
 
 
 func _text(parent: Control, text: String, variation: String = "", size: int = 0) -> Label:
@@ -157,12 +177,12 @@ func _text(parent: Control, text: String, variation: String = "", size: int = 0)
 	return label
 
 
-func _list(parent: Control, heading: String, lines: String) -> void:
-	if lines.is_empty():
-		return
-	_text(parent, heading, "MutedLabel")
-	for line: String in lines.split("\n"):
-		_text(parent, tr("routes.screen.bullet") % line)
+func _label(parent: Control, text: String, size: int, colour: Color) -> Label:
+	var label := View.label(text)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", colour)
+	parent.add_child(label)
+	return label
 
 
 func _render_route(route: Dictionary, entry: Dictionary) -> void:
@@ -171,85 +191,276 @@ func _render_route(route: Dictionary, entry: Dictionary) -> void:
 	panel.name = "Route_" + key
 	_routes.add_child(panel)
 	var box := View.column(panel)
+	box.add_theme_constant_override("separation", 8)
 	var head := View.row(box)
 	head.add_theme_constant_override("separation", 12)
-	var title := View.label(Texts.route(key, "name"))
-	title.add_theme_font_size_override("font_size", 18)
-	head.add_child(title)
-	head.add_child(View.label(Texts.route(key, "era"), "MutedLabel"))
-	_text(box, Texts.route(key, "summary"))
+	_label(head, Texts.route(key, "name"), 18, INK)
+	if bool(route.chosen):
+		var tag := _tag(head, tr("routes.recipe.active") + " ▶▶▶", TAG, 8)
+		tag.name = "RouteActive_" + key
+	var era := Texts.route(key, "era")
+	if not era.is_empty():
+		_label(head, era, 13, NOTE)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(spacer)
 	if bool(route.available):
-		_render_path(box, route, entry)
+		_render_choice(head, route, entry)
+	var bands := View.column(box)
+	bands.name = "RouteBands_" + key
+	bands.add_theme_constant_override("separation", 12)
+	for index in (route.bands as Array).size():
+		_render_band(bands, route, entry, index)
+	_render_site(box, key, "good", "routes.site.good", TARGET_LINE)
+	_render_site(box, key, "bad", "routes.site.bad", FUEL_LINE)
+	if bool(route.available):
+		_render_records(box, route)
+	_render_details(box, route)
+
+
+## 「▤ 段の名前　施設の名前」 and under it the band: inputs, a day, outputs and
+## the state of the facility's steps.
+func _render_band(parent: Control, route: Dictionary, entry: Dictionary, index: int) -> void:
+	var key := str(route.key)
+	var band: Dictionary = route.bands[index]
+	var outer := View.column(parent)
+	outer.add_theme_constant_override("separation", 4)
+	var heading := View.row(outer)
+	heading.add_theme_constant_override("separation", 8)
+	var names := PackedStringArray()
+	for step: Variant in band.steps:
+		names.append(Texts.step(str(step), "name"))
+	if names.is_empty():
+		names.append(good_name(str(entry.item)))
+	var title := _label(heading, "▤ " + tr("routes.recipe.join").join(names), 14, INK)
+	title.name = "RouteBandName_%s_%d" % [key, index]
+	if bool(route.available):
+		var facility := _label(heading, Words.facility_name(str(band.kind)), 12, NOTE)
+		facility.name = "RouteBandFacility_%s_%d" % [key, index]
 	else:
-		var none := _text(box, tr("routes.screen.no_facility"), "WarningLabel")
+		var none := _label(heading, tr("routes.screen.no_facility"), 12, FUEL_LINE)
 		none.name = "RouteNoFacility_" + key
+
+	var frame := PanelContainer.new()
+	frame.name = "RouteBand_%s_%d" % [key, index]
+	frame.custom_minimum_size.y = 88
+	frame.add_theme_stylebox_override("panel", _box(BAND, 4, 8))
+	outer.add_child(frame)
+	var line := HBoxContainer.new()
+	# Nine squares in and the padded two out must still fit at 1280 px.
+	line.add_theme_constant_override("separation", 2)
+	frame.add_child(line)
+	var card: Dictionary = band.card
+	var numbered := false
+	var inputs: Array = []
+	for part: String in ["inputs", "fuel"]:
+		for entry_item: Dictionary in card[part]:
+			inputs.append([entry_item, part])
+	for slot in maxi(3, inputs.size()):
+		if slot >= inputs.size():
+			_empty_slot(line)
+			continue
+		var fuel: bool = inputs[slot][1] == "fuel"
+		_slot(line, inputs[slot][0], FUEL_LINE if fuel else RAW_LINE,
+			tr("routes.recipe.fuel") if fuel else "")
+		numbered = numbered or inputs[slot][0].amount != null
+
+	var middle := VBoxContainer.new()
+	middle.custom_minimum_size.x = 56
+	middle.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_child(middle)
+	_label(middle, "▶▶▶", 16, ARROW).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var day := _label(middle, "", 13, DAY)
+	day.name = "RouteDay_%s_%d" % [key, index]
+	day.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var outputs: Array = []
+	for part: String in ["targets", "byproducts"]:
+		for entry_item: Dictionary in card[part]:
+			outputs.append([entry_item, part])
+	for slot in maxi(2, outputs.size()):
+		if slot >= outputs.size():
+			_empty_slot(line)
+			continue
+		var by: bool = outputs[slot][1] == "byproducts"
+		_slot(line, outputs[slot][0], BYPRODUCT_LINE if by else TARGET_LINE,
+			tr("routes.recipe.byproduct") if by else "")
+		numbered = numbered or outputs[slot][0].amount != null
+	day.text = tr("routes.recipe.day" if numbered else "routes.recipe.no_facility")
+
+	_state_box(line, route, band)
+
+
+func _box(colour: Color, radius: int, margin: int, edge: Color = Color.TRANSPARENT) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = colour
+	style.set_corner_radius_all(radius)
+	style.set_content_margin_all(margin)
+	if edge.a > 0.0:
+		style.border_color = edge
+		style.set_border_width_all(1)
+	return style
+
+
+func _tag(parent: Control, text: String, colour: Color, radius: int) -> PanelContainer:
+	var tag := PanelContainer.new()
+	var style := _box(colour, radius, 2)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	tag.add_theme_stylebox_override("panel", style)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	parent.add_child(tag)
+	_label(tag, text, 12, TAG_TEXT)
+	return tag
+
+
+## A 72 px square: the item's name, its day's tonnes and its colour line.
+func _slot(parent: Control, entry_item: Dictionary, line: Color, role: String) -> void:
+	var full := good_name(str(entry_item.key))
+	var slot := Panel.new()
+	slot.name = "RouteSlot_" + str(entry_item.key)
+	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
+	slot.add_theme_stylebox_override("panel", _box(SLOT, 3, 0))
+	slot.tooltip_text = full if role.is_empty() else "%s（%s）" % [full, role]
+	parent.add_child(slot)
+	var short := full.get_slice("（", 0) if full.length() > 8 else full
+	var name_label := _label(slot, short, 12, INK)
+	name_label.name = "SlotName"
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_constant_override("line_spacing", -2)
+	name_label.max_lines_visible = 2
+	name_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	name_label.offset_left = 0
+	name_label.offset_right = 0
+	name_label.offset_top = 3
+	name_label.offset_bottom = 40
+	if entry_item.amount != null:
+		var number := HBoxContainer.new()
+		number.alignment = BoxContainer.ALIGNMENT_CENTER
+		number.add_theme_constant_override("separation", 2)
+		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(number)
+		number.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		number.offset_top = -27
+		number.offset_bottom = -5
+		var value := _label(number, str(entry_item.amount), 16, Color.WHITE)
+		value.name = "SlotAmount"
+		value.add_theme_font_override("font", _bold_font())
+		var unit := _label(number, "t", 12, INK)
+		unit.size_flags_vertical = Control.SIZE_SHRINK_END
+	var mark := ColorRect.new()
+	mark.color = line
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(mark)
+	mark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	mark.offset_top = -3
+
+
+func _bold_font() -> FontVariation:
+	if _bold == null:
+		_bold = FontVariation.new()
+		_bold.base_font = get_theme_default_font()
+		_bold.variation_embolden = 0.8
+	return _bold
+
+
+## An unused square, with a line from the lower left to the upper right.
+func _empty_slot(parent: Control) -> void:
+	var slot := Panel.new()
+	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
+	slot.add_theme_stylebox_override("panel", _box(EMPTY, 3, 0, EDGE))
+	parent.add_child(slot)
+	slot.draw.connect(func():
+		slot.draw_line(Vector2(1, slot.size.y - 1), Vector2(slot.size.x - 1, 1), EDGE, 1.0, true))
+
+
+## At the pin's place: the state of the facility's least advanced step, which
+## the box opens.
+func _state_box(parent: Control, route: Dictionary, band: Dictionary) -> void:
+	var style := _box(EMPTY, 3, 2, EDGE)
+	if not bool(route.available):
+		var none := PanelContainer.new()
+		none.size_flags_horizontal = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
+		none.custom_minimum_size = Vector2(64, SLOT_SIZE)
+		none.add_theme_stylebox_override("panel", style)
+		parent.add_child(none)
+		var dash := _label(none, tr("routes.recipe.no_facility"), 12, STATE_COLOURS.untried)
+		dash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return
+	var state := str(band.state)
+	var step: Dictionary = {}
+	for candidate: Dictionary in route.steps:
+		if str(candidate.key) == str(band.step):
+			step = candidate
+	var button := View.button(parent, tr(Texts.STATES[state]), open_step.bind(step))
+	button.name = "RouteStep_%s_%s" % [route.key, band.step]
+	button.custom_minimum_size = Vector2(64, SLOT_SIZE)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.add_theme_font_size_override("font_size", 12)
+	for which in ["normal", "hover", "pressed"]:
+		button.add_theme_stylebox_override(which, style)
+	for which in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(which, STATE_COLOURS[state])
+
+
+## 「向く」「向かない」: a tag and a line.
+func _render_site(parent: Control, key: String, side: String, tag_key: String, colour: Color) -> void:
+	var row := View.row(parent)
+	row.add_theme_constant_override("separation", 8)
+	var tag := _tag(row, tr(tag_key), colour, 4)
+	tag.custom_minimum_size.x = 68
+	(tag.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var text := _text(row, Texts.route(key, side + "_site"))
+	text.name = "RouteSite_%s_%s" % [key, side]
+
+
+## The table once something is recorded or running, else one line.
+func _render_records(parent: Control, route: Dictionary) -> void:
+	var recorded: bool = (route.rows as Array).any(func(row):
+		return row.get("record") != null or bool(row.get("factory", false)))
+	if not recorded:
+		var empty := _text(parent, tr("routes.records.empty"), "MutedLabel")
+		empty.name = "RouteNoRecord_" + str(route.key)
+		return
+	_render_table(parent, route)
+
+
+## 「くわしく」, closed until pressed: the story, the reactions and the source.
+func _render_details(parent: Control, route: Dictionary) -> void:
+	var key := str(route.key)
+	var shown := bool(_opened.get(key, false))
+	var more := View.button(parent, "", func(): pass)
+	more.name = "RouteMore_" + key
+	more.flat = true
+	more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var details := View.column(parent)
+	details.name = "RouteDetails_" + key
+	var show := func(open_now: bool):
+		details.visible = open_now
+		more.text = ("▼ " if open_now else "▶ ") + tr("routes.more")
+	show.call(shown)
+	more.pressed.connect(func():
+		_opened[key] = not details.visible
+		show.call(_opened[key]))
+	_text(details, Texts.route(key, "summary"))
 	if not (route.reactions as Array).is_empty():
-		var heading := _text(box, tr("routes.screen.reactions"), "MutedLabel")
+		var heading := _text(details, tr("routes.screen.reactions"), "MutedLabel")
 		heading.name = "RouteReactions_" + key
 	for reaction: Variant in route.reactions:
-		_text(box, str(reaction), "MonoLabel")
-	_list(box, tr("routes.screen.pros"), Texts.route(key, "pros"))
-	_list(box, tr("routes.screen.cons"), Texts.route(key, "cons"))
-	_text(box, tr("routes.screen.needs"), "MutedLabel")
-	_text(box, Texts.route(key, "needs"))
-	if bool(route.available):
-		_render_table(box, route)
-		_render_choice(box, route, entry)
+		_text(details, str(reaction), "MonoLabel")
 	var source := Texts.route(key, "source")
 	if not source.is_empty():
-		var sources := _text(box, tr("routes.screen.source") % source, "MutedLabel", 11)
+		var sources := _text(details, tr("routes.screen.source") % source, "MutedLabel", 11)
 		sources.name = "RouteSource_" + key
 		sources.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 
 
-## 原料 → 工程 → 製品. The raw materials are what no step of the route makes.
-func _render_path(parent: Control, route: Dictionary, entry: Dictionary) -> void:
-	var made: Array = []
-	for step: Dictionary in route.steps:
-		made.append_array(step.outputs)
-	var raw: Array = []
-	for step: Dictionary in route.steps:
-		for input: Variant in step.inputs:
-			if not input in made and not input in raw:
-				raw.append(input)
-	var flow := HFlowContainer.new()
-	flow.name = "RoutePath_" + str(route.key)
-	flow.add_theme_constant_override("h_separation", 8)
-	parent.add_child(flow)
-	flow.add_child(View.label(Texts.materials(raw), "MutedLabel"))
-	for step: Dictionary in route.steps:
-		flow.add_child(View.label("→", "MutedLabel"))
-		_chip(flow, str(route.key), step)
-	flow.add_child(View.label("→", "MutedLabel"))
-	flow.add_child(View.label(good_name(str(entry.item))))
-
-
-func _chip(parent: Control, route: String, step: Dictionary) -> void:
-	var state := str(step.state)
-	var name_text := Texts.step(str(step.key), "name")
-	if state == "pilot":
-		name_text += " ✓"
-	var button := View.button(parent, name_text + "\n" + tr(Texts.STATES[state]), open_step.bind(step))
-	button.name = "RouteStep_%s_%s" % [route, step.key]
-	button.add_theme_font_size_override("font_size", 12)
-	var style := StyleBoxFlat.new()
-	style.bg_color = TEAL if state == "factory" else CHIP
-	style.border_color = MUTED if state == "untried" else TEAL
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
-	for which in ["normal", "hover", "pressed"]:
-		button.add_theme_stylebox_override(which, style)
-	if state == "factory":
-		for which in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			button.add_theme_color_override(which, ON_TEAL)
-
-
 func _render_table(parent: Control, route: Dictionary) -> void:
-	_text(parent, tr("routes.table.title"), "MutedLabel")
+	var title := _text(parent, tr("routes.records.title"), "MutedLabel")
+	title.name = "RouteRecordsTitle_" + str(route.key)
 	var grid := GridContainer.new()
 	grid.name = "RouteTable_" + str(route.key)
 	grid.columns = 6
@@ -312,7 +523,7 @@ func _render_choice(parent: Control, route: Dictionary, entry: Dictionary) -> vo
 		select.bind(str(entry.work), str(entry.item), str(route.key)))
 	button.name = "RouteSelect_" + str(route.key)
 	button.disabled = chosen
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	if not chosen:
 		button.theme_type_variation = "AccentButton"
 
@@ -340,7 +551,7 @@ func open_record(id: int) -> void:
 	get_tree().change_scene_to_file("res://scenes/research_notebook.tscn")
 
 
-## A step's chip: a working facility is shown on the map, else the step's
+## A band's state box: a working facility is shown on the map, else the step's
 ## experiment screen, else where its facility is or would be.
 func open_step(step: Dictionary) -> void:
 	if str(step.state) != "factory" and step.get("screen") != null:

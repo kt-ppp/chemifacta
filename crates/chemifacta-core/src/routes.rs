@@ -1,9 +1,9 @@
 //! PH3c (docs/design/ph3-routes.md, docs/process/PH3a.md 4): the historical
 //! routes of the goods, as data (`data/process/routes.toml`). Player reference
 //! material: it unlocks nothing and holds no temperature, yield or purity.
-//! PH3e adds what each step's facility takes and makes (estimates at the build
-//! form's defaults), shown as weights with the target scaled to 10. Keys only;
-//! the screens word them.
+//! PH3e/PH3f add what each facility of a route takes and makes in a day, built
+//! at the build form's default size (estimates), shown in tonnes: one band for
+//! the consecutive steps of one facility. Keys only; the screens word them.
 
 use std::{collections::BTreeSet, sync::OnceLock};
 
@@ -147,13 +147,14 @@ pub struct Route {
     pub unverified: Vec<String>,
 }
 
-/// PH3e: what a step's facility takes and makes in a day, kg, built with the
-/// build form's default conditions.
+/// PH3e: what the facility of a band takes and makes in a day, kg, built at
+/// the build form's default size and settings.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
-    pub step: String,
-    /// The one route this recipe is for (None: every route of the step).
+    /// The steps the one facility does, upstream first.
+    pub steps: Vec<String>,
+    /// The one route this recipe is for (None: every route with these steps).
     #[serde(default)]
     pub route: Option<String>,
     /// The day the amounts were computed.
@@ -168,34 +169,28 @@ pub struct Recipe {
     pub fuel: Vec<(String, f64)>,
     #[serde(default)]
     pub outputs: Vec<(String, f64)>,
-    /// Inputs shown without amounts (no facility does the step as the route
+    /// Inputs shown without amounts (no facility does the band as the route
     /// takes it).
     #[serde(default)]
     pub names_only: Vec<String>,
 }
 
-/// An item of a card: its key, and its weight when the target is 10 (None:
-/// the name only).
+/// An item of a card: its key, and the tonnes a day (None: the name only).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CardItem {
     pub key: String,
     pub amount: Option<f64>,
 }
 
-/// One row of a route's recipe: what goes in, what comes out.
+/// One band of a route's recipe: what goes in, what comes out.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Card {
     pub inputs: Vec<CardItem>,
     pub fuel: Vec<CardItem>,
-    /// The product of the route, or what a later step takes.
+    /// The product of the route, or what a later band takes.
     pub targets: Vec<CardItem>,
     pub byproducts: Vec<CardItem>,
 }
-
-/// What the target of a card is scaled to.
-pub const CARD_TARGET: f64 = 10.0;
-/// A scaled weight below this is not shown.
-pub const CARD_SMALLEST: f64 = 0.05;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -273,24 +268,19 @@ impl RouteBook {
         }
         let mut recipes = BTreeSet::new();
         for recipe in &self.recipes {
+            let name = recipe.steps.join("+");
             require(
-                recipes.insert((recipe.step.as_str(), recipe.route.as_deref())),
+                recipes.insert((recipe.steps.clone(), recipe.route.as_deref())),
                 "recipe twice",
-                &recipe.step,
+                &name,
             )?;
-            require(
-                steps.contains(recipe.step.as_str()),
-                "recipe step",
-                &recipe.step,
-            )?;
-            if let Some(route) = &recipe.route {
-                require(
-                    self.route(route)
-                        .is_some_and(|r| r.steps.contains(&recipe.step)),
-                    "recipe route",
-                    route,
-                )?;
-            }
+            // A recipe is of a band of a route.
+            let banded = self
+                .routes
+                .iter()
+                .filter(|r| recipe.route.as_ref().is_none_or(|key| *key == r.key))
+                .any(|r| self.bands(r).iter().any(|b| band_keys(b) == recipe.steps));
+            require(banded, "recipe steps", &name)?;
             let amounts = [&recipe.inputs, &recipe.fuel, &recipe.outputs];
             let positive = amounts
                 .iter()
@@ -300,37 +290,65 @@ impl RouteBook {
             require(
                 positive && (named || (measured && recipe.names_only.is_empty())),
                 "recipe amounts",
-                &recipe.step,
+                &name,
             )?;
         }
-        // A measured step makes what its route or a later step takes.
+        // Every band has its recipe, and makes what its route or a later band
+        // takes.
         for route in &self.routes {
-            for (index, key) in route.steps.iter().enumerate() {
+            for (index, band) in self.bands(route).iter().enumerate() {
+                let name = band_keys(band).join("+");
+                require(
+                    self.recipe(&route.key, &band_keys(band)).is_some(),
+                    "band without recipe",
+                    &name,
+                )?;
                 let card = self.card(route, index);
-                require(!card.targets.is_empty(), "card without target", key)?;
+                require(!card.targets.is_empty(), "card without target", &name)?;
             }
         }
         Ok(())
     }
 
-    /// The recipe of a step in a route: the route's own, else the step's.
-    pub fn recipe(&self, route: &str, step: &str) -> Option<&Recipe> {
+    /// The bands of a route: the consecutive steps of one facility together.
+    pub fn bands<'a>(&'a self, route: &'a Route) -> Vec<Vec<&'a RouteStep>> {
+        let mut bands: Vec<Vec<&RouteStep>> = Vec::new();
+        for step in self.steps_of(route) {
+            match bands.last_mut() {
+                Some(band) if band[0].facility == step.facility => band.push(step),
+                _ => bands.push(vec![step]),
+            }
+        }
+        bands
+    }
+
+    /// The recipe of a band in a route: the route's own, else the band's.
+    pub fn recipe<S: AsRef<str>>(&self, route: &str, steps: &[S]) -> Option<&Recipe> {
         let of = |wanted: Option<&str>| {
-            self.recipes
-                .iter()
-                .find(|r| r.step == step && r.route.as_deref() == wanted)
+            self.recipes.iter().find(|r| {
+                r.route.as_deref() == wanted
+                    && r.steps
+                        .iter()
+                        .map(String::as_str)
+                        .eq(steps.iter().map(AsRef::as_ref))
+            })
         };
         of(Some(route)).or_else(|| of(None))
     }
 
-    /// What the steps after `index` of a route take.
-    fn taken_later(&self, route: &Route, index: usize) -> BTreeSet<&str> {
+    /// What the bands after `index` of a route take.
+    fn taken_later<'a>(
+        &'a self,
+        route: &'a Route,
+        bands: &[Vec<&'a RouteStep>],
+        index: usize,
+    ) -> BTreeSet<&'a str> {
         let mut taken = BTreeSet::new();
-        for key in route.steps.iter().skip(index + 1) {
-            if let Some(step) = self.step(key) {
+        for band in bands.iter().skip(index + 1) {
+            for step in band {
                 taken.extend(step.inputs.iter().map(String::as_str));
             }
-            if let Some(recipe) = self.recipe(&route.key, key) {
+            if let Some(recipe) = self.recipe(&route.key, &band_keys(band)) {
                 let used = recipe.inputs.iter().chain(&recipe.fuel);
                 taken.extend(used.map(|(item, _)| item.as_str()));
                 taken.extend(recipe.names_only.iter().map(String::as_str));
@@ -339,10 +357,10 @@ impl RouteBook {
         taken
     }
 
-    /// PH3e: the row of step `index` of a route. The target (what a later step
-    /// takes, else the route's product) is scaled to 10. Water is listed only
-    /// for a step that takes it as an ingredient, and only when there is at
-    /// least half as much as the target.
+    /// PH3f: band `index` of a route (a route without a facility has one: its
+    /// materials). The targets are what a later band takes, or the route's
+    /// product. Water is listed only for a band that takes it as an
+    /// ingredient, and only when it weighs at least half of what is made.
     pub fn card(&self, route: &Route, index: usize) -> Card {
         let named = |key: &String| CardItem {
             key: key.clone(),
@@ -356,52 +374,57 @@ impl RouteBook {
                 ..Card::default()
             };
         }
-        let Some(step) = route.steps.get(index).and_then(|k| self.step(k)) else {
+        let bands = self.bands(route);
+        let Some(band) = bands.get(index) else {
             return Card::default();
         };
-        let taken = self.taken_later(route, index);
+        let taken = self.taken_later(route, &bands, index);
         let wanted = |item: &str| taken.contains(item) || item == route.product;
-        let recipe = self.recipe(&route.key, &step.key);
-        let Some(recipe) = recipe.filter(|r| r.names_only.is_empty()) else {
-            let inputs = recipe.map_or(&step.inputs, |r| &r.names_only);
+        let Some(recipe) = self.recipe(&route.key, &band_keys(band)) else {
+            return Card::default();
+        };
+        if !recipe.names_only.is_empty() {
+            let outputs = band.last().map(|s| s.outputs.as_slice()).unwrap_or(&[]);
             let (mut targets, mut byproducts): (Vec<_>, Vec<_>) =
-                step.outputs.iter().partition(|k| wanted(k));
+                outputs.iter().partition(|k| wanted(k));
             // A step made only to be worked on again (the purified brine).
             if targets.is_empty() {
                 std::mem::swap(&mut targets, &mut byproducts);
             }
             return Card {
-                inputs: inputs.iter().filter(|k| *k != "air").map(named).collect(),
+                inputs: recipe
+                    .names_only
+                    .iter()
+                    .filter(|k| *k != "air")
+                    .map(named)
+                    .collect(),
                 fuel: Vec::new(),
                 targets: targets.into_iter().map(named).collect(),
                 byproducts: byproducts.into_iter().map(named).collect(),
             };
-        };
-        // The first output the route goes on with sets the scale.
-        let Some((target, made)) = recipe.outputs.iter().find(|(k, _)| wanted(k)) else {
-            return Card::default();
-        };
-        let scale = CARD_TARGET / made;
-        let scaled = |list: &[(String, f64)]| {
+        }
+        let target_kg = recipe
+            .outputs
+            .iter()
+            .filter(|(k, _)| wanted(k))
+            .map(|(_, kg)| *kg)
+            .fold(0.0, f64::max);
+        let takes_water = band.iter().any(|s| s.inputs.iter().any(|i| i == "water"));
+        let items = |list: &[(String, f64)]| {
             list.iter()
-                .map(|(key, kg)| (key, kg * scale))
-                .filter(|(key, v)| {
-                    *v >= CARD_SMALLEST
-                        && (*key != "water"
-                            || (step.inputs.contains(key) && *v >= CARD_TARGET / 2.0))
-                })
-                .map(|(key, v)| CardItem {
+                .filter(|(key, kg)| key != "water" || (takes_water && *kg >= target_kg / 2.0))
+                .map(|(key, kg)| CardItem {
                     key: key.clone(),
-                    amount: Some(v),
+                    amount: Some(kg / 1000.0),
                 })
                 .collect::<Vec<_>>()
         };
-        let (targets, byproducts) = scaled(&recipe.outputs)
+        let (targets, byproducts) = items(&recipe.outputs)
             .into_iter()
-            .partition(|item| item.key == *target);
+            .partition(|item| wanted(&item.key));
         Card {
-            inputs: scaled(&recipe.inputs),
-            fuel: scaled(&recipe.fuel),
+            inputs: items(&recipe.inputs),
+            fuel: items(&recipe.fuel),
             targets,
             byproducts,
         }
@@ -426,11 +449,21 @@ impl RouteBook {
     }
 }
 
-/// A card's weight as written: a whole number, one decimal below 1.
-pub fn card_amount(value: f64) -> String {
-    if (value * 10.0).round() < 10.0 {
-        format!("{value:.1}")
+/// The step keys of a band.
+pub fn band_keys<'a>(band: &[&'a RouteStep]) -> Vec<&'a str> {
+    band.iter().map(|s| s.key.as_str()).collect()
+}
+
+/// A card's tonnes a day as written: a whole number or one decimal from 1,
+/// two decimals below 1 (the first significant digit when both would be 0).
+pub fn card_amount(tonnes: f64) -> String {
+    if (tonnes * 100.0).round() >= 100.0 {
+        let one = format!("{tonnes:.1}");
+        one.strip_suffix(".0").unwrap_or(&one).to_owned()
+    } else if (tonnes * 100.0).round() >= 1.0 || tonnes <= 0.0 {
+        format!("{tonnes:.2}")
     } else {
-        format!("{value:.0}")
+        let decimals = (-tonnes.log10()).ceil() as usize;
+        format!("{tonnes:.decimals$}")
     }
 }

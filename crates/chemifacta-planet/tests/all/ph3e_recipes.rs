@@ -1,9 +1,11 @@
-//! PH3e (docs/design/ph3e-recipe-cards.md 1): what each step's facility takes
-//! and makes in a day, built with the build form's defaults
-//! (game/scripts/works_panel.gd), against the [[recipes]] of
+//! PH3e/PH3f (docs/design/ph3e-recipe-cards.md): what each band's facility
+//! takes and makes in a day, built at the build form's default size and
+//! settings (game/scripts/works_panel.gd, location_study.gd), against the
+//! [[recipes]] of
 //! data/process/routes.toml. A written weight more than 5 % off fails.
 //! `cargo test -p chemifacta-planet --test all ph3e_recipes:: -- --nocapture`
 //! prints what was measured.
+use chemifacta_core::ammonia_recovery::{ContactorDesign, RecoveryConditions};
 use chemifacta_core::anode;
 use chemifacta_core::electro::copper_refining::{AnodeGradeName, lots as cr};
 use chemifacta_core::metallurgy::{
@@ -85,18 +87,22 @@ fn lot_stock(lot: &Lot) -> Stock {
 }
 
 /// The recipes this file measures (step, route).
-const MEASURED: usize = 39;
+const MEASURED: usize = 47;
 
 type Weights<'a> = &'a [(&'a str, f64)];
 
-/// The measured day of `step` against its recipe: the same items, each within
-/// 5 %.
-fn check(step: &str, route: Option<&str>, inputs: Weights, fuel: Weights, outputs: Weights) {
+/// The measured day of the facility of `steps` against its recipe: the same
+/// items, each within 5 %.
+fn check(steps: &[&str], route: Option<&str>, inputs: Weights, fuel: Weights, outputs: Weights) {
+    let step = steps.join("+");
     println!("== {step} {route:?}\n  in {inputs:?}\n  fuel {fuel:?}\n  out {outputs:?}");
+    if std::env::var_os("PH3E_PRINT").is_some() {
+        return;
+    }
     let recipe = RouteBook::bundled()
         .recipes
         .iter()
-        .find(|r| r.step == step && r.route.as_deref() == route)
+        .find(|r| r.steps == steps && r.route.as_deref() == route)
         .unwrap_or_else(|| panic!("no recipe for {step} {route:?}"));
     for (part, written, measured) in [
         ("inputs", &recipe.inputs, inputs),
@@ -473,7 +479,7 @@ fn measured_solid_fuels_and_kilns() {
     s.days(3);
     let r = s.record(charcoal);
     check(
-        "wood_carbonize",
+        &["wood_carbonize"],
         None,
         &[("wood", r.input_kg)],
         &[],
@@ -481,7 +487,7 @@ fn measured_solid_fuels_and_kilns() {
     );
     let r = s.record(coke);
     check(
-        "coke",
+        &["coke"],
         None,
         &[("coal", r.input_kg)],
         &[],
@@ -493,7 +499,7 @@ fn measured_solid_fuels_and_kilns() {
     );
     let r = s.record(lime);
     check(
-        "limestone_burn",
+        &["limestone_burn"],
         None,
         &[("limestone", r.input_kg)],
         &[("coal", r.kiln.as_ref().unwrap().fuel_kg)],
@@ -502,7 +508,7 @@ fn measured_solid_fuels_and_kilns() {
     for (step, id) in [("glass_melt", glass), ("glass_melt_regenerative", regen)] {
         let r = s.record(id);
         check(
-            step,
+            &[step],
             None,
             &[
                 ("river_sand", 0.62 * r.input_kg),
@@ -517,7 +523,7 @@ fn measured_solid_fuels_and_kilns() {
         let r = s.record(id);
         let f = r.furnace.as_ref().unwrap();
         check(
-            step,
+            &[step],
             None,
             &[("hematite", r.input_kg), ("limestone", f.limestone_kg)],
             &[(fuel, f.fuel_kg)],
@@ -581,7 +587,7 @@ fn measured_lead_and_electrolytic_copper() {
     let r = s.record(reverb);
     let l = r.lead_reverberatory.as_ref().unwrap();
     check(
-        "lead_reverb",
+        &["lead_reverb"],
         None,
         &[("lead_ore", l.ore_kg)],
         &[("coal", l.coal_kg)],
@@ -590,7 +596,7 @@ fn measured_lead_and_electrolytic_copper() {
     let r = s.record(blast);
     let l = r.lead_blast.as_ref().unwrap();
     check(
-        "lead_blast",
+        &["lead_blast"],
         None,
         &[
             ("lead_ore", l.ore_kg),
@@ -603,6 +609,7 @@ fn measured_lead_and_electrolytic_copper() {
 
     let mut s = Site::in_region(3);
     coal_lot(&mut s, 200_000.0);
+    s.power(150);
     s.power(150);
     s.item(
         works::ANODE_COPPER,
@@ -622,8 +629,9 @@ fn measured_lead_and_electrolytic_copper() {
     s.days(5);
     let r = s.record(electrolytic);
     let x = r.electrolytic.as_ref().unwrap();
+    assert!(x.limit.is_none(), "{:?}", x.limit);
     check(
-        "copper_refine",
+        &["copper_refine"],
         None,
         &[
             ("anode_copper", x.anode_kg - x.anode_returned_kg),
@@ -662,7 +670,7 @@ fn measured_copper_works() {
     let r = s.record(smelter);
     let c = r.copper_smelter.as_ref().unwrap();
     check(
-        "copper_roast_smelt",
+        &["copper_roast_smelt"],
         None,
         &[
             ("copper_ore", c.ore_kg),
@@ -715,7 +723,7 @@ fn measured_copper_works() {
     let r = s.record(wet);
     let w = r.wet_copper.as_ref().unwrap();
     check(
-        "copper_wet",
+        &["copper_wet"],
         None,
         &[
             ("oxide_copper_ore", w.ore_kg),
@@ -732,7 +740,7 @@ fn measured_copper_works() {
     let r = s.record(fire);
     let f = r.fire_refinery.as_ref().unwrap();
     check(
-        "copper_fire",
+        &["copper_fire"],
         None,
         &[("cement_copper", f.charge_kg), ("charcoal", f.charcoal_kg)],
         &[("coal", f.coal_kg)],
@@ -807,7 +815,7 @@ fn measured_chemicals() {
     let r = s.record(sp);
     let x = r.superphosphate.as_ref().unwrap();
     check(
-        "superphosphate",
+        &["superphosphate"],
         None,
         &[("phosphate", x.feed_kg), ("sulfuric_acid", x.acid_kg)],
         &[],
@@ -816,7 +824,7 @@ fn measured_chemicals() {
     let r = s.record(am);
     let x = r.ammonium_sulfate.as_ref().unwrap();
     check(
-        "ammonium_sulfate",
+        &["ammonium_sulfate"],
         None,
         &[
             ("ammonia_liquor", x.liquor_kg),
@@ -830,7 +838,7 @@ fn measured_chemicals() {
     let x = r.tar_distillery.as_ref().unwrap();
     let out = |key: &str| kg(&r.outputs_kg, key);
     check(
-        "tar_distill",
+        &["tar_distill"],
         None,
         &[("coal_tar", x.tar_kg)],
         &[],
@@ -895,7 +903,7 @@ fn measured_resins_and_dyes() {
     let r = s.record(formalin);
     let x = r.resin.as_ref().unwrap();
     check(
-        "formalin",
+        &["formalin"],
         None,
         &[("methanol", x.feed_kg)],
         &[("coal", x.coal_kg)],
@@ -904,7 +912,7 @@ fn measured_resins_and_dyes() {
     let r = s.record(tar_phenol);
     let x = r.resin.as_ref().unwrap();
     check(
-        "tar_phenol",
+        &["tar_phenol"],
         None,
         &[
             ("tar_middle_oil", x.feed_kg),
@@ -920,7 +928,7 @@ fn measured_resins_and_dyes() {
     let r = s.record(synth);
     let x = r.resin.as_ref().unwrap();
     check(
-        "synth_phenol",
+        &["synth_phenol"],
         None,
         &[
             (
@@ -950,7 +958,7 @@ fn measured_resins_and_dyes() {
     let r = s.record(phenolic);
     let x = r.resin.as_ref().unwrap();
     check(
-        "phenolic_cure",
+        &["phenolic_cure"],
         None,
         &[
             ("phenol", x.feed_kg),
@@ -1005,7 +1013,7 @@ fn measured_resins_and_dyes() {
     let x = r.resin.as_ref().unwrap();
     let out = |key: &str| kg(&r.outputs_kg, key);
     check(
-        "wood_distill",
+        &["wood_distill"],
         None,
         &[("wood", x.feed_kg)],
         &[("coal", x.coal_kg)],
@@ -1019,7 +1027,7 @@ fn measured_resins_and_dyes() {
     let r = s.record(alizarin);
     let x = r.alizarin.as_ref().unwrap();
     check(
-        "alizarin_synth",
+        &["alizarin_synth"],
         None,
         &[
             ("crude_anthracene", x.crude_anthracene_kg),
@@ -1040,7 +1048,7 @@ fn measured_resins_and_dyes() {
     let r = s.record(rubber);
     let x = r.rubber.as_ref().unwrap();
     check(
-        "rubber_cure",
+        &["rubber_cure"],
         None,
         &[("crude_rubber", x.crude_kg), ("sulfur", x.sulphur_kg)],
         &[("coal", x.coal_kg)],
@@ -1111,7 +1119,7 @@ fn measured_ferm() {
     let r = s.record(starch);
     let x = r.ferm.as_ref().unwrap();
     check(
-        "starch",
+        &["starch"],
         None,
         &[("tuber", x.feed_kg), ("water", x.water_t * 1000.0)],
         &[("coal", x.coal_kg)],
@@ -1130,7 +1138,7 @@ fn measured_ferm() {
     let r = s.record(glue);
     let x = r.ferm.as_ref().unwrap();
     check(
-        "glue_boil",
+        &["glue_boil"],
         None,
         &[
             ("hide_pieces", x.feed_kg),
@@ -1156,7 +1164,7 @@ fn measured_ferm() {
     let r = s.record(salted);
     let x = r.ferm.as_ref().unwrap();
     check(
-        "preserve_salt",
+        &["preserve_salt"],
         None,
         &[("tuber", x.feed_kg), ("salt", kg(&x.used_kg, "salt"))],
         &[],
@@ -1191,7 +1199,7 @@ fn measured_ferm() {
     let r = s.record(pickled);
     let x = r.ferm.as_ref().unwrap();
     check(
-        "preserve_vinegar",
+        &["preserve_vinegar"],
         None,
         &[
             ("tuber", x.feed_kg),
@@ -1246,7 +1254,7 @@ fn measured_nitric_and_aluminium() {
     let r = s.record(retort);
     let x = r.nitric.as_ref().unwrap();
     check(
-        "nitric_retort",
+        &["nitric_retort"],
         None,
         &[
             ("nitratine", x.nitre_kg),
@@ -1268,7 +1276,7 @@ fn measured_nitric_and_aluminium() {
     let r = s.record(oxidation);
     let x = r.nitric.as_ref().unwrap();
     check(
-        "ammonia_oxidize",
+        &["ammonia_oxidize"],
         None,
         &[("liquid_ammonia", x.liquid_ammonia_kg)],
         &[],
@@ -1277,6 +1285,9 @@ fn measured_nitric_and_aluminium() {
 
     // Aluminium: region 3's bauxite; the rest the merchants' or sent in.
     let mut s = site_with_power();
+    for _ in 0..3 {
+        s.power(150);
+    }
     s.mine(Mineral::Bauxite, 30_000_000);
     s.days(10);
     s.acid(100_000.0);
@@ -1347,7 +1358,7 @@ fn measured_nitric_and_aluminium() {
     let r = s.record(bayer);
     let x = r.ferm.as_ref().unwrap();
     check(
-        "bayer",
+        &["bayer"],
         None,
         &[
             ("bauxite", x.feed_kg),
@@ -1359,7 +1370,7 @@ fn measured_nitric_and_aluminium() {
     let r = s.record(anodes);
     let x = r.ferm.as_ref().unwrap();
     check(
-        "anode",
+        &["anode"],
         None,
         &[("petroleum_coke", x.feed_kg), ("pitch", went(x, "pitch"))],
         &[("coal", x.coal_kg)],
@@ -1368,7 +1379,7 @@ fn measured_nitric_and_aluminium() {
     let r = s.record(cryolite);
     let x = r.ferm.as_ref().unwrap();
     check(
-        "fluoride",
+        &["fluoride"],
         None,
         &[
             ("fluorspar", x.feed_kg),
@@ -1381,8 +1392,9 @@ fn measured_nitric_and_aluminium() {
     );
     let r = s.record(potline);
     let x = r.ferm.as_ref().unwrap();
+    assert!(x.limit.is_none(), "{:?}", x.limit);
     check(
-        "al_electrolysis",
+        &["al_electrolysis"],
         None,
         &[
             ("alumina", went(x, "alumina")),
@@ -1418,7 +1430,7 @@ fn measured_petroleum() {
     step(&mut world, &chains);
     let r = record(&world, 2, plant);
     check(
-        "petroleum_refine",
+        &["petroleum_refine"],
         None,
         &[
             ("crude_oil", r.crude_kg),
@@ -1481,7 +1493,7 @@ fn measured_petroleum() {
     assert_eq!(w.reason, None, "{:?}", w.reason);
     let r = w.last.unwrap().shale_retort.unwrap();
     check(
-        "shale_retort",
+        &["shale_retort"],
         None,
         &[("oil_shale", r.rock_kg)],
         &[("coal", r.coal_kg)],
@@ -1495,9 +1507,9 @@ fn measured_petroleum() {
         world.region(HOME_REGION).unwrap().industry().works_store()[works::SHALE_CRUDE].clone();
     let mut s = Site::in_region(3);
     s.item(works::SHALE_CRUDE, &crude);
-    s.acid(5_000.0);
+    s.acid(50_000.0);
     let e = ElementTable::builtin().unwrap();
-    let liquor = chemifacta_core::bayer::make_liquor(500.0, 1_000.0, &e).unwrap();
+    let liquor = chemifacta_core::bayer::make_liquor(5_000.0, 10_000.0, &e).unwrap();
     s.item(works::CAUSTIC_LIQUOR, &liquor);
     coal_lot(&mut s, 100_000.0);
     let plant = s
@@ -1505,7 +1517,7 @@ fn measured_petroleum() {
         .build_refinery_in(
             &s.region,
             s.pos,
-            2_000_000,
+            10_000_000,
             &refinery_input(CrudeSource::RetortOil),
             &mut s.economy,
             LedgerRegion::HOME,
@@ -1516,7 +1528,7 @@ fn measured_petroleum() {
     assert_eq!(plant.reason, None, "{:?}", plant.reason);
     let r = plant.last.as_ref().unwrap().refinery.clone().unwrap();
     check(
-        "petroleum_refine",
+        &["petroleum_refine"],
         Some("lamp_shale"),
         &[
             ("shale_crude_oil", r.crude_kg),
@@ -1531,7 +1543,9 @@ fn measured_petroleum() {
 #[test]
 fn measured_factories() {
     let s = Site::in_region(1);
-    let quote = |design: FactoryDesign| {
+    // The saltworks starts at a quarter (location_study.gd
+    // SALTWORKS_FIRST_FACTOR), the lead chamber and soda works at 1.
+    let quote = |design: FactoryDesign, factor: f64| {
         s.industry
             .site_candidates(&s.region)
             .unwrap()
@@ -1543,7 +1557,7 @@ fn measured_factories() {
                         candidate,
                         design.clone(),
                         FactorySize::Pilot,
-                        1.0,
+                        factor,
                         None,
                         Some(MerchantPrices::with_import_freight(10.026).unwrap()),
                     )
@@ -1559,20 +1573,24 @@ fn measured_factories() {
             .map(|f| kg_of(&f.daily_stock))
             .sum::<f64>()
     };
-    let q = quote(FactoryDesign::Saltworks(SaltworksConditions::traditional()));
+    let q = quote(
+        FactoryDesign::Saltworks(SaltworksConditions::traditional()),
+        0.25,
+    );
     check(
-        "salt_evaporate",
+        &["salt_evaporate"],
         None,
         &[("brine", feed(&q, "saltworks-brine:feed"))],
         &[("coal", feed(&q, "saltworks-pans:fuel"))],
         &[("salt", q.product_kg_per_day)],
     );
-    let q = quote(FactoryDesign::LeadChamber(
-        LeadChamberPilotConditions::default(),
-    ));
+    let q = quote(
+        FactoryDesign::LeadChamber(LeadChamberPilotConditions::default()),
+        1.0,
+    );
     let pot_acid = feed(&q, "nitre-pot-acid:feed");
     check(
-        "lead_chamber",
+        &["lead_chamber"],
         None,
         &[
             ("sulfur", feed(&q, "sulfur-feed:feed")),
@@ -1584,5 +1602,394 @@ fn measured_factories() {
             "sulfuric_acid",
             kg_of(&q.outputs["product-acid"]) - pot_acid,
         )],
+    );
+}
+
+#[test]
+fn measured_soda_works() {
+    use chemifacta_core::brine_purification::PurificationSettings;
+    use chemifacta_process::soda::{SodaRoute, SodaSettings};
+    // Region 1, where the institute starts: the location study's quote at the
+    // default design factor, recovery apparatus and brine purification.
+    let s = Site::in_region(1);
+    let quote = |route: SodaRoute| {
+        let mut settings = SodaSettings::default();
+        let tower = || Some(ContactorDesign::SieveTray);
+        let mut recovery = RecoveryConditions {
+            contactor: tower(),
+            ..Default::default()
+        };
+        recovery.absorber.contactor = tower();
+        settings.ammonia_recovery_conditions = Some(recovery);
+        if route == SodaRoute::Solvay {
+            let form = PurificationSettings {
+                lime_stoichiometric_ratio: 1.05,
+                soda_stoichiometric_ratio: 1.05,
+                settling_time_s: 21600.0,
+                ..PurificationSettings::bundled().unwrap()
+            };
+            s.industry
+                .apply_purification(&s.region, route, &mut settings, Some(form))
+                .unwrap();
+        }
+        s.industry
+            .site_candidates(&s.region)
+            .unwrap()
+            .into_iter()
+            .find_map(|(candidate, _)| {
+                s.industry
+                    .quote_build_design(
+                        &s.region,
+                        candidate,
+                        FactoryDesign::Soda {
+                            route,
+                            settings: Box::new(settings.clone()),
+                        },
+                        FactorySize::Pilot,
+                        1.0,
+                        None,
+                        Some(MerchantPrices::with_import_freight(10.026).unwrap()),
+                    )
+                    .ok()
+            })
+            .expect("a site for the soda works")
+    };
+    let feed = |q: &FactoryQuote, ports: &[&str]| {
+        ports
+            .iter()
+            .map(|port| {
+                let found: Vec<_> = q.feeds.iter().filter(|f| f.port == *port).collect();
+                assert!(!found.is_empty(), "no feed {port}");
+                found
+                    .iter()
+                    .map(|f| f.daily_stock.total().unwrap().0 as f64 / 1e9)
+                    .sum::<f64>()
+            })
+            .sum::<f64>()
+    };
+    let product = |q: &FactoryQuote| q.outputs["product"].total().unwrap().0 as f64 / 1e9;
+    let q = quote(SodaRoute::Leblanc);
+    // The captured acid is 0 by default: the chloride goes up the chimney.
+    check(
+        &["hcl_saltcake", "black_ash"],
+        None,
+        &[
+            ("salt", feed(&q, &["salt-intake:feed"])),
+            ("sulfuric_acid", feed(&q, &["sulfuric-acid-intake:feed"])),
+            ("limestone", feed(&q, &["limestone-intake:feed"])),
+            ("coal", feed(&q, &["reducing-carbon-intake:feed"])),
+        ],
+        &[(
+            "coal",
+            feed(
+                &q,
+                &[
+                    "salt-cake-furnace:fuel",
+                    "black-ash-furnace:fuel",
+                    "evaporator:fuel",
+                ],
+            ),
+        )],
+        &[("soda_ash", product(&q))],
+    );
+    let q = quote(SodaRoute::Solvay);
+    check(
+        &["ammonia_soda", "ammonia_recover"],
+        None,
+        &[
+            (
+                "brine",
+                feed(&q, &["raw-brine-intake:feed", "brine-water-intake:feed"]),
+            ),
+            ("ammonia_gas", feed(&q, &["ammonia-makeup:feed"])),
+            ("limestone", feed(&q, &["limestone-intake:feed"])),
+        ],
+        &[(
+            "coal",
+            feed(
+                &q,
+                &[
+                    "bicarbonate-kiln:fuel",
+                    "lime-kiln:fuel",
+                    "ammonia-stripper:fuel",
+                ],
+            ),
+        )],
+        &[("soda_ash", product(&q))],
+    );
+}
+
+/// Kilograms of a cargo in the depot.
+fn depot_kg(s: &Site, cargo: &str) -> f64 {
+    s.industry
+        .depot()
+        .get(cargo)
+        .map_or(0.0, |x| x.total().unwrap().0 as f64 / 1e9)
+}
+
+#[test]
+fn measured_soap() {
+    use chemifacta_economy::Feedstock;
+    use works::{KilnFuel, SoapInput};
+    // Fat, lime, soda ash and salt sent in; wood cut nearby (the form's fuel).
+    let mut s = Site::in_region(3);
+    let forest = s.forest();
+    s.works(WorksKind::LoggingCamp, 20_000_000, None, None, None, forest);
+    s.days(5);
+    let day = s.industry.day();
+    for fat in [Feedstock::Tallow, Feedstock::CoconutOil] {
+        s.industry
+            .receive_feedstock(fat, ug(3_000.0).0, day)
+            .unwrap();
+    }
+    let lime = Lot::new(
+        "material.quicklime",
+        "ph3e-lime",
+        vec![Component::Chemical {
+            record: "species.legacy_024".into(),
+            formula: "CaO".into(),
+            phase: "s".into(),
+            mol: 100_000.0,
+        }],
+    );
+    s.item(works::QUICKLIME, &lime);
+    s.soda_ash(5_000.0);
+    let salt = Stock::new([(Chemical::new("NaCl", Phase::Solid).unwrap(), ug(5_000.0))]).unwrap();
+    s.industry.receive_interregion("salt", &salt).unwrap();
+    let held = |s: &Site| {
+        [
+            s.industry.works_item_kg(works::TALLOW).unwrap(),
+            s.industry.works_item_kg(works::COCONUT_OIL).unwrap(),
+            depot_kg(s, "soda_ash"),
+            s.industry.works_item_kg(works::QUICKLIME).unwrap(),
+            depot_kg(s, "salt"),
+        ]
+    };
+    let before = held(&s);
+    let soap = s
+        .industry
+        .build_soap_works_in(
+            &s.region,
+            s.pos,
+            SoapInput {
+                batch_fat_grams: 1_360_000,
+                tallow_percent: 60,
+                fuel: KilnFuel::Wood,
+            },
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    // One batch of 4 days; a day is a quarter of it.
+    let (mut days, mut wood_kg, mut made) = (0.0, 0.0, None);
+    for _ in 0..4 {
+        s.days(1);
+        let r = s.record(soap);
+        let x = r.soap.clone().unwrap();
+        days += 1.0;
+        wood_kg += x.fuel_kg;
+        if x.batch_complete {
+            made = Some((days, x, r.outputs_kg.clone()));
+        }
+    }
+    let (days, x, outputs) = made.expect("a finished batch");
+    assert_eq!(days, 4.0);
+    let after = held(&s);
+    let used = |i: usize| (before[i] - after[i]) / days;
+    check(
+        &["causticize", "saponify"],
+        None,
+        &[
+            ("tallow", used(0)),
+            ("coconut_oil", used(1)),
+            ("soda_ash", used(2)),
+            ("quicklime", used(3)),
+            ("salt", used(4)),
+        ],
+        &[("wood", wood_kg / days)],
+        &[
+            ("soap", x.soap_kg / days),
+            ("mud_scum", kg(&outputs, "mud_scum") / days),
+        ],
+    );
+}
+
+#[test]
+fn measured_chlor_alkali_and_ammonia() {
+    use chemifacta_core::electro::FARADAY_C_PER_MOL;
+    use chemifacta_core::electro::chlor_alkali::{AnodeMaterial, works::cell_current_a};
+    use chemifacta_economy::regional::works::{
+        AmmoniaWorksInput, CausticFinish, ChlorAlkaliInput, ChlorAlkaliSettings, CompressorDrive,
+        HydrogenSource, cell_house_plan,
+    };
+    // The form's cell house: 27 magnetite cells drawn at 1.5 mol/L, the liquor
+    // not boiled down, the bleaching chamber that takes a day's powder.
+    let input = ChlorAlkaliInput {
+        cells: 27,
+        anode: AnodeMaterial::Magnetite,
+        draw_centimol_per_l: 150,
+        finish: CausticFinish::Liquor,
+    };
+    let plan = cell_house_plan(input.anode, input.draw_mol_per_l(), input.finish).unwrap();
+    let faradays = |hours: f64| {
+        f64::from(input.cells) * cell_current_a().unwrap() * hours * 3600.0 / FARADAY_C_PER_MOL
+    };
+    let floor = (plan.bleach_kg * faradays(24.0) / 1000.0
+        * ChlorAlkaliSettings::bundled()
+            .unwrap()
+            .chamber
+            .floor_m2_per_t_bleach_per_day)
+        .ceil() as u32;
+    let mut s = site_with_power();
+    let salt = Stock::new([(Chemical::new("NaCl", Phase::Solid).unwrap(), ug(100_000.0))]).unwrap();
+    s.industry.receive_interregion("salt", &salt).unwrap();
+    let lime = Lot::new(
+        "material.quicklime",
+        "ph3e-lime",
+        vec![Component::Chemical {
+            record: "species.legacy_024".into(),
+            formula: "CaO".into(),
+            phase: "s".into(),
+            mol: 100_000.0,
+        }],
+    );
+    s.item(works::QUICKLIME, &lime);
+    let at = s.pos;
+    let cells = s
+        .industry
+        .build_chlor_alkali_works_in(&s.region, at, input, &mut s.economy, LedgerRegion::HOME)
+        .unwrap();
+    s.industry
+        .add_bleach_chamber(cells, floor, &mut s.economy, LedgerRegion::HOME)
+        .unwrap();
+    s.days(3);
+    let r = s.record(cells);
+    let c = r.chlor_alkali.clone().unwrap();
+    assert!(c.limit.is_none(), "{c:?}");
+    let salt_in = &[
+        ("salt", c.salt_kg),
+        ("water", c.water_t * 1000.0),
+        ("quicklime", c.quicklime_kg),
+    ];
+    let made = &[
+        ("caustic_liquor", kg(&r.outputs_kg, "caustic_liquor")),
+        ("bleaching_powder", c.bleach_kg),
+    ];
+    check(&["salt_electrolysis", "bleach"], None, salt_in, &[], made);
+    // With an ammonia works next to them the hydrogen (half a mole a faraday)
+    // is kept, not sent up the pipe.
+    let hydrogen = faradays(c.hours) * 0.5 * 0.002_016;
+    check(
+        &["salt_electrolysis", "hydrogen_electro"],
+        None,
+        salt_in,
+        &[],
+        &[("hydrogen", hydrogen), made[0], made[1]],
+    );
+
+    // The ammonia works at its form's defaults (20 kg a day, 200 atm, 500 C,
+    // a steam drive) beside cells enough to feed it.
+    let mut s = site_with_power();
+    s.industry.receive_interregion("salt", &salt).unwrap();
+    s.item(works::QUICKLIME, &lime);
+    s.soda_ash(1_000.0);
+    let at = s.pos;
+    let cells = s
+        .industry
+        .build_chlor_alkali_works_in(
+            &s.region,
+            at,
+            ChlorAlkaliInput {
+                cells: 150,
+                ..input
+            },
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    s.industry
+        .add_bleach_chamber(cells, 6 * floor, &mut s.economy, LedgerRegion::HOME)
+        .unwrap();
+    let nh3 = |source| AmmoniaWorksInput {
+        pressure_atm: 200,
+        bed_c: 500,
+        drive: CompressorDrive::Steam,
+        source,
+        nitrogen_source: Default::default(),
+    };
+    let plant = s
+        .industry
+        .build_ammonia_works_in(
+            &s.region,
+            at,
+            20_000,
+            nh3(HydrogenSource::Electrolysis),
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    s.days(3);
+    let r = s.record(plant);
+    let x = r.ammonia.clone().unwrap();
+    assert!(x.limit.is_none(), "{x:?}");
+    for steps in [&["ammonia_synth"], &["ammonia_synth_electrolysis"]] {
+        check(
+            steps,
+            None,
+            &[("hydrogen", x.hydrogen_kg)],
+            &[("coal", x.coal_kg)],
+            &[
+                ("liquid_ammonia", x.ammonia_kg),
+                ("ammonia_liquor", x.ammonia_water_kg),
+            ],
+        );
+    }
+
+    // On coal: coke from its ovens, its soda ash and quicklime.
+    let mut s = Site::in_region(3);
+    s.mine(Mineral::Coal, 30_000_000);
+    s.days(5);
+    coal_lot(&mut s, 200_000.0);
+    s.soda_ash(2_000.0);
+    s.item(works::QUICKLIME, &lime);
+    let at = s.pos;
+    s.works(WorksKind::CokeOvens, 2_000_000, None, None, None, at);
+    s.days(10);
+    let plant = s
+        .industry
+        .build_ammonia_works_in(
+            &s.region,
+            at,
+            20_000,
+            nh3(HydrogenSource::Coal),
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    let mut x = None;
+    for _ in 0..12 {
+        s.days(1);
+        let w = &s.industry.works()[&plant];
+        if w.reason.is_none()
+            && let Some(a) = w.last.as_ref().and_then(|r| r.ammonia.clone())
+            && a.limit.is_none()
+        {
+            x = Some(a);
+            break;
+        }
+    }
+    let x = x.expect("a full day of the coal works");
+    let gas = x.coal_gas.clone().unwrap();
+    check(
+        &["syngas_coal", "ammonia_synth_coal"],
+        None,
+        &[
+            ("coke", gas.coke_kg),
+            ("water", x.water_t * 1000.0),
+            ("soda_ash", gas.soda_ash_kg),
+            ("quicklime", gas.quicklime_kg),
+        ],
+        &[("coal", x.coal_kg)],
+        &[("liquid_ammonia", x.ammonia_kg)],
     );
 }
