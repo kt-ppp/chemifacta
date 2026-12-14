@@ -49,6 +49,8 @@ needs = "WorksPanel"      # これが出ていない間は
 via = "MapMode_resources" # こちらに枠だけを出す（吹き出しなし）
 ```
 
+TUT2 から、吹き出しの手順は `press`（押すと進むボタンの名前）も持てる（[TUT2.md](TUT2.md)）。
+
 進む条件（`advance`、タスクの `done`）：`next`、`press`、`screen:<画面>`、`camera_pan`・`camera_rotate`・`camera_zoom`、`seen`（タスクだけ。対象が 1.5 秒見えていた）、`check:<判定>`。
 
 | 判定 | 成り立つとき（手順に入ってから） |

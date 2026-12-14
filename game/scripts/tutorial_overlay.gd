@@ -329,17 +329,18 @@ func _header(parent: Node, title: String, closable: bool) -> HBoxContainer:
 	return header
 
 
-## 「◀ 2 / 5 ▶」 and the dots ●○○.
+## 「◀ 2 / 5 ▶」 and the dots ●○○; 「OK」 for ▶ on a balloon's last step.
 func _pages(parent: Node, model: Dictionary, confirm: bool = false) -> void:
 	var line := _row(parent, 8)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	_button(line, "TutorialPrev", "◀", manager.back).disabled = not model.back
 	_text(line, "%d / %d" % [int(model.index) + 1, int(model.count)], 12, MUTED, false, false).name = "TutorialPage"
 	if confirm:
-		var understood := _button(line, "TutorialConfirm", tr("tutorial.ui.understood"), manager.forward)
-		understood.theme_type_variation = "AccentButton"
-		for state in ["normal", "hover", "pressed", "focus"]:
-			understood.remove_theme_stylebox_override(state)
+		_accent(_button(line, "TutorialConfirm", tr("tutorial.ui.understood"), manager.forward))
+	elif model.get("last", false):
+		var ok := _button(line, "TutorialOk", tr("tutorial.ui.ok"), manager.finish)
+		ok.disabled = not model.ok
+		_accent(ok)
 	else:
 		_button(line, "TutorialNext", "▶", manager.forward).disabled = not model.forward
 	if int(model.count) > 1:
@@ -356,11 +357,15 @@ func _choice(parent: Node, model: Dictionary) -> void:
 	var line := _row(parent, 8)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	_button(line, "TutorialPrev", "◀", manager.back).disabled = not model.back
-	var accept := _button(line, "TutorialAccept", str(model.accept), manager.accept)
-	accept.theme_type_variation = "AccentButton"
-	for state in ["normal", "hover", "pressed", "focus"]:
-		accept.remove_theme_stylebox_override(state)
+	_accent(_button(line, "TutorialAccept", str(model.accept), manager.accept))
 	_button(line, "TutorialDecline", str(model.decline), manager.forward)
+
+
+## The accent look of the theme, in place of the small button's own.
+func _accent(button: Button) -> void:
+	button.theme_type_variation = "AccentButton"
+	for state in ["normal", "hover", "pressed", "focus"]:
+		button.remove_theme_stylebox_override(state)
 
 
 func _page_model(step: Dictionary) -> Dictionary:
@@ -380,6 +385,8 @@ func _present_bubble(shown: bool, step: Dictionary, area: Vector2, top: float, t
 	if not shown:
 		return
 	var model := _page_model(step)
+	model["last"] = int(model.index) == int(model.count) - 1
+	model["ok"] = manager.can_finish()
 	if _changed("bubble", model, bubble):
 		var column := _column(bubble, 6)
 		column.custom_minimum_size.x = BUBBLE_WIDTH - PADDING * 2.0

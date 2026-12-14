@@ -7565,6 +7565,7 @@ regional_inventory.porcelain_market.incumbents_title,在来の生産者（磁器
 tutorial.ui.first_steps,はじめの手順
 tutorial.ui.start,▶ 始める
 tutorial.ui.understood,わかった
+tutorial.ui.ok,OK
 tutorial.ui.advisor,アドバイザー
 tutorial.ui.advisor_button,？
 tutorial.ui.show_tutorial,チュートリアルを表示する
@@ -7884,6 +7885,8 @@ great_work.card.choose,この大事業を選ぶ
 great_work.card.choosing,選んでいます
 great_work.card.done,完成
 great_work.card.done_mark,✓ %s
+great_work.recommend.badge,おすすめ
+great_work.recommend.note,はじめての方に。食塩と保存食は、借入なしでも納められます。
 great_work.card.switch_confirm,「%s」に切り替えます。これまで納めた分は残りますが、毎日の送り出しと、この大事業のための定期便は止まります。
 great_work.quality.at_least,%s 以上
 great_work.next.heading,次のフェーズで開くもの
@@ -7986,7 +7989,7 @@ tutorial.great_works.title,大事業
 tutorial.great_works.phase.title,フェーズ
 tutorial.great_works.phase.body,左にフェーズが並びます。今のフェーズの大事業のどれか 1 つを納め切ると、次のフェーズへ進みます。
 tutorial.great_works.choose.title,大事業を選ぶ
-tutorial.great_works.choose.body,作れそうな品の大事業を選びましょう。[b]この大事業を選ぶ[/b] を押すと、右に方針のカードが出ます。
+tutorial.great_works.choose.body,作れそうな品の大事業を選びましょう。はじめてなら [b]塩の大倉[/b] がおすすめです。[b]この大事業を選ぶ[/b] を押すと、右に方針のカードが出ます。
 tutorial.great_works.next.title,次のフェーズ
 tutorial.great_works.next.body,右に、次のフェーズで開くものが出ます。
 great_work.next.separator,・

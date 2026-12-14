@@ -12,6 +12,9 @@ const InstrumentTheme = preload("res://themes/instrument.tres")
 const TEAL := Color("3BC4B0")
 const GREEN := Color("7CDB5A")
 const MUTED := Color("93A1B0")
+## TUT2: the work recommended to a player who has never chosen one (PH1f: the
+## only phase 1 work delivered without a loan).
+const RECOMMENDED := "p1_salt_store"
 
 var data: Dictionary = {}
 ## The phase whose works are shown (0: the current one).
@@ -150,9 +153,15 @@ func _render_work(work: Dictionary) -> void:
 	panel.name = "GreatWork_" + key
 	_cards.add_child(panel)
 	var box := View.column(panel)
-	var title := View.label(Words.work_name(key), "", true)
+	# Never chosen: the state has no `selected` until the first choice, and
+	# none is ever taken back.
+	var recommended: bool = key == RECOMMENDED and data.selected == null
+	var title := View.label(Words.work_name(key), "", not recommended)
 	title.add_theme_font_size_override("font_size", 18)
-	box.add_child(title)
+	if recommended:
+		_render_recommendation(box, title)
+	else:
+		box.add_child(title)
 	box.add_child(View.label(Words.client(key), "MutedLabel", true))
 	box.add_child(View.label(Words.description(key), "", true))
 	for good: Dictionary in work.goods:
@@ -179,6 +188,32 @@ func _render_work(work: Dictionary) -> void:
 		button.theme_type_variation = "AccentButton"
 	button.name = "GreatWorkPick"
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+
+## TUT2: 「おすすめ」 beside the name and a line under it.
+func _render_recommendation(box: VBoxContainer, title: Label) -> void:
+	var line := View.row(box)
+	line.add_theme_constant_override("separation", 8)
+	line.add_child(title)
+	var badge := View.label(tr("great_work.recommend.badge"))
+	badge.name = "GreatWorkRecommend"
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.add_theme_font_size_override("font_size", 12)
+	badge.add_theme_color_override("font_color", GREEN)
+	var frame := StyleBoxFlat.new()
+	frame.draw_center = false
+	frame.border_color = GREEN
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(4)
+	frame.content_margin_left = 6
+	frame.content_margin_right = 6
+	badge.add_theme_stylebox_override("normal", frame)
+	line.add_child(badge)
+	var note := View.label(tr("great_work.recommend.note"), "", true)
+	note.name = "GreatWorkRecommendNote"
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", MUTED)
+	box.add_child(note)
 
 
 ## PH3c: pressing a good's row opens 「製法」 at that good.

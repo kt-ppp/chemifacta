@@ -60,6 +60,10 @@ struct Step {
     target: String,
     #[serde(default)]
     advance: String,
+    /// TUT2: a bubble also goes on when one of these buttons is pressed
+    /// (node names as in `target`, "A|B" being both, not the first shown).
+    #[serde(default)]
+    press: String,
     /// Absent: the tutorial's screen. Empty: any screen.
     screen: Option<String>,
     /// While `needs` is not shown, `via` is framed instead of the target.
@@ -218,6 +222,9 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
                 })?,
                 _ => return Err(format!("{at}: unknown step kind")),
             }
+            check(step.press.is_empty() || step.kind == "bubble", || {
+                format!("{at}: only a bubble goes on at a press")
+            })?;
             if step.kind != "task" {
                 check(step.tasks.is_empty(), || {
                     format!("{at}: tasks outside a task card")
@@ -312,6 +319,7 @@ mod tests {
             "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"screen:nowhere\"",
             "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"check:nothing\"",
             "kind = \"center\"\nadvance = \"press\"",
+            "kind = \"center\"\nadvance = \"next\"\npress = \"B\"",
             "kind = \"task\"",
             "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"press\"\nneeds = \"C\"",
             "kind = \"task\"\n[[tutorial.step.task]]\ntext = \"tutorial.a\"\ndone = \"seen\"",
