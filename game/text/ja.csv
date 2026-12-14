@@ -7756,8 +7756,8 @@ tutorial.exp_ammonia.run.body,[b]蒸留して吸収瓶へ送る[/b] で、出て
 tutorial.exp_ammonia.read.title,回収率を読む
 tutorial.exp_ammonia.read.body,[b]回収率を計算する[/b] で、原料のアンモニアのうちどれだけ取り戻せたかが出ます。結果は研究ノートに残せます。
 tutorial.exp_sulfuric.title,硫酸の製造
-tutorial.exp_sulfuric.select.title,原料を選ぶ
-tutorial.exp_sulfuric.select.body,棚から硫黄を選びます。黄鉄鉱は、パイロットの運転で硫黄の原料として試せます。
+tutorial.exp_sulfuric.select.title,原料を確かめる
+tutorial.exp_sulfuric.select.body,試薬の欄に、燃やす硫黄が出ます。量は下の欄で入れます。黄鉄鉱は、パイロットの運転で硫黄の原料として試せます。
 tutorial.exp_sulfuric.run.title,燃やす
 tutorial.exp_sulfuric.run.body,[b]ガラス鐘の中で燃やす[/b] と、出た二酸化硫黄が水に吸われます。
 tutorial.exp_sulfuric.read.title,確かめる
