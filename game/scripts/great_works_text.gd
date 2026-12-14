@@ -167,8 +167,6 @@ static func step_text(step: Dictionary) -> String:
 		"build":
 			return t("great_work.step.build_route") % [facility_name(str(step.get("facility", ""))),
 				RoutesText.step(_route_step(step), "site")]
-		"choose_route":
-			return t("great_work.step.choose_route") % item_name(item)
 		"experiment":
 			var tried: Dictionary = step.route_step
 			return t("great_work.step.experiment") % [RoutesText.step(str(tried.key), "name"),

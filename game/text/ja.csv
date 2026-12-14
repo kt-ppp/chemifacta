@@ -8000,6 +8000,7 @@ great_work.step.coal,%sには燃料の石炭が要ります。[b]炭鉱[/b] を�
 great_work.step.hard_water,獣脂が手に入りません。町の水が硬くなり（%s mg/L）、町の石けん屋が獣脂を多く使っています。上流の排水を見直しましょう。
 great_work.step.ship_standing,%sの%sを、定期便で%sへ送りましょう。
 great_work.guide.surplus,資金が少なくなっています。倉庫の余った%sは、市場で売れます。
+great_work.guide.default_route,%sで進めています。[b]製法を見る[/b] で変えられます。
 great_work.notice.orders_stopped,%s を使う工場がすべて止まったので、%s の注文を止めました。
 great_work.facility.coal_mine,炭鉱
 mine.output.auto_issue,置き場の鉱石は、掘った日のうちに倉庫へ払い出します。
@@ -8663,6 +8664,7 @@ routes.screen.note,製法の道筋は、遊ぶ人のための資料です。ゲ�
 routes.screen.pros,長所
 routes.screen.cons,短所
 routes.screen.needs,要るもの
+routes.screen.reactions,主な反応
 routes.screen.source,出典：%s
 routes.screen.bullet,・%s
 routes.state.untried,未試行
@@ -8678,7 +8680,6 @@ routes.table.unknown,？
 routes.table.record,記録 #%d
 routes.table.per_kg,原料 1 kg あたり %s kg
 routes.table.factory,稼働中の工場
-great_work.step.choose_route,%sの作り方を選びましょう。[b]製法を見る[/b] で、いくつかの製法を比べられます。
 great_work.step.experiment,%sを実験台で試しましょう。[b]%s[/b] の画面で、%sから%sを作ります。
 great_work.step.pilot,%sをパイロットで確かめましょう。
 great_work.step.build_route,%sを建てましょう。%sが向いています。

@@ -87,8 +87,6 @@ pub enum GuidanceCode {
     HardWater,
     /// LOG1 「%sの%sを、定期便で%sへ送りましょう。」
     ShipStanding,
-    /// PH3c 「%sの作り方を選びましょう。…」
-    ChooseRoute,
     /// PH3c 「%sを実験台で試しましょう。…」
     Experiment,
     /// PH3c 「%sをパイロットで確かめましょう。」
@@ -110,7 +108,6 @@ impl GuidanceCode {
             Self::Coal => "coal",
             Self::HardWater => "hard_water",
             Self::ShipStanding => "ship_standing",
-            Self::ChooseRoute => "choose_route",
             Self::Experiment => "experiment",
             Self::Pilot => "pilot",
         }
@@ -144,6 +141,9 @@ pub struct GuidanceStep {
     pub to: Option<RegionNumber>,
     /// PH3c: the step of the route to try, to confirm or to build.
     pub route_step: Option<&'static str>,
+    /// PH3d: the route the card follows because none was chosen yet (the
+    /// first of the good's routes; not saved).
+    pub default_route: Option<&'static str>,
     /// Where to look on the map of `region`, when there is a place to show.
     pub region: RegionNumber,
     pub position: Option<Position>,
@@ -580,6 +580,7 @@ impl World {
             hardness_mg_l: None,
             to: None,
             route_step: None,
+            default_route: None,
         }
     }
 
@@ -1296,6 +1297,15 @@ impl World {
                     })
                 });
             }
+            // PH3d: nothing chosen and nothing built: the first route listed.
+            let mut default_route = None;
+            if route.is_none() {
+                route = book
+                    .routes
+                    .iter()
+                    .find(|r| r.available && r.product == good.item);
+                default_route = route.map(|r| r.key.as_str());
+            }
             // The facilities of that route, upstream first.
             let mut links = Vec::new();
             if let Some(route) = route {
@@ -1332,9 +1342,14 @@ impl World {
             } else {
                 None
             };
+            // PH3d: a card that rests on the default route says so.
+            let followed = |mut card: GuidanceStep| {
+                card.default_route = default_route;
+                card
+            };
             let shipped = match shipped {
                 Some(s) => Some(s),
-                None => self.ship_material_step(&good.item, &links)?,
+                None => self.ship_material_step(&good.item, &links)?.map(followed),
             };
             let hard_water = if good.item == "soap" {
                 self.hard_water_stop(home)?
@@ -1387,15 +1402,9 @@ impl World {
                 }
             } else if let Some(route) = route {
                 match self.route_guidance(home, &good.item, route, progress)? {
-                    Some(next) => next,
+                    Some(next) => followed(next),
                     None => continue,
                 }
-            } else if book
-                .routes
-                .iter()
-                .any(|r| r.available && r.product == good.item)
-            {
-                step(GuidanceCode::ChooseRoute, None, None)
             } else {
                 continue;
             };

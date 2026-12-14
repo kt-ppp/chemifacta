@@ -31,6 +31,11 @@ fn said(world: &World, done: &StepProgress) -> (GuidanceCode, String, Option<&'s
     (step.code, step.item, step.route_step)
 }
 
+fn default_route(world: &World, done: &StepProgress) -> Option<&'static str> {
+    let card = world.great_work_guidance(done).unwrap().unwrap();
+    card.step.unwrap().default_route
+}
+
 fn refused(result: Result<()>) -> GreatWorkRefusal {
     match result {
         Err(PlanetError::GreatWork(r)) => r,
@@ -64,10 +69,20 @@ fn the_card_follows_the_chosen_route_step_by_step() {
     let mut world = support::planet(support::SEED);
     world.select_great_work(SALT_STORE).unwrap();
     let none = progress(&[], &[]);
+    // PH3d: a new game: nothing chosen, the first route listed is followed
+    // and nothing is saved.
+    let before = world.save_json().unwrap();
     assert_eq!(
         said(&world, &none),
-        (GuidanceCode::ChooseRoute, "salt".into(), None)
+        (
+            GuidanceCode::Experiment,
+            "salt".into(),
+            Some("salt_evaporate")
+        )
     );
+    assert_eq!(default_route(&world, &none), Some("salt_open_pan"));
+    assert_eq!(world.save_json().unwrap(), before);
+    assert!(world.great_work_route(SALT_STORE, "salt").is_none());
     world
         .select_great_work_route(SALT_STORE, "salt", "salt_open_pan")
         .unwrap();
@@ -79,6 +94,7 @@ fn the_card_follows_the_chosen_route_step_by_step() {
             Some("salt_evaporate")
         )
     );
+    assert_eq!(default_route(&world, &none), None);
     let tried = progress(&["salt_evaporate"], &[]);
     assert_eq!(
         said(&world, &tried),

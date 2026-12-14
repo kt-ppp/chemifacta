@@ -52,10 +52,10 @@ fn a_new_game_builds_the_first_facility_or_asks_for_money() {
             .collect::<Vec<_>>(),
         [("salt", 0.0, None), ("preserved_food", 0.0, None)]
     );
-    // PH3c: salt has several routes: one is asked for first.
+    // PH3d: salt has several routes: the first is followed until one is chosen.
     assert_eq!(
         said(&world),
-        (GuidanceCode::ChooseRoute, "salt".into(), None)
+        (GuidanceCode::Build, "salt".into(), Some("saltworks"))
     );
     support::choose_first_routes(&mut world, SALT_STORE);
     assert_eq!(
@@ -127,7 +127,7 @@ fn limestone_is_looked_for_before_the_mine_and_the_wood_chain_points_at_woodland
         .unwrap();
     assert_eq!(
         said(&world),
-        (GuidanceCode::ChooseRoute, "charcoal".into(), None)
+        (GuidanceCode::Build, "charcoal".into(), Some("logging_camp"))
     );
     support::choose_first_routes(&mut world, WATERWORKS);
     let step = step_of(&world);
@@ -241,10 +241,9 @@ fn later_phases_ask_for_a_route_and_arrivals_end_the_card() {
     world
         .set_great_work_data((*GreatWorkData::bundled().unwrap()).clone())
         .unwrap();
-    assert_eq!(
-        said(&world),
-        (GuidanceCode::ChooseRoute, "pig_iron".into(), None)
-    );
+    let first = step_of(&world);
+    assert_eq!(first.item, "pig_iron");
+    assert!(first.default_route.is_some());
     // Another choice, completed: no card until the next choice.
     let mut home = home();
     home.world.select_great_work(INFIRMARY).unwrap();
