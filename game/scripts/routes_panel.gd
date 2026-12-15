@@ -241,16 +241,30 @@ func _render_band(parent: Control, route: Dictionary, entry: Dictionary, index: 
 		var none := _label(heading, tr("routes.screen.no_facility"), 12, FUEL_LINE)
 		none.name = "RouteNoFacility_" + key
 
+	# PH3g: one band for each raw material the facility takes, under the one
+	# heading: the first is the build form's default one.
+	var cards: Array = band.get("cards", [band.card])
+	var stack := View.column(outer)
+	stack.add_theme_constant_override("separation", 4)
+	for alt in cards.size():
+		_render_card(stack, route, band, cards[alt], index, alt)
+
+
+## One band: inputs, a day, outputs and the state of the facility's steps.
+## `alt` 0 is the default raw material; the names of the alternatives end in
+## `_alt<n>`.
+func _render_card(parent: Control, route: Dictionary, band: Dictionary, card: Dictionary, index: int, alt: int) -> void:
+	var key := str(route.key)
+	var suffix := "" if alt == 0 else "_alt%d" % alt
 	var frame := PanelContainer.new()
-	frame.name = "RouteBand_%s_%d" % [key, index]
+	frame.name = "RouteBand_%s_%d%s" % [key, index, suffix]
 	frame.custom_minimum_size.y = 88
 	frame.add_theme_stylebox_override("panel", _box(BAND, 4, 8))
-	outer.add_child(frame)
+	parent.add_child(frame)
 	var line := HBoxContainer.new()
 	# Nine squares in and the padded two out must still fit at 1280 px.
 	line.add_theme_constant_override("separation", 2)
 	frame.add_child(line)
-	var card: Dictionary = band.card
 	var numbered := false
 	var inputs: Array = []
 	for part: String in ["inputs", "fuel"]:
@@ -261,8 +275,10 @@ func _render_band(parent: Control, route: Dictionary, entry: Dictionary, index: 
 			_empty_slot(line)
 			continue
 		var fuel: bool = inputs[slot][1] == "fuel"
+		# A fuel the build form lets the player choose reads 燃料, not a name.
+		var fuel_name := tr("routes.recipe.fuel") if fuel and bool(card.get("fuel_choice", false)) else ""
 		_slot(line, inputs[slot][0], FUEL_LINE if fuel else RAW_LINE,
-			tr("routes.recipe.fuel") if fuel else "")
+			tr("routes.recipe.fuel") if fuel else "", fuel_name)
 		numbered = numbered or inputs[slot][0].amount != null
 
 	var middle := VBoxContainer.new()
@@ -271,7 +287,7 @@ func _render_band(parent: Control, route: Dictionary, entry: Dictionary, index: 
 	line.add_child(middle)
 	_label(middle, "▶▶▶", 16, ARROW).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var day := _label(middle, "", 13, DAY)
-	day.name = "RouteDay_%s_%d" % [key, index]
+	day.name = "RouteDay_%s_%d%s" % [key, index, suffix]
 	day.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var outputs: Array = []
@@ -288,7 +304,7 @@ func _render_band(parent: Control, route: Dictionary, entry: Dictionary, index: 
 		numbered = numbered or outputs[slot][0].amount != null
 	day.text = tr("routes.recipe.day" if numbered else "routes.recipe.no_facility")
 
-	_state_box(line, route, band)
+	_state_box(line, route, band, suffix)
 
 
 func _box(colour: Color, radius: int, margin: int, edge: Color = Color.TRANSPARENT) -> StyleBoxFlat:
@@ -316,13 +332,13 @@ func _tag(parent: Control, text: String, colour: Color, radius: int) -> PanelCon
 
 
 ## A 72 px square: the item's name, its day's tonnes and its colour line.
-func _slot(parent: Control, entry_item: Dictionary, line: Color, role: String) -> void:
-	var full := good_name(str(entry_item.key))
+func _slot(parent: Control, entry_item: Dictionary, line: Color, role: String, called: String = "") -> void:
+	var full := called if not called.is_empty() else good_name(str(entry_item.key))
 	var slot := Panel.new()
 	slot.name = "RouteSlot_" + str(entry_item.key)
 	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
 	slot.add_theme_stylebox_override("panel", _box(SLOT, 3, 0))
-	slot.tooltip_text = full if role.is_empty() else "%s（%s）" % [full, role]
+	slot.tooltip_text = full if role.is_empty() or not called.is_empty() else "%s（%s）" % [full, role]
 	parent.add_child(slot)
 	var short := full.get_slice("（", 0) if full.length() > 8 else full
 	var name_label := _label(slot, short, 12, INK)
@@ -378,7 +394,7 @@ func _empty_slot(parent: Control) -> void:
 
 ## At the pin's place: the state of the facility's least advanced step, which
 ## the box opens.
-func _state_box(parent: Control, route: Dictionary, band: Dictionary) -> void:
+func _state_box(parent: Control, route: Dictionary, band: Dictionary, suffix: String = "") -> void:
 	var style := _box(EMPTY, 3, 2, EDGE)
 	if not bool(route.available):
 		var none := PanelContainer.new()
@@ -395,7 +411,7 @@ func _state_box(parent: Control, route: Dictionary, band: Dictionary) -> void:
 		if str(candidate.key) == str(band.step):
 			step = candidate
 	var button := View.button(parent, tr(Texts.STATES[state]), open_step.bind(step))
-	button.name = "RouteStep_%s_%s" % [route.key, band.step]
+	button.name = "RouteStep_%s_%s%s" % [route.key, band.step, suffix]
 	button.custom_minimum_size = Vector2(64, SLOT_SIZE)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

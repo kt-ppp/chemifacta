@@ -27,7 +27,7 @@ needs = [["lake_brine", "seawater"]]
 
 [[steps]]
 key = "preserve_salt"
-inputs = ["meat", "crops", "salt"]
+inputs = ["meat", "tuber", "sweet_root", "salt"]
 outputs = ["preserved_food"]
 screen = "chemistry"
 tab = "provisions"
@@ -37,7 +37,7 @@ measure = { temperature = ["temperature_k"], ratio = ["salt_kg", "food_kg"], pro
 
 [[steps]]
 key = "preserve_vinegar"
-inputs = ["meat", "crops", "vinegar"]
+inputs = ["tuber", "sweet_root", "vinegar"]
 outputs = ["preserved_food"]
 screen = "chemistry"
 tab = "provisions"
@@ -206,7 +206,7 @@ measure = { temperature = ["settings.temperature_k"] }
 
 [[steps]]
 key = "saponify"
-inputs = ["fat", "caustic_liquor", "salt"]
+inputs = ["tallow", "coconut_oil", "caustic_liquor", "salt"]
 outputs = ["soap"]
 screen = "soap"
 bench = [{ op = "SaponifyKettle" }]
@@ -226,7 +226,7 @@ measure = { temperature = ["temperature_k"], ratio = ["nitre_kg", "sulfur_kg"], 
 
 [[steps]]
 key = "superphosphate"
-inputs = ["phosphate", "sulfuric_acid"]
+inputs = ["phosphate_rock", "bone_ash", "sulfuric_acid"]
 outputs = ["superphosphate"]
 screen = "fertilizer"
 tab = "superphosphate"
@@ -789,7 +789,8 @@ unverified = ["era"]
 key = "soda_plant_ash"
 product = "soda_ash"
 steps = []
-materials = ["sea_plants", "water"]
+materials = ["seaweed", "water"]
+material_alternatives = [["halophyte", "water"]]
 reactions = []
 available = false
 
@@ -879,6 +880,22 @@ inputs = [["tuber", 2000.0], ["salt", 700.0]]
 outputs = [["preserved_food", 2264.0]]
 
 [[recipes]]
+steps = ["preserve_salt"]
+variant = "meat"
+date = "2026-12-16"
+conditions = "preserving_works 2 t/day, food meat, cure salt"
+inputs = [["meat", 2000.0], ["salt", 500.0]]
+outputs = [["preserved_food", 1828.7]]
+
+[[recipes]]
+steps = ["preserve_salt"]
+variant = "sweet_root"
+date = "2026-12-16"
+conditions = "preserving_works 2 t/day, food sweet root, cure salt"
+inputs = [["sweet_root", 2000.0], ["salt", 700.0]]
+outputs = [["preserved_food", 2270.5]]
+
+[[recipes]]
 steps = ["preserve_vinegar"]
 date = "2026-12-14"
 conditions = "preserving_works 2 t/day, food tuber, cure vinegar"
@@ -886,9 +903,18 @@ inputs = [["tuber", 2000.0], ["acetic_acid", 360.0]]
 outputs = [["preserved_food", 2071.0]]
 
 [[recipes]]
+steps = ["preserve_vinegar"]
+variant = "sweet_root"
+date = "2026-12-16"
+conditions = "preserving_works 2 t/day, food sweet root, cure vinegar"
+inputs = [["sweet_root", 2000.0], ["acetic_acid", 360.0]]
+outputs = [["preserved_food", 2073.0]]
+
+[[recipes]]
 steps = ["limestone_burn"]
 date = "2026-12-14"
 conditions = "lime_kiln 4 t/day, coal"
+fuel_choice = true
 inputs = [["limestone", 4000.0]]
 fuel = [["coal", 1041.0]]
 outputs = [["quicklime", 2531.0]]
@@ -925,9 +951,19 @@ fuel = [["coal", 1957.0]]
 outputs = [["animal_glue", 386.1]]
 
 [[recipes]]
+steps = ["glue_boil"]
+variant = "bone"
+date = "2026-12-16"
+conditions = "glue_works 2 t/day, bone, glue"
+inputs = [["bone", 2000.0], ["quicklime", 480.0], ["hydrochloric_acid", 2160.0]]
+fuel = [["coal", 1557.9]]
+outputs = [["animal_glue", 327.4]]
+
+[[recipes]]
 steps = ["glass_melt"]
 date = "2026-12-14"
 conditions = "glassworks 0.5 t/day, crucible, sand/soda/limestone 620/190/190, coal"
+fuel_choice = true
 inputs = [["river_sand", 310.0], ["soda_ash", 95.0], ["limestone", 95.0]]
 fuel = [["coal", 3106.0]]
 outputs = [["glass", 425.7]]
@@ -936,6 +972,7 @@ outputs = [["glass", 425.7]]
 steps = ["glass_melt_regenerative"]
 date = "2026-12-14"
 conditions = "glassworks 0.5 t/day, regenerative, sand/soda/limestone 620/190/190, coal"
+fuel_choice = true
 inputs = [["river_sand", 310.0], ["soda_ash", 95.0], ["limestone", 95.0]]
 fuel = [["coal", 1612.0]]
 outputs = [["glass", 425.7]]
@@ -965,6 +1002,15 @@ fuel = [["coke", 749.1]]
 outputs = [["pig_iron", 293.1], ["slag", 1320.0]]
 
 [[recipes]]
+steps = ["iron_smelt_hot"]
+variant = "charcoal"
+date = "2026-12-16"
+conditions = "blast_furnace 1 t/day, charcoal, limestone 1 t/t, hot blast stove, region 3 ore"
+inputs = [["hematite", 1000.0], ["limestone", 1000.0]]
+fuel = [["charcoal", 1042.6]]
+outputs = [["pig_iron", 294.7], ["slag", 1239.6]]
+
+[[recipes]]
 steps = ["coke"]
 date = "2026-12-14"
 conditions = "coke_ovens 1 t/day"
@@ -979,16 +1025,33 @@ inputs = [["sulfur", 1000.0], ["nitre", 80.0], ["water", 2239.0]]
 outputs = [["sulfuric_acid", 4652.0]]
 
 [[recipes]]
+steps = ["lead_chamber"]
+variant = "pyrite"
+date = "2026-12-16"
+conditions = "sulfuric_works, pilot size, default lead chamber conditions on roasted pyrites (region 3); the acid of the nitre pot is netted out of the acid made"
+inputs = [["pyrite", 1871.0], ["nitre", 80.0], ["water", 2194.0]]
+outputs = [["sulfuric_acid", 4558.0]]
+
+[[recipes]]
 steps = ["superphosphate"]
 date = "2026-12-14"
 conditions = "superphosphate_works 3.6 t/day, phosphate rock, cured 14 days"
-inputs = [["phosphate", 3600.0], ["sulfuric_acid", 2987.0]]
+inputs = [["phosphate_rock", 3600.0], ["sulfuric_acid", 2987.0]]
 outputs = [["superphosphate", 6004.0]]
+
+[[recipes]]
+steps = ["superphosphate"]
+variant = "bone_ash"
+date = "2026-12-16"
+conditions = "superphosphate_works 3.6 t/day, bone ash, cured 14 days"
+inputs = [["bone_ash", 3600.0], ["sulfuric_acid", 2932.0]]
+outputs = [["superphosphate", 5927.0]]
 
 [[recipes]]
 steps = ["ammonium_sulfate"]
 date = "2026-12-14"
 conditions = "ammonium_sulfate_works 1 t/day, gas liquor, coal"
+fuel_choice = true
 inputs = [["ammonia_liquor", 724.8], ["sulfuric_acid", 89.79], ["quicklime", 38.6]]
 fuel = [["coal", 15.08]]
 outputs = [["ammonium_sulfate", 90.74]]
@@ -996,7 +1059,10 @@ outputs = [["ammonium_sulfate", 90.74]]
 [[recipes]]
 steps = ["ammonium_sulfate"]
 route = "amsulfate_synthetic"
-names_only = ["liquid_ammonia", "sulfuric_acid"]
+date = "2026-12-16"
+conditions = "ammonium_sulfate_works on liquid ammonia, 25 kg/day of it (the form's default size, 1 t/day of liquor, in the liquid ammonia's own amount); no still, no fuel"
+inputs = [["liquid_ammonia", 25.0], ["sulfuric_acid", 95.74]]
+outputs = [["ammonium_sulfate", 96.74]]
 
 [[recipes]]
 steps = ["tar_distill"]
@@ -1096,6 +1162,15 @@ fuel = [["coal", 74.98]]
 outputs = [["carbon_anode", 95.28]]
 
 [[recipes]]
+steps = ["anode"]
+variant = "oven_coke"
+date = "2026-12-16"
+conditions = "anode_works default size, oven coke"
+inputs = [["coke", 100.0], ["pitch", 17.15]]
+fuel = [["coal", 78.88]]
+outputs = [["carbon_anode", 105.77]]
+
+[[recipes]]
 steps = ["fluoride"]
 date = "2026-12-14"
 conditions = "fluoride_works default size, cryolite"
@@ -1134,6 +1209,14 @@ conditions = "shale_retort_works 50 t/day, oil shale"
 inputs = [["oil_shale", 50000.0]]
 fuel = [["coal", 10290.0]]
 outputs = [["shale_crude_oil", 6030.0], ["ammonia_liquor", 23160.0]]
+
+[[recipes]]
+steps = ["shale_retort"]
+variant = "cannel_coal"
+date = "2026-12-16"
+conditions = "shale_retort_works 50 t/day, cannel coal (its own gas heats the retort: no coal)"
+inputs = [["cannel_coal", 50000.0]]
+outputs = [["shale_crude_oil", 10215.0], ["ammonia_liquor", 23850.0]]
 
 [[recipes]]
 steps = ["rubber_cure"]
@@ -1196,12 +1279,42 @@ fuel = [["coal", 743.8]]
 outputs = [["soda_ash", 367.3]]
 
 [[recipes]]
+steps = ["ammonia_soda", "ammonia_recover"]
+variant = "dissolved_salt"
+date = "2026-12-16"
+conditions = "soda_works, ammonia method, design factor 1, region 1, sieve trays, lime-soda purification 1.05/1.05, the merchant's salt dissolved in the works' own water"
+inputs = [["salt", 1356.8], ["water", 3904.8], ["ammonia_gas", 266.6], ["limestone", 1155.1]]
+fuel = [["coal", 827.5]]
+outputs = [["soda_ash", 879.4]]
+
+[[recipes]]
 steps = ["causticize", "saponify"]
 date = "2026-12-14"
 conditions = "soap_works 1.36 t of fat a 4-day batch (a day is a quarter), tallow 60 %, wood"
+fuel_choice = true
 inputs = [["tallow", 204.0], ["coconut_oil", 136.0], ["soda_ash", 81.6], ["quicklime", 45.9], ["salt", 85.0]]
 fuel = [["wood", 104.1]]
 outputs = [["soap", 553.8], ["mud_scum", 204.5]]
+
+[[recipes]]
+steps = ["causticize", "saponify"]
+variant = "tallow_only"
+date = "2026-12-16"
+conditions = "soap_works 1.36 t of fat a 4-day batch (a day is a quarter), tallow 100 %, wood"
+fuel_choice = true
+inputs = [["tallow", 340.0], ["soda_ash", 81.6], ["quicklime", 45.9], ["salt", 85.0]]
+fuel = [["wood", 104.1]]
+outputs = [["soap", 552.3], ["mud_scum", 204.5]]
+
+[[recipes]]
+steps = ["causticize", "saponify"]
+variant = "coconut_only"
+date = "2026-12-16"
+conditions = "soap_works 1.36 t of fat a 4-day batch (a day is a quarter), coconut oil 100 %, wood"
+fuel_choice = true
+inputs = [["coconut_oil", 340.0], ["soda_ash", 81.6], ["quicklime", 45.9], ["salt", 85.0]]
+fuel = [["wood", 104.1]]
+outputs = [["soap", 530.4], ["mud_scum", 204.2]]
 
 [[recipes]]
 steps = ["salt_electrolysis", "bleach"]
