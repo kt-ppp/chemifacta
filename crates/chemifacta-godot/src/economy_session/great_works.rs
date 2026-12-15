@@ -47,6 +47,7 @@ fn card_value(card: &Card) -> Value {
             .collect::<Vec<_>>()
     };
     json!({"inputs": items(&card.inputs), "fuel": items(&card.fuel),
+        "fuel_choice": card.fuel_choice,
         "targets": items(&card.targets), "byproducts": items(&card.byproducts)})
 }
 
@@ -225,13 +226,18 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
                         .map(|s| (states[s.key.as_str()], s.key.as_str()))
                         .min_by_key(|(state, _)| *state)
                         .unwrap_or_default();
+                    // PH3g: a card for each raw material the facility takes
+                    // (the first is the default one).
+                    let cards: Vec<Value> =
+                        book.cards(route, index).iter().map(card_value).collect();
                     json!({"steps": band_keys(band), "kind": band[0].facility.kind,
                         "state": STEP_STATES[state], "step": step,
-                        "card": card_value(&book.card(route, index))})
+                        "card": cards[0].clone(), "cards": cards})
                 })
                 .collect();
             if !route.available {
-                bands.push(json!({"steps": [], "card": card_value(&book.card(route, 0))}));
+                let cards: Vec<Value> = book.cards(route, 0).iter().map(card_value).collect();
+                bands.push(json!({"steps": [], "card": cards[0].clone(), "cards": cards}));
             }
             routes.push(json!({"key": route.key, "available": route.available,
                 "unverified": route.unverified, "reactions": route.reactions,
@@ -523,7 +529,7 @@ mod tests {
                     ],
                 );
                 for band in route["bands"].as_array().unwrap() {
-                    only(band, &["steps", "kind", "state", "step", "card"]);
+                    only(band, &["steps", "kind", "state", "step", "card", "cards"]);
                 }
                 for step in route["steps"].as_array().unwrap() {
                     only(

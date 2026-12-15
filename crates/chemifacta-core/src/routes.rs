@@ -139,6 +139,10 @@ pub struct Route {
     /// PH3e: what goes into a route the game has no facility for (names only).
     #[serde(default)]
     pub materials: Vec<String>,
+    /// PH3g: other raw materials of a route the game has no facility for
+    /// (names only): each its own band, after the one in `materials`.
+    #[serde(default)]
+    pub material_alternatives: Vec<Vec<String>>,
     #[serde(default)]
     pub reactions: Vec<String>,
     pub available: bool,
@@ -157,6 +161,11 @@ pub struct Recipe {
     /// The one route this recipe is for (None: every route with these steps).
     #[serde(default)]
     pub route: Option<String>,
+    /// PH3g: the raw material this recipe is an alternative with (a band of
+    /// its own in the screen, under the same heading); None for the one at the
+    /// build form's default raw material, which comes first.
+    #[serde(default)]
+    pub variant: Option<String>,
     /// The day the amounts were computed.
     #[serde(default)]
     pub date: String,
@@ -167,6 +176,10 @@ pub struct Recipe {
     pub inputs: Vec<(String, f64)>,
     #[serde(default)]
     pub fuel: Vec<(String, f64)>,
+    /// The build form lets the player choose the fuel (coal, charcoal, wood):
+    /// the tile reads 燃料 and the amount is for the default fuel (PH3g).
+    #[serde(default)]
+    pub fuel_choice: bool,
     #[serde(default)]
     pub outputs: Vec<(String, f64)>,
     /// Inputs shown without amounts (no facility does the band as the route
@@ -187,6 +200,8 @@ pub struct CardItem {
 pub struct Card {
     pub inputs: Vec<CardItem>,
     pub fuel: Vec<CardItem>,
+    /// The fuel is the player's choice in the build form (PH3g).
+    pub fuel_choice: bool,
     /// The product of the route, or what a later band takes.
     pub targets: Vec<CardItem>,
     pub byproducts: Vec<CardItem>,
@@ -254,6 +269,11 @@ impl RouteBook {
                 "materials of a route",
                 &route.key,
             )?;
+            require(
+                !route.available || route.material_alternatives.is_empty(),
+                "material alternatives of a route with a facility",
+                &route.key,
+            )?;
             for step in &route.steps {
                 require(steps.contains(step.as_str()), "unknown step", step)?;
             }
@@ -270,10 +290,27 @@ impl RouteBook {
         for recipe in &self.recipes {
             let name = recipe.steps.join("+");
             require(
-                recipes.insert((recipe.steps.clone(), recipe.route.as_deref())),
+                recipes.insert((
+                    recipe.steps.clone(),
+                    recipe.route.as_deref(),
+                    recipe.variant.as_deref(),
+                )),
                 "recipe twice",
                 &name,
             )?;
+            if recipe.variant.is_some() {
+                // An alternative is measured, and stands beside a first one.
+                require(
+                    recipe.names_only.is_empty()
+                        && self.recipes.iter().any(|r| {
+                            r.steps == recipe.steps
+                                && r.route == recipe.route
+                                && r.variant.is_none()
+                        }),
+                    "alternative recipe",
+                    &name,
+                )?;
+            }
             // A recipe is of a band of a route.
             let banded = self
                 .routes
@@ -281,6 +318,11 @@ impl RouteBook {
                 .filter(|r| recipe.route.as_ref().is_none_or(|key| *key == r.key))
                 .any(|r| self.bands(r).iter().any(|b| band_keys(b) == recipe.steps));
             require(banded, "recipe steps", &name)?;
+            require(
+                !recipe.fuel_choice || !recipe.fuel.is_empty(),
+                "fuel choice without fuel",
+                &name,
+            )?;
             let amounts = [&recipe.inputs, &recipe.fuel, &recipe.outputs];
             let positive = amounts
                 .iter()
@@ -322,18 +364,34 @@ impl RouteBook {
         bands
     }
 
-    /// The recipe of a band in a route: the route's own, else the band's.
+    /// The recipe of a band in a route: the route's own, else the band's (the
+    /// one at the default raw material).
     pub fn recipe<S: AsRef<str>>(&self, route: &str, steps: &[S]) -> Option<&Recipe> {
+        self.recipes_of(route, steps).into_iter().next()
+    }
+
+    /// PH3g: every recipe of a band in a route, the one at the default raw
+    /// material first, then the alternatives in the order of the data. The
+    /// route's own recipes, else the band's.
+    pub fn recipes_of<S: AsRef<str>>(&self, route: &str, steps: &[S]) -> Vec<&Recipe> {
         let of = |wanted: Option<&str>| {
-            self.recipes.iter().find(|r| {
-                r.route.as_deref() == wanted
-                    && r.steps
-                        .iter()
-                        .map(String::as_str)
-                        .eq(steps.iter().map(AsRef::as_ref))
-            })
+            let mut found: Vec<&Recipe> = self
+                .recipes
+                .iter()
+                .filter(|r| {
+                    r.route.as_deref() == wanted
+                        && r.steps
+                            .iter()
+                            .map(String::as_str)
+                            .eq(steps.iter().map(AsRef::as_ref))
+                })
+                .collect();
+            // `false` (no variant) sorts first; the sort is stable.
+            found.sort_by_key(|r| r.variant.is_some());
+            found
         };
-        of(Some(route)).or_else(|| of(None))
+        let own = of(Some(route));
+        if own.is_empty() { of(None) } else { own }
     }
 
     /// What the bands after `index` of a route take.
@@ -348,7 +406,7 @@ impl RouteBook {
             for step in band {
                 taken.extend(step.inputs.iter().map(String::as_str));
             }
-            if let Some(recipe) = self.recipe(&route.key, &band_keys(band)) {
+            for recipe in self.recipes_of(&route.key, &band_keys(band)) {
                 let used = recipe.inputs.iter().chain(&recipe.fuel);
                 taken.extend(used.map(|(item, _)| item.as_str()));
                 taken.extend(recipe.names_only.iter().map(String::as_str));
@@ -360,28 +418,57 @@ impl RouteBook {
     /// PH3f: band `index` of a route (a route without a facility has one: its
     /// materials). The targets are what a later band takes, or the route's
     /// product. Water is listed only for a band that takes it as an
-    /// ingredient, and only when it weighs at least half of what is made.
+    /// ingredient, and only when it weighs at least half of what is made. The
+    /// card at the default raw material (see [`RouteBook::cards`]).
     pub fn card(&self, route: &Route, index: usize) -> Card {
+        self.cards(route, index)
+            .into_iter()
+            .next()
+            .unwrap_or_default()
+    }
+
+    /// PH3g: band `index` of a route, once for each raw material the build
+    /// form lets the facility take: the default first, then the alternatives
+    /// in the order of the data (one card for a route without a facility).
+    pub fn cards(&self, route: &Route, index: usize) -> Vec<Card> {
         let named = |key: &String| CardItem {
             key: key.clone(),
             amount: None,
         };
         if !route.available {
-            let inputs = route.materials.iter().filter(|k| *k != "air");
-            return Card {
-                inputs: inputs.map(named).collect(),
-                targets: vec![named(&route.product)],
-                ..Card::default()
-            };
+            return std::iter::once(&route.materials)
+                .chain(&route.material_alternatives)
+                .map(|materials| Card {
+                    inputs: materials
+                        .iter()
+                        .filter(|k| *k != "air")
+                        .map(named)
+                        .collect(),
+                    targets: vec![named(&route.product)],
+                    ..Card::default()
+                })
+                .collect();
         }
         let bands = self.bands(route);
         let Some(band) = bands.get(index) else {
-            return Card::default();
+            return vec![Card::default()];
         };
         let taken = self.taken_later(route, &bands, index);
         let wanted = |item: &str| taken.contains(item) || item == route.product;
-        let Some(recipe) = self.recipe(&route.key, &band_keys(band)) else {
-            return Card::default();
+        let recipes = self.recipes_of(&route.key, &band_keys(band));
+        if recipes.is_empty() {
+            return vec![Card::default()];
+        }
+        recipes
+            .into_iter()
+            .map(|recipe| Self::card_of(band, recipe, &wanted))
+            .collect()
+    }
+
+    fn card_of(band: &[&RouteStep], recipe: &Recipe, wanted: &dyn Fn(&str) -> bool) -> Card {
+        let named = |key: &String| CardItem {
+            key: key.clone(),
+            amount: None,
         };
         if !recipe.names_only.is_empty() {
             let outputs = band.last().map(|s| s.outputs.as_slice()).unwrap_or(&[]);
@@ -392,6 +479,7 @@ impl RouteBook {
                 std::mem::swap(&mut targets, &mut byproducts);
             }
             return Card {
+                fuel_choice: false,
                 inputs: recipe
                     .names_only
                     .iter()
@@ -425,6 +513,7 @@ impl RouteBook {
         Card {
             inputs: items(&recipe.inputs),
             fuel: items(&recipe.fuel),
+            fuel_choice: recipe.fuel_choice,
             targets,
             byproducts,
         }

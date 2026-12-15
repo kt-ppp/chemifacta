@@ -8404,17 +8404,14 @@ routes.step.synth_phenol.site,酸とアルカリが届く場所
 routes.step.phenolic_cure.name,樹脂の縮合と硬化
 routes.step.phenolic_cure.site,フェノールとホルマリンが届く場所
 routes.step.phenolic_cure.ratio,ホルマリン : フェノール
-routes.material.brine,鹹水か海水
+routes.material.brine,鹹水
 routes.material.purified_brine,清めた鹹水
-routes.material.crops,作物
 routes.material.vinegar,酢
 routes.material.water,水
 routes.material.sulfuric_acid,硫酸
 routes.material.salt_cake,芒硝
 routes.material.ammonia_gas,アンモニアのガス
 routes.material.ammonia_mother_liquor,アンモニアの母液
-routes.material.fat,油脂
-routes.material.phosphate,リン鉱石か骨灰
 routes.material.chlorine,塩素
 routes.material.hydrogen,水素
 routes.material.tar_oils,タールの油
@@ -8424,7 +8421,8 @@ routes.material.synthesis_gas,水素と窒素のガス
 routes.material.fluorspar,蛍石
 routes.material.crude_oil,原油
 routes.material.oil_shale,油母頁岩
-routes.material.sea_plants,海藻・塩生植物
+routes.material.seaweed,海藻
+routes.material.halophyte,塩生植物
 routes.material.hydrogen_chloride,塩化水素
 routes.material.copper_catalyst,銅の触媒
 routes.material.catalyst,触媒
@@ -8440,7 +8438,7 @@ routes.screen.no_facility,このゲームでは、まだこの製法の施設が
 routes.screen.note,製法の道筋と量の比は、遊ぶ人のための資料です。ゲームの中の研究者が知っているとは限りません。
 routes.screen.reactions,主な反応
 routes.screen.source,出典：%s
-routes.recipe.note,数は、建てる欄の既定の大きさの施設 1 つの 1 日の量の目安です。条件を変えると変わります。
+routes.recipe.note,数は、建てる欄の既定の大きさの施設 1 つの 1 日の量の目安です。燃料は既定の燃料のときの量です。条件を変えると変わります。
 routes.recipe.day,1 日
 routes.recipe.active,進めています
 routes.recipe.no_facility,—

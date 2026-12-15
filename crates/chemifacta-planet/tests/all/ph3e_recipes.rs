@@ -87,14 +87,31 @@ fn lot_stock(lot: &Lot) -> Stock {
 }
 
 /// The recipes this file measures (step, route).
-const MEASURED: usize = 47;
+const MEASURED: usize = 60;
 
 type Weights<'a> = &'a [(&'a str, f64)];
 
 /// The measured day of the facility of `steps` against its recipe: the same
 /// items, each within 5 %.
 fn check(steps: &[&str], route: Option<&str>, inputs: Weights, fuel: Weights, outputs: Weights) {
+    check_variant(steps, route, None, inputs, fuel, outputs);
+}
+
+/// PH3g: the same at one of the raw materials the build form lets the
+/// facility take (`variant` names it in the data).
+fn check_variant(
+    steps: &[&str],
+    route: Option<&str>,
+    variant: Option<&str>,
+    inputs: Weights,
+    fuel: Weights,
+    outputs: Weights,
+) {
     let step = steps.join("+");
+    let step = match variant {
+        Some(v) => format!("{step} [{v}]"),
+        None => step,
+    };
     println!("== {step} {route:?}\n  in {inputs:?}\n  fuel {fuel:?}\n  out {outputs:?}");
     if std::env::var_os("PH3E_PRINT").is_some() {
         return;
@@ -102,7 +119,9 @@ fn check(steps: &[&str], route: Option<&str>, inputs: Weights, fuel: Weights, ou
     let recipe = RouteBook::bundled()
         .recipes
         .iter()
-        .find(|r| r.steps == steps && r.route.as_deref() == route)
+        .find(|r| {
+            r.steps == steps && r.route.as_deref() == route && r.variant.as_deref() == variant
+        })
         .unwrap_or_else(|| panic!("no recipe for {step} {route:?}"));
     for (part, written, measured) in [
         ("inputs", &recipe.inputs, inputs),
@@ -756,7 +775,10 @@ fn measured_chemicals() {
     s.industry
         .receive_fertilizer_feedstock(FertilizerFeedstock::PhosphateRock, ug(100_000.0).0, city)
         .unwrap();
-    s.acid(100_000.0);
+    s.industry
+        .receive_fertilizer_feedstock(FertilizerFeedstock::BoneAsh, ug(100_000.0).0, city)
+        .unwrap();
+    s.acid(300_000.0);
     coal_lot(&mut s, 1_000_000.0);
     let at = s.pos;
     s.works(WorksKind::CokeOvens, 20_000_000, None, None, None, at);
@@ -786,6 +808,20 @@ fn measured_chemicals() {
             LedgerRegion::HOME,
         )
         .unwrap();
+    let sp_bone = s
+        .industry
+        .build_superphosphate_works_in(
+            &s.region,
+            at,
+            3_600_000,
+            works::SuperphosphateInput {
+                feed: FertilizerFeedstock::BoneAsh,
+                curing_days: 14,
+            },
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
     let am = s
         .industry
         .build_ammonium_sulfate_works_in(
@@ -795,6 +831,34 @@ fn measured_chemicals() {
             works::AmmoniumSulfateInput {
                 fuel: works::KilnFuel::Coal,
                 feed: works::AmmoniaFeed::default(),
+            },
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    // PH3g: on the ammonia works' liquid ammonia (the synthetic route's feed).
+    let e = ElementTable::builtin().unwrap();
+    let ammonia = Lot::new(
+        "substance.ammonia",
+        "ph3e",
+        vec![Component::Chemical {
+            record: "substance.ammonia".into(),
+            formula: "NH3".into(),
+            phase: "l".into(),
+            mol: 100_000.0 / species_molar_mass_formula("NH3", &e).unwrap(),
+        }],
+    );
+    s.item(works::LIQUID_AMMONIA, &ammonia);
+    let am_liquid = s
+        .industry
+        .build_ammonium_sulfate_works_in(
+            &s.region,
+            at,
+            // The form's size in the liquid ammonia's own amount.
+            works::grams_in_feed(1_000_000, works::AmmoniaFeed::LiquidAmmonia).unwrap(),
+            works::AmmoniumSulfateInput {
+                fuel: works::KilnFuel::Coal,
+                feed: works::AmmoniaFeed::LiquidAmmonia,
             },
             &mut s.economy,
             LedgerRegion::HOME,
@@ -817,7 +881,17 @@ fn measured_chemicals() {
     check(
         &["superphosphate"],
         None,
-        &[("phosphate", x.feed_kg), ("sulfuric_acid", x.acid_kg)],
+        &[("phosphate_rock", x.feed_kg), ("sulfuric_acid", x.acid_kg)],
+        &[],
+        &[("superphosphate", x.released_kg)],
+    );
+    let r = s.record(sp_bone);
+    let x = r.superphosphate.as_ref().unwrap();
+    check_variant(
+        &["superphosphate"],
+        None,
+        Some("bone_ash"),
+        &[("bone_ash", x.feed_kg), ("sulfuric_acid", x.acid_kg)],
         &[],
         &[("superphosphate", x.released_kg)],
     );
@@ -832,6 +906,18 @@ fn measured_chemicals() {
             ("quicklime", x.quicklime_kg),
         ],
         &[("coal", x.fuel_kg)],
+        &[("ammonium_sulfate", x.crystallized_kg)],
+    );
+    let r = s.record(am_liquid);
+    let x = r.ammonium_sulfate.as_ref().unwrap();
+    check(
+        &["ammonium_sulfate"],
+        Some("amsulfate_synthetic"),
+        &[
+            ("liquid_ammonia", x.liquor_kg),
+            ("sulfuric_acid", x.acid_kg),
+        ],
+        &[],
         &[("ammonium_sulfate", x.crystallized_kg)],
     );
     let r = s.record(tar);
@@ -1115,6 +1201,19 @@ fn measured_ferm() {
             target: GlueTarget::Glue,
         }),
     );
+    // PH3g: the same works on bones (the form's other raw material).
+    s.industry
+        .receive_animal(chemifacta_economy::SUPPLY_BONE, ug(500_000.0).0)
+        .unwrap();
+    let bone_glue = ferm(
+        &mut s,
+        WorksKind::GlueWorks,
+        2_000_000,
+        FermState::glue(GlueSetting {
+            raw: GlueRaw::Bone,
+            target: GlueTarget::Glue,
+        }),
+    );
     s.days(3);
     let r = s.record(starch);
     let x = r.ferm.as_ref().unwrap();
@@ -1148,6 +1247,31 @@ fn measured_ferm() {
         &[("coal", x.coal_kg)],
         &[("animal_glue", kg(&r.outputs_kg, "animal_glue"))],
     );
+    for _ in 0..20 {
+        if s.industry.works()[&bone_glue]
+            .last
+            .as_ref()
+            .is_some_and(|r| r.outputs_kg.contains_key("animal_glue"))
+        {
+            break;
+        }
+        s.days(1);
+    }
+    let r = s.record(bone_glue);
+    let x = r.ferm.as_ref().unwrap();
+    check_variant(
+        &["glue_boil"],
+        None,
+        Some("bone"),
+        &[
+            ("bone", x.feed_kg),
+            ("quicklime", kg(&x.used_kg, "lime")),
+            ("hydrochloric_acid", kg(&x.used_kg, "hydrochloric_acid")),
+        ],
+        &[("coal", x.coal_kg)],
+        &[("animal_glue", kg(&r.outputs_kg, "animal_glue"))],
+    );
+    s.industry.pause_works(bone_glue).unwrap();
     s.industry
         .receive_crop("tuber", ug(100_000.0).0, s.industry.day())
         .unwrap();
@@ -1203,6 +1327,62 @@ fn measured_ferm() {
         None,
         &[
             ("tuber", x.feed_kg),
+            ("acetic_acid", kg(&x.used_kg, "acetic_acid")),
+        ],
+        &[],
+        &[("preserved_food", kg(&r.outputs_kg, "preserved_food"))],
+    );
+    // PH3g: the other foods the form lays down (one works a day each).
+    s.industry.pause_works(pickled).unwrap();
+    let preserved = |s: &mut Site, food, method| {
+        let id = ferm(
+            s,
+            WorksKind::PreservingWorks,
+            2_000_000,
+            FermState::preserving(PreserveSetting { food, method }),
+        );
+        s.days(1);
+        let r = s.record(id);
+        s.industry.pause_works(id).unwrap();
+        r
+    };
+    s.industry
+        .receive_animal(chemifacta_economy::SUPPLY_MEAT, ug(100_000.0).0)
+        .unwrap();
+    let r = preserved(&mut s, PreserveFood::Meat, PreserveMethod::Salt);
+    let x = r.ferm.as_ref().unwrap();
+    check_variant(
+        &["preserve_salt"],
+        None,
+        Some("meat"),
+        &[("meat", x.feed_kg), ("salt", kg(&x.used_kg, "salt"))],
+        &[],
+        &[("preserved_food", kg(&r.outputs_kg, "preserved_food"))],
+    );
+    s.industry
+        .receive_crop("root", ug(100_000.0).0, s.industry.day())
+        .unwrap();
+    let r = preserved(&mut s, PreserveFood::SweetRoot, PreserveMethod::Salt);
+    let x = r.ferm.as_ref().unwrap();
+    check_variant(
+        &["preserve_salt"],
+        None,
+        Some("sweet_root"),
+        &[("sweet_root", x.feed_kg), ("salt", kg(&x.used_kg, "salt"))],
+        &[],
+        &[("preserved_food", kg(&r.outputs_kg, "preserved_food"))],
+    );
+    s.industry
+        .receive_crop("root", ug(100_000.0).0, s.industry.day())
+        .unwrap();
+    let r = preserved(&mut s, PreserveFood::SweetRoot, PreserveMethod::Vinegar);
+    let x = r.ferm.as_ref().unwrap();
+    check_variant(
+        &["preserve_vinegar"],
+        None,
+        Some("sweet_root"),
+        &[
+            ("sweet_root", x.feed_kg),
             ("acetic_acid", kg(&x.used_kg, "acetic_acid")),
         ],
         &[],
@@ -1310,12 +1490,16 @@ fn measured_nitric_and_aluminium() {
         }],
     );
     s.item(works::PETROLEUM_COKE, &coke);
+    // PH3g: the coke of the ovens, the anode works' other filler.
+    let at = s.pos;
+    s.works(WorksKind::CokeOvens, 1_000_000, None, None, None, at);
+    s.days(5);
     let pitch = Lot::new(
         anode::PITCH,
         "",
         vec![Component::Matrix {
             record: anode::PITCH.into(),
-            mass_kg: 5_000.0,
+            mass_kg: 50_000.0,
             mass_fractions: [
                 ("C", 0.915),
                 ("H", 0.047),
@@ -1336,6 +1520,12 @@ fn measured_nitric_and_aluminium() {
         WorksKind::AnodeWorks,
         default(WorksKind::AnodeWorks),
         FermState::adv(AdvMake::AnodePetroleumCoke),
+    );
+    let oven_anodes = ferm(
+        &mut s,
+        WorksKind::AnodeWorks,
+        default(WorksKind::AnodeWorks),
+        FermState::adv(AdvMake::AnodeOvenCoke),
     );
     let cryolite = ferm(
         &mut s,
@@ -1373,6 +1563,16 @@ fn measured_nitric_and_aluminium() {
         &["anode"],
         None,
         &[("petroleum_coke", x.feed_kg), ("pitch", went(x, "pitch"))],
+        &[("coal", x.coal_kg)],
+        &[("carbon_anode", kg(&r.outputs_kg, "carbon_anode"))],
+    );
+    let r = s.record(oven_anodes);
+    let x = r.ferm.as_ref().unwrap();
+    check_variant(
+        &["anode"],
+        None,
+        Some("oven_coke"),
+        &[("coke", x.feed_kg), ("pitch", went(x, "pitch"))],
         &[("coal", x.coal_kg)],
         &[("carbon_anode", kg(&r.outputs_kg, "carbon_anode"))],
     );
@@ -1545,7 +1745,7 @@ fn measured_factories() {
     let s = Site::in_region(1);
     // The saltworks starts at a quarter (location_study.gd
     // SALTWORKS_FIRST_FACTOR), the lead chamber and soda works at 1.
-    let quote = |design: FactoryDesign, factor: f64| {
+    let quote_in = |s: &Site, design: FactoryDesign, factor: f64| {
         s.industry
             .site_candidates(&s.region)
             .unwrap()
@@ -1565,6 +1765,7 @@ fn measured_factories() {
             })
             .expect("a site for the factory")
     };
+    let quote = |design: FactoryDesign, factor: f64| quote_in(&s, design, factor);
     let kg_of = |stock: &Stock| stock.total().unwrap().0 as f64 / 1e9;
     let feed = |q: &FactoryQuote, port: &str| {
         q.feeds
@@ -1603,6 +1804,33 @@ fn measured_factories() {
             kg_of(&q.outputs["product-acid"]) - pot_acid,
         )],
     );
+    // PH3g: the chamber's other sulfur source, roasted pyrites (region 3 has
+    // the deposit).
+    let hills = Site::in_region(3);
+    let q = quote_in(
+        &hills,
+        FactoryDesign::LeadChamber(LeadChamberPilotConditions {
+            source: chemifacta_core::sulfuric_acid::SulfurSource::Pyrite,
+            ..LeadChamberPilotConditions::default()
+        }),
+        1.0,
+    );
+    let pot_acid = feed(&q, "nitre-pot-acid:feed");
+    check_variant(
+        &["lead_chamber"],
+        None,
+        Some("pyrite"),
+        &[
+            ("pyrite", feed(&q, "sulfur-feed:feed")),
+            ("nitre", feed(&q, "sulfur-feed:nitre")),
+            ("water", feed(&q, "chamber:steam-water")),
+        ],
+        &[],
+        &[(
+            "sulfuric_acid",
+            kg_of(&q.outputs["product-acid"]) - pot_acid,
+        )],
+    );
 }
 
 #[test]
@@ -1612,7 +1840,7 @@ fn measured_soda_works() {
     // Region 1, where the institute starts: the location study's quote at the
     // default design factor, recovery apparatus and brine purification.
     let s = Site::in_region(1);
-    let quote = |route: SodaRoute| {
+    let quote = |route: SodaRoute, dissolved: bool| {
         let mut settings = SodaSettings::default();
         let tower = || Some(ContactorDesign::SieveTray);
         let mut recovery = RecoveryConditions {
@@ -1631,6 +1859,19 @@ fn measured_soda_works() {
             s.industry
                 .apply_purification(&s.region, route, &mut settings, Some(form))
                 .unwrap();
+            if dissolved {
+                // PH3g: the form's other raw salt, the merchant's salt
+                // dissolved in the works' own water.
+                settings.brine_purification = Some(
+                    s.industry
+                        .merchant_dissolved_salt_design(
+                            &s.region,
+                            form,
+                            Some(MerchantPrices::with_import_freight(10.026).unwrap()),
+                        )
+                        .unwrap(),
+                );
+            }
         }
         s.industry
             .site_candidates(&s.region)
@@ -1668,7 +1909,7 @@ fn measured_soda_works() {
             .sum::<f64>()
     };
     let product = |q: &FactoryQuote| q.outputs["product"].total().unwrap().0 as f64 / 1e9;
-    let q = quote(SodaRoute::Leblanc);
+    let q = quote(SodaRoute::Leblanc, false);
     // The captured acid is 0 by default: the chloride goes up the chimney.
     check(
         &["hcl_saltcake", "black_ash"],
@@ -1692,7 +1933,7 @@ fn measured_soda_works() {
         )],
         &[("soda_ash", product(&q))],
     );
-    let q = quote(SodaRoute::Solvay);
+    let q = quote(SodaRoute::Solvay, false);
     check(
         &["ammonia_soda", "ammonia_recover"],
         None,
@@ -1701,6 +1942,32 @@ fn measured_soda_works() {
                 "brine",
                 feed(&q, &["raw-brine-intake:feed", "brine-water-intake:feed"]),
             ),
+            ("ammonia_gas", feed(&q, &["ammonia-makeup:feed"])),
+            ("limestone", feed(&q, &["limestone-intake:feed"])),
+        ],
+        &[(
+            "coal",
+            feed(
+                &q,
+                &[
+                    "bicarbonate-kiln:fuel",
+                    "lime-kiln:fuel",
+                    "ammonia-stripper:fuel",
+                ],
+            ),
+        )],
+        &[("soda_ash", product(&q))],
+    );
+    // PH3g: the form's other raw salt, the merchant's dissolved in the
+    // works' own water.
+    let q = quote(SodaRoute::Solvay, true);
+    check_variant(
+        &["ammonia_soda", "ammonia_recover"],
+        None,
+        Some("dissolved_salt"),
+        &[
+            ("salt", feed(&q, &["salt-dissolver:feed"])),
+            ("water", feed(&q, &["dissolving-water-intake:feed"])),
             ("ammonia_gas", feed(&q, &["ammonia-makeup:feed"])),
             ("limestone", feed(&q, &["limestone-intake:feed"])),
         ],
@@ -1729,9 +1996,20 @@ fn depot_kg(s: &Site, cargo: &str) -> f64 {
 
 #[test]
 fn measured_soap() {
+    // Fat, lime, soda ash and salt sent in; wood cut nearby (the form's fuel).
+    // PH3g: the form's mix at 60 % tallow, and the two fats alone.
+    for (percent, variant) in [
+        (60, None),
+        (100, Some("tallow_only")),
+        (0, Some("coconut_only")),
+    ] {
+        soap_batch(percent, variant);
+    }
+}
+
+fn soap_batch(percent: u32, variant: Option<&str>) {
     use chemifacta_economy::Feedstock;
     use works::{KilnFuel, SoapInput};
-    // Fat, lime, soda ash and salt sent in; wood cut nearby (the form's fuel).
     let mut s = Site::in_region(3);
     let forest = s.forest();
     s.works(WorksKind::LoggingCamp, 20_000_000, None, None, None, forest);
@@ -1773,7 +2051,7 @@ fn measured_soap() {
             s.pos,
             SoapInput {
                 batch_fat_grams: 1_360_000,
-                tallow_percent: 60,
+                tallow_percent: percent,
                 fuel: KilnFuel::Wood,
             },
             &mut s.economy,
@@ -1796,16 +2074,21 @@ fn measured_soap() {
     assert_eq!(days, 4.0);
     let after = held(&s);
     let used = |i: usize| (before[i] - after[i]) / days;
-    check(
+    let inputs: Vec<(&str, f64)> = [
+        ("tallow", used(0)),
+        ("coconut_oil", used(1)),
+        ("soda_ash", used(2)),
+        ("quicklime", used(3)),
+        ("salt", used(4)),
+    ]
+    .into_iter()
+    .filter(|(_, kg)| *kg > 1e-9)
+    .collect();
+    check_variant(
         &["causticize", "saponify"],
         None,
-        &[
-            ("tallow", used(0)),
-            ("coconut_oil", used(1)),
-            ("soda_ash", used(2)),
-            ("quicklime", used(3)),
-            ("salt", used(4)),
-        ],
+        variant,
+        &inputs,
         &[("wood", wood_kg / days)],
         &[
             ("soap", x.soap_kg / days),
@@ -1991,5 +2274,117 @@ fn measured_chlor_alkali_and_ammonia() {
         ],
         &[("coal", x.coal_kg)],
         &[("liquid_ammonia", x.ammonia_kg)],
+    );
+}
+
+/// PH3g: the retort on cannel coal, the form's other rock (region 3 of the
+/// default planet has the bed).
+#[test]
+fn measured_cannel_retort() {
+    use works::ShaleRetortInput;
+    let mut s = Site::in_region(3);
+    s.mine(Mineral::Coal, 30_000_000);
+    s.days(5);
+    let config = chemifacta_planet::PlanetConfig::bundled().unwrap();
+    let slots: Vec<_> = config.slots.iter().map(|x| (x.number, x.kind)).collect();
+    let plan = chemifacta_world::petroleum_plan(8141, &slots)
+        .unwrap()
+        .remove(&3)
+        .unwrap();
+    let system = s.region.petroleum_system(8141, 3, &plan).unwrap();
+    let bed = system
+        .beds
+        .iter()
+        .find(|b| b.kind == BedKind::CannelCoal)
+        .cloned()
+        .expect("a cannel coal bed");
+    s.region
+        .observe_petroleum(&system, bed.position, 2)
+        .unwrap();
+    s.days(3);
+    s.industry
+        .build_pit_in(
+            &s.region,
+            bed.id,
+            80_000_000,
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    s.days(3);
+    let retort = s
+        .industry
+        .build_shale_retort_in(
+            &s.region,
+            s.pos,
+            50_000_000,
+            ShaleRetortInput {
+                rock: BedKind::CannelCoal,
+            },
+            &mut s.economy,
+            LedgerRegion::HOME,
+        )
+        .unwrap();
+    s.days(5);
+    let r = s.record(retort).shale_retort.unwrap();
+    check_variant(
+        &["shale_retort"],
+        None,
+        Some("cannel_coal"),
+        &[("cannel_coal", r.rock_kg)],
+        // The cannel's own gas heats the retort: no coal.
+        &[],
+        &[
+            ("shale_crude_oil", r.oil_kg),
+            ("ammonia_liquor", r.liquor_kg),
+        ],
+    );
+}
+
+/// PH3g: the stoved blast furnace on charcoal, the form's other fuel (its own
+/// site: the charcoal is the kiln's, enough for a day's smelt).
+#[test]
+fn measured_hot_blast_on_charcoal() {
+    use works::{FurnaceFuel, FurnaceInput};
+    let mut s = Site::in_region(3);
+    s.mine(Mineral::Limestone, 20_000_000);
+    s.mine(Mineral::Hematite, 20_000_000);
+    s.days(5);
+    let at = s.pos;
+    let forest = s.forest();
+    s.works(WorksKind::LoggingCamp, 20_000_000, None, None, None, forest);
+    s.days(3);
+    s.works(
+        WorksKind::CharcoalKiln,
+        8_000_000,
+        Some(400),
+        None,
+        None,
+        at,
+    );
+    s.days(15);
+    let furnace = s.works(
+        WorksKind::BlastFurnace,
+        1_000_000,
+        None,
+        Some(FurnaceInput {
+            fuel: FurnaceFuel::Charcoal,
+            limestone_kg_per_t: 1000,
+            stove: true,
+            blast_c: None,
+        }),
+        None,
+        at,
+    );
+    s.days(3);
+    let r = s.record(furnace);
+    let f = r.furnace.as_ref().unwrap();
+    check_variant(
+        &["iron_smelt_hot"],
+        None,
+        Some("charcoal"),
+        &[("hematite", r.input_kg), ("limestone", f.limestone_kg)],
+        &[("charcoal", f.fuel_kg)],
+        &[("pig_iron", f.pig_iron_kg), ("slag", f.slag_made_kg)],
     );
 }
