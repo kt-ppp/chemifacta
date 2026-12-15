@@ -148,6 +148,7 @@ func bands_and_records(screen: Node) -> void:
 	check(text("RouteBandFacility_salt_open_pan_0", screen) == tr("RUST_INDUSTRY_ROUTE_SALTWORKS"), "the facility")
 	check(text("RouteDay_salt_open_pan_0", screen) == tr("routes.recipe.day"), "a day")
 	var band := find("RouteBand_salt_open_pan_0", screen)
+	check(text("SlotName", find("RouteSlot_coal", band)) == tr("routes.recipe.fuel"), "every fuel reads as fuel, also where the form has no fuel choice")
 	var brine := find("RouteSlot_brine", band)
 	check(brine != null and text("SlotName", brine) == tr("routes.material.brine"), "brine goes in")
 	check(brine != null and text("SlotAmount", brine) == "2.7", "its tonnes: " + text("SlotAmount", brine))

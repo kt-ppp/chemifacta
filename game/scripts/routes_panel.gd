@@ -275,8 +275,10 @@ func _render_card(parent: Control, route: Dictionary, band: Dictionary, card: Di
 			_empty_slot(line)
 			continue
 		var fuel: bool = inputs[slot][1] == "fuel"
-		# A fuel the build form lets the player choose reads 燃料, not a name.
-		var fuel_name := tr("routes.recipe.fuel") if fuel and bool(card.get("fuel_choice", false)) else ""
+		# PH3g (user, 2026-12-16): a fuel reads 燃料, not a name. Coke and charcoal stay
+		# named: in a furnace they are also the reducing agent the route depends on.
+		var reductant: bool = str(inputs[slot][0].key) in REDUCTANTS
+		var fuel_name := tr("routes.recipe.fuel") if fuel and not reductant else ""
 		_slot(line, inputs[slot][0], FUEL_LINE if fuel else RAW_LINE,
 			tr("routes.recipe.fuel") if fuel else "", fuel_name)
 		numbered = numbered or inputs[slot][0].amount != null
@@ -332,13 +334,18 @@ func _tag(parent: Control, text: String, colour: Color, radius: int) -> PanelCon
 
 
 ## A 72 px square: the item's name, its day's tonnes and its colour line.
+const REDUCTANTS := ["coke", "charcoal"]
+
+
 func _slot(parent: Control, entry_item: Dictionary, line: Color, role: String, called: String = "") -> void:
 	var full := called if not called.is_empty() else good_name(str(entry_item.key))
 	var slot := Panel.new()
 	slot.name = "RouteSlot_" + str(entry_item.key)
 	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
 	slot.add_theme_stylebox_override("panel", _box(SLOT, 3, 0))
-	slot.tooltip_text = full if role.is_empty() or not called.is_empty() else "%s（%s）" % [full, role]
+	slot.tooltip_text = full if role.is_empty() else "%s（%s）" % [full, role]
+	if not called.is_empty():
+		slot.tooltip_text = tr("routes.recipe.fuel_default") % good_name(str(entry_item.key))
 	parent.add_child(slot)
 	var short := full.get_slice("（", 0) if full.length() > 8 else full
 	var name_label := _label(slot, short, 12, INK)

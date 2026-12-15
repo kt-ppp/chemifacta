@@ -8444,6 +8444,7 @@ routes.recipe.active,進めています
 routes.recipe.no_facility,—
 routes.recipe.join,・
 routes.recipe.fuel,燃料
+routes.recipe.fuel_default,燃料（既定は%s）
 routes.recipe.byproduct,副産物
 routes.site.good,向く
 routes.site.bad,向かない
