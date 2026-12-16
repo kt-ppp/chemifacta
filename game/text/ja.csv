@@ -8441,7 +8441,7 @@ routes.screen.no_facility,このゲームでは、まだこの製法の施設が
 routes.screen.note,製法の道筋と量の比は、遊ぶ人のための資料です。ゲームの中の研究者が知っているとは限りません。
 routes.screen.reactions,主な反応
 routes.screen.source,出典：%s
-routes.recipe.note,流れの太さと数は、建てる欄の既定の大きさの施設 1 つが 1 日に使う重さと作る重さの目安です。燃料は既定の燃料のときの量です。空気や煙、少しの水は描いていないので、左右の合計は同じになりません。条件を変えると変わります。
+routes.recipe.note,流れの太さと数は、建てる欄の既定の大きさの施設 1 つが 1 日に使う重さと作る重さの目安です。燃料は既定の燃料のときの量です。空気や煙、蒸発した水、残りの液などは描いていないので、左右の合計は同じになりません。条件を変えると変わります。
 routes.recipe.day,1 日
 routes.recipe.join,・
 routes.recipe.fuel,燃料
