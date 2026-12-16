@@ -1404,6 +1404,7 @@ sandbox_bar.refresh.day_text,第 %d 日
 sandbox_bar.refresh.advancing,日を進めています…
 sandbox_bar.refresh.funds_text,資金 
 sandbox_bar.refresh.balance_text,本日の収支 
+sandbox_bar.day.tooltip,この日の %d 時（1 日は 24 時）
 sandbox_workspace.delivery_sources.label,倉庫（%s）
 title.show_title.button,はじめから
 title.show_title.label,研究機関を立ち上げ、自由に発展させます。
@@ -8471,3 +8472,9 @@ great_work.step.pilot,%sをパイロットで確かめましょう。
 great_work.step.build_route,%sを建てましょう。%sが向いています。
 great_work.facility.soda_works,ソーダ工場
 great_work.facility.sulfuric_works,硫酸工場
+loading.institution,研究機関を準備しています
+loading.region,地域の地形と鉱床を作っています
+loading.transport,道と輸送を整えています
+loading.save,記録を読み込んでいます
+loading.screen,画面を読み込んでいます
+loading.world,3D の表示を準備しています

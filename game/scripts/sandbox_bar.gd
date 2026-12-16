@@ -38,6 +38,13 @@ var _phase_wanted := false
 var _notices: PanelContainer
 ## UI3: 「日を進めています…」 beside the date while a long day is calculated.
 var _advancing: Label
+## UI4: how far the day has gone (`elapsed_hours` / 24) under 「第 n 日」.
+var _day_box: VBoxContainer
+var _day_bar: ProgressBar
+var _day_fill: StyleBoxFlat
+var _day_hour := -1
+const DAY_FILL := Color("E4EAF1")
+const DAY_FILL_STOPPED := Color("6B7785")
 
 
 static func workspace(context: Node) -> Node:
@@ -143,7 +150,7 @@ func _ready() -> void:
 	# RT1b-2: 6 px (was 8) leaves room for the research status at 1280 px.
 	line.add_theme_constant_override("separation", 6)
 	add_child(line)
-	_day = _label(line, "SandboxDay")
+	_add_day(line)
 	_advancing = _label(line, "SandboxAdvancing")
 	_advancing.text = tr("sandbox_bar.refresh.advancing")
 	_advancing.add_theme_font_size_override("font_size", 11)
@@ -237,6 +244,60 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_fit_width()
+	_refresh_day_bar()
+
+
+## UI4: 「第 n 日」 with the bar of the day under it, the same build as the badge's
+## (two rows, 1 px apart; 4 px high, 84 px or the text's width). Only the value
+## changes each frame.
+func _add_day(parent: Node) -> void:
+	_day_box = VBoxContainer.new()
+	_day_box.name = "SandboxDayBox"
+	_day_box.add_theme_constant_override("separation", 1)
+	_day_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_day_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(_day_box)
+	_day = _label(_day_box, "SandboxDay")
+	_day_bar = ProgressBar.new()
+	_day_bar.name = "SandboxDayProgress"
+	_day_bar.show_percentage = false
+	_day_bar.max_value = 1.0
+	_day_bar.step = 0.0
+	_day_bar.custom_minimum_size = Vector2(84, 4)
+	_day_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("2E3A48")
+	track.set_corner_radius_all(2)
+	_day_fill = StyleBoxFlat.new()
+	_day_fill.bg_color = DAY_FILL
+	_day_fill.set_corner_radius_all(2)
+	_day_bar.add_theme_stylebox_override("background", track)
+	_day_bar.add_theme_stylebox_override("fill", _day_fill)
+	_day_box.add_child(_day_bar)
+	_day_bar.visible = false
+
+
+## UI4: the hours of the day gone, 0 to 1; filled while the day is calculated.
+## The bar (not the day's number) is shown only in a running game, and not on the title.
+func _refresh_day_bar() -> void:
+	if _day_box == null:
+		return
+	var source := workspace(self)
+	var shown := source != null and bool(source.get("active")) and current_screen != "title"
+	if shown != _day_bar.visible:
+		_day_bar.visible = shown
+	if not shown:
+		return
+	var hours := clampf(float(source.get("elapsed_hours")), 0.0, 24.0)
+	_day_bar.value = hours / 24.0
+	var stopped := int(source.get("speed")) == 0
+	var color := DAY_FILL_STOPPED if stopped else DAY_FILL
+	if _day_fill.bg_color != color:
+		_day_fill.bg_color = color
+	var hour := mini(int(hours), 24)
+	if hour != _day_hour:
+		_day_hour = hour
+		_day_box.tooltip_text = tr("sandbox_bar.day.tooltip") % hour
 
 
 ## PH1d: with 「大事業」 and the phase's badge the bar keeps 1280 px by leaving

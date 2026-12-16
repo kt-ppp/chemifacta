@@ -86,6 +86,20 @@ func bar_state() -> Dictionary:
 ## `phase_limits` (PH1c): the great works' phases limit what the society opens
 ## (regions, researchers, orders). The title screen's new game turns it on.
 func start_new(seed: int = 123, institution_name: Variant = null, region_seed: int = 8141, phase_limits: bool = false) -> Dictionary:
+	var begun := begin_new(seed, institution_name, region_seed, phase_limits)
+	if not begun.get("ok", false): return begun
+	for stage: Dictionary in begun.stages:
+		var result: Dictionary = (stage.run as Callable).call()
+		if not result.get("ok", false): return result
+	return {"ok": true}
+
+## UI4 (docs/design/ui4-progress-bars.md 2.3): `start_new` in stages, so a loading
+## screen can say what is done and how far. `begin_new` starts the candidate
+## economy with its name (quick; a wrong name is refused here, before anything is
+## shown) and returns `{ok, stages: [{key, run}]}`; running every stage in order
+## is exactly `start_new` (the same calls, the same world, the same save).
+## Nothing of the game is replaced before the last stage commits it.
+func begin_new(seed: int = 123, institution_name: Variant = null, region_seed: int = 8141, phase_limits: bool = false) -> Dictionary:
 	var refused := refuse_while_advancing()
 	if not refused.is_empty(): return refused
 	var candidate: RefCounted = ClassDB.instantiate("EconomySession")
@@ -94,22 +108,34 @@ func start_new(seed: int = 123, institution_name: Variant = null, region_seed: i
 	if institution_name != null:
 		result = candidate.set_institution_name(str(institution_name))
 		if not result.get("ok", false): return result
-	result = NotebookWorkspace.start_challenge(seed)
-	if not result.get("ok", false): return result
-	result = NotebookWorkspace.lab.load_scenario("sandbox-lab-v1", seed)
-	if not result.get("ok", false): return result
-	var world := WorldSession.new()
-	result = world.generate_region(region_seed)
-	if not result.get("ok", false): return result
-	var transport: Dictionary = candidate.configure_transport(world)
-	if not transport.get("ok", false): return transport
-	if phase_limits:
-		var limited: Dictionary = candidate.start_society_limits(world)
-		if not limited.get("ok", false): return limited
+	var plan := {"world": null}
+	return {"ok": true, "stages": [
+		{"key": "institution", "run": func() -> Dictionary:
+			var challenge: Dictionary = NotebookWorkspace.start_challenge(seed)
+			if not challenge.get("ok", false): return challenge
+			return NotebookWorkspace.lab.load_scenario("sandbox-lab-v1", seed)},
+		{"key": "region", "run": func() -> Dictionary:
+			var world := WorldSession.new()
+			var generated: Dictionary = world.generate_region(region_seed)
+			if not generated.get("ok", false): return generated
+			plan.world = world
+			plan["generated"] = generated
+			return generated},
+		{"key": "transport", "run": func() -> Dictionary:
+			var world: WorldSession = plan.world
+			var transport: Dictionary = candidate.configure_transport(world)
+			if not transport.get("ok", false): return transport
+			if phase_limits:
+				var limited: Dictionary = candidate.start_society_limits(world)
+				if not limited.get("ok", false): return limited
+			return _commit_new(candidate, world, plan.generated)},
+	]}
+
+func _commit_new(candidate: RefCounted, world: WorldSession, generated: Dictionary) -> Dictionary:
 	cancel_requests()
 	RegionWorkspace.session = world
 	RegionWorkspace.reset_region()
-	RegionWorkspace.accept(result)
+	RegionWorkspace.accept(generated)
 	# The player owns an empty lakeside plot. The old steady-state standard
 	# layout remains a tool/fixture, and may be placed explicitly later.
 	FacilityWorkspace.data = load("res://scripts/facility_data.gd").new()
