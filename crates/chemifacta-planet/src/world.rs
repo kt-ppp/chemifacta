@@ -2964,11 +2964,11 @@ impl World {
         };
         let env = state.industry.environment();
         let (intake_node, _) = crate::soap_site::region_city_intake_hardness(&state.region, env)?;
-        let node_targets = crate::soap_site::water_targets_by_node(&state.region, env)?;
         let analyzed = crate::soap_site::analyzed_water_targets(&state.region);
-        Ok(node_targets
-            .get(&intake_node)
-            .is_some_and(|ts| ts.iter().any(|t| analyzed.contains(t))))
+        Ok(
+            crate::soap_site::water_targets_at(&state.region, env, intake_node)?
+                .is_some_and(|ts| ts.iter().any(|t| analyzed.contains(t))),
+        )
     }
     /// FAT1d: analyzed city river water hardness (`None` until analyzed).
     pub fn analyzed_city_water_hardness_mg_l(&self, number: RegionNumber) -> Result<Option<f64>> {

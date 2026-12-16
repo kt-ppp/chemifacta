@@ -452,6 +452,33 @@ fn save_restore_reproduces_pending_bookings_arrivals_and_bytes() {
 }
 
 #[test]
+fn saved_summary_gives_the_day_and_lots_on_their_way_of_the_loaded_state() {
+    let (catalog, network) = setup();
+    let mut state = LogisticsState::new(catalog, network).unwrap();
+    let check = |state: &LogisticsState| {
+        let bytes = state.save_json().unwrap();
+        let loaded = LogisticsState::load_json(&bytes).unwrap();
+        assert_eq!(
+            LogisticsState::saved_summary(&bytes).unwrap(),
+            (loaded.day(), loaded.shipments().len())
+        );
+    };
+    check(&state);
+    state.deposit(NodeId(0), "limestone", Grams(200_003)).unwrap();
+    state.dispatch(&request("limestone", 100_001, 2)).unwrap();
+    state.dispatch(&request("limestone", 5_000, 2)).unwrap();
+    check(&state);
+    for _ in 0..4 {
+        state.advance_day().unwrap();
+        check(&state);
+    }
+    let bytes = state.save_json().unwrap();
+    let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    value["version"] = 99.into();
+    assert!(LogisticsState::saved_summary(&serde_json::to_vec(&value).unwrap()).is_err());
+}
+
+#[test]
 fn invalid_saves_are_rejected() {
     let (catalog, network) = setup();
     let mut state = LogisticsState::new(catalog, network).unwrap();

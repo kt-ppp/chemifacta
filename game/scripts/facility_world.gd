@@ -185,7 +185,14 @@ func height_at(x: float, z: float) -> float:
 	var relief := (sin(x * 0.037 + sin(z * 0.021) * 2.0) + cos(z * 0.045)) * minf(outside * 0.06, 8.0)
 	return minf(bank * 0.10, 0) + hills + relief
 
-func _build_terrain() -> void:
+## PERF4: the ground's mesh is a pure function of `height_at` (fixed formulas,
+## no seed, no world state), so it is made once and reused when the screen is
+## opened again. One mesh; nothing in the world can change it.
+static var _terrain_mesh: ArrayMesh
+
+func _terrain_mesh_built() -> ArrayMesh:
+	if _terrain_mesh != null:
+		return _terrain_mesh
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var step := 8.0
@@ -197,8 +204,12 @@ func _build_terrain() -> void:
 			for index in [0,1,2,1,3,2]:
 				mesh.add_vertex(points[index])
 	mesh.generate_normals()
+	_terrain_mesh = mesh.commit()
+	return _terrain_mesh
+
+func _build_terrain() -> void:
 	var terrain := MeshInstance3D.new()
-	terrain.mesh = mesh.commit()
+	terrain.mesh = _terrain_mesh_built()
 	ground_material = ShaderMaterial.new()
 	ground_material.shader = preload("res://assets/shaders/salt_ground.gdshader")
 	ground_material.set_shader_parameter("grain",grain)

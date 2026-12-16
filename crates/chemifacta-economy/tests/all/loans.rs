@@ -477,3 +477,27 @@ fn current_revision_archives_can_omit_an_empty_loan_state() {
         restored.validate().unwrap();
     }
 }
+
+/// PERF4: the top bar's numbers are the full view's, through borrowing, spending
+/// and the days that follow (arrears included).
+#[test]
+fn bar_view_matches_the_full_view() {
+    let mut e = economy();
+    let same = |e: &Economy| {
+        let full = e.player_view();
+        let bar = e.bar_view();
+        assert_eq!(
+            (bar.day, bar.funds, bar.today_net, bar.arrears_total),
+            (full.day, full.funds, full.today_net, full.arrears_total)
+        );
+    };
+    same(&e);
+    e.borrow("small").unwrap();
+    same(&e);
+    spend_all(&mut e);
+    same(&e);
+    for _ in 0..200 {
+        e.advance_day(0).unwrap();
+        same(&e);
+    }
+}

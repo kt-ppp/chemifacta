@@ -342,6 +342,17 @@ pub struct OrderView {
     pub region: u32,
 }
 
+/// PERF4: what the top bar shows (the day, the funds, today's balance and what
+/// is owed past due): the same values as in `EconomyView`, without the ledger,
+/// orders and loans the bar does not use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BarView {
+    pub day: u64,
+    pub funds: u64,
+    pub today_net: i64,
+    pub arrears_total: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EconomyView {
@@ -948,6 +959,16 @@ impl Economy {
     #[doc(hidden)]
     pub fn is_legacy_archive(&self) -> bool {
         self.data.schema_version == LEGACY_SCHEMA
+    }
+
+    pub fn bar_view(&self) -> BarView {
+        let s = &self.data.state;
+        BarView {
+            day: s.day,
+            funds: s.funds,
+            today_net: s.ledger.totals_since(s.day).net,
+            arrears_total: self.arrears_total(),
+        }
     }
 
     pub fn player_view(&self) -> EconomyView {

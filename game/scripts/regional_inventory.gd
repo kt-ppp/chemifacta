@@ -172,6 +172,11 @@ var factory_details: VBoxContainer
 var warehouse_rows: VBoxContainer
 var _market_receipt := ""
 var _export_receipt := ""
+## PERF4: a screen that refreshes this panel itself (the region screens) sets
+## this before adding it: the panel then neither refreshes on its own at
+## `_ready` nor listens to `SandboxWorkspace.changed` (the screen's own refresh
+## already ends in `refresh`), so one change builds the rows once.
+var driven := false
 
 func _ready() -> void:
 	name = "RegionalInventory"
@@ -187,6 +192,7 @@ func _ready() -> void:
 	status = View.label("", "NoteLabel", true)
 	status.name = "WarehouseStatus"
 	add_child(status)
+	if driven: return
 	SandboxWorkspace.changed.connect(refresh)
 	refresh()
 

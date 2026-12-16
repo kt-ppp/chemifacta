@@ -30,6 +30,12 @@ var _last_distance := -1.0
 var _water_level := -1.0
 var _factory_snapshot := ""
 var _forest := PackedByteArray()
+## PERF4: the terrain's chunk meshes depend only on the height grid, its spacing,
+## extent and lake level, and the quality (segments); they are kept by those (the
+## grid itself is compared, the hash only finds the entry) and reused when the
+## screen opens again. At most MESH_CACHE_LIMIT entries, the oldest used dropped.
+const MESH_CACHE_LIMIT := 3
+static var _mesh_cache: Dictionary = {}
 
 func _ready() -> void:
 	detail.seed = 104729
@@ -100,6 +106,7 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 	_show_forest(dto)
 	var chunk_size := extent / 8.0
 	# Store three independently bounded meshes per chunk; distance only changes display.
+	var cached := _cached_meshes(lightweight)
 	for z in range(8):
 		for x in range(8):
 			var instance := MeshInstance3D.new()
@@ -107,9 +114,17 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 			instance.material_override = material
 			add_child(instance)
 			var meshes: Array[ArrayMesh] = []
-			for segments in ([20,10,5] if lightweight else [40,20,10]):
-				meshes.append(_chunk_mesh(Vector2(x,z)*chunk_size,chunk_size,segments))
+			if cached.is_empty():
+				for segments in ([20,10,5] if lightweight else [40,20,10]):
+					meshes.append(_chunk_mesh(Vector2(x,z)*chunk_size,chunk_size,segments))
+			else:
+				meshes.assign(cached.meshes[z*8+x])
 			chunks.append({"node":instance,"meshes":meshes,"center":Vector3((x+0.5)*chunk_size,0,(z+0.5)*chunk_size),"lod":-1})
+	if cached.is_empty():
+		_keep_meshes(lightweight)
+	else:
+		metrics.mesh_vertices = cached.vertices
+		metrics.mesh_cpu_bytes = cached.bytes
 	metrics.mesh_generation_ms = (Time.get_ticks_usec()-started)/1000.0
 	_build_water()
 	_build_markers()
@@ -120,6 +135,29 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 	camera.update_pose()
 	_last_distance = -1
 	update_lod()
+
+func _mesh_key(lightweight: bool) -> String:
+	return "%d|%s|%s|%s|%s|%d" % [side, spacing, extent, lake_level, lightweight, hash(heights)]
+
+## The kept chunk meshes of the present grid, or {} when none match.
+func _cached_meshes(lightweight: bool) -> Dictionary:
+	var key := _mesh_key(lightweight)
+	var entry: Dictionary = _mesh_cache.get(key, {})
+	if entry.is_empty() or entry.heights != heights:
+		return {}
+	_mesh_cache.erase(key)
+	_mesh_cache[key] = entry
+	return entry
+
+func _keep_meshes(lightweight: bool) -> void:
+	var all: Array = []
+	for chunk in chunks:
+		all.append(chunk.meshes)
+	var key := _mesh_key(lightweight)
+	_mesh_cache.erase(key)
+	_mesh_cache[key] = {"heights": heights.duplicate(), "meshes": all, "vertices": metrics.mesh_vertices, "bytes": metrics.mesh_cpu_bytes}
+	while _mesh_cache.size() > MESH_CACHE_LIMIT:
+		_mesh_cache.erase(_mesh_cache.keys()[0])
 
 func height_at(x: float, z: float, visual: bool = true) -> float:
 	if heights.is_empty():

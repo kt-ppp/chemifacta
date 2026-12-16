@@ -54,6 +54,18 @@ static func read_state(context: Node) -> Dictionary:
 	return response.get("state", response)
 
 
+## PERF4: the numbers the bar shows (`day`, `funds`, `today_balance`, `arrears_total`,
+## `speed`), from the workspace's light query when it has one.
+static func read_bar_state(context: Node) -> Dictionary:
+	var source := workspace(context)
+	if source == null or not source.has_method("bar_state"):
+		return read_state(context)
+	var response: Variant = source.call("bar_state")
+	if not response is Dictionary or not response.get("ok", true):
+		return {}
+	return response
+
+
 static func invoke(context: Node, method: StringName, arguments: Array = []) -> Dictionary:
 	var source := workspace(context)
 	if source == null or not source.has_method(method):
@@ -253,7 +265,7 @@ func _fit_width() -> void:
 
 
 func refresh() -> void:
-	var data := read_state(self)
+	var data := read_bar_state(self)
 	var funds := int(data.get("funds", 0))
 	var balance := int(data.get("today_balance", 0))
 	_day.text = tr("sandbox_bar.refresh.day_text") % int(data.get("day", 1))

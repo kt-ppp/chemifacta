@@ -44,14 +44,29 @@ var inventory: VBoxContainer
 var transport: VBoxContainer
 var transport_rule: HSeparator
 ## MINE1b: 「採掘所」 under 「地点と調査」 (the 資源の調査 mode of the map).
-var mine_panel: VBoxContainer
+## PERF4: the three sections of the 資源の調査 mode are built when first needed
+## (the properties below make them on first use), not each time a region screen opens.
+var mine_panel: VBoxContainer:
+	get:
+		if _mine_panel == null: _mine_panel = _section_panel(MinePanel.new(), mine_rule)
+		return _mine_panel
+var _mine_panel: VBoxContainer
 var mine_rule: HSeparator
 ## MET1d-1: 「施設を建てる」 under the mines' section (the same map mode).
-var works_panel: VBoxContainer
+var works_panel: VBoxContainer:
+	get:
+		if _works_panel == null: _works_panel = _section_panel(WorksPanel.new(), works_rule)
+		return _works_panel
+var _works_panel: VBoxContainer
 var works_rule: HSeparator
 ## PET1b: the 「油」 section under them (the same map mode).
-var petroleum_panel: VBoxContainer
+var petroleum_panel: VBoxContainer:
+	get:
+		if _petroleum_panel == null: _petroleum_panel = _section_panel(PetroleumPanel.new(), petroleum_rule)
+		return _petroleum_panel
+var _petroleum_panel: VBoxContainer
 var petroleum_rule: HSeparator
+var _rows: VBoxContainer
 var title_label: Label
 var subtitle: Label
 
@@ -59,8 +74,8 @@ func _ready() -> void:
 	RegionWorkspace.ensure_data()
 	_build_ui()
 	SandboxWorkspace.changed.connect(_sandbox_changed)
+	# PERF4: `set_display` ends in `refresh`; a second one here only repeated it.
 	set_display(show_map)
-	refresh()
 	# MET1d-3.1: 「この場所に高炉を建てる」 of the location comparison.
 	if show_map and not RegionWorkspace.pending_works.is_empty():
 		var request: Dictionary = RegionWorkspace.pending_works
@@ -168,6 +183,7 @@ func _build_ui() -> void:
 	panel.get_parent().custom_minimum_size = Vector2(300,0)
 	var scroll := View.scrollbox(panel)
 	var rows := View.column(scroll)
+	_rows = rows
 	details = View.label("", "",true)
 	survey_result = View.label("", "", true)
 	survey_result.name = "RegionSurveyResult"
@@ -182,16 +198,10 @@ func _build_ui() -> void:
 	# MINE1b: the 「採掘所」 section of a found deposit.
 	mine_rule = HSeparator.new()
 	rows.add_child(mine_rule)
-	mine_panel = MinePanel.new()
-	rows.add_child(mine_panel)
 	works_rule = HSeparator.new()
 	rows.add_child(works_rule)
-	works_panel = WorksPanel.new()
-	rows.add_child(works_panel)
 	petroleum_rule = HSeparator.new()
 	rows.add_child(petroleum_rule)
-	petroleum_panel = PetroleumPanel.new()
-	rows.add_child(petroleum_panel)
 	# T1b: the 「交通」 section under 「地点と調査」.
 	transport_rule = HSeparator.new()
 	rows.add_child(transport_rule)
@@ -205,6 +215,7 @@ func _build_ui() -> void:
 	rows.add_child(legend)
 	rows.add_child(HSeparator.new())
 	inventory = Inventory.new()
+	inventory.driven = true
 	rows.add_child(inventory)
 	rows.add_child(HSeparator.new())
 	rows.add_child(View.label(tr("region.build_ui.label_3"), "WarningLabel",true))
@@ -212,6 +223,13 @@ func _build_ui() -> void:
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	shell.add_child(status)
 	shell.add_child(View.label(tr("region.build_ui.label_4"), "NoteLabel"))
+
+## PERF4: add a lazily built section right under its rule, hidden until `refresh` shows it.
+func _section_panel(panel: VBoxContainer, rule: HSeparator) -> VBoxContainer:
+	panel.visible = false
+	_rows.add_child(panel)
+	_rows.move_child(panel, rule.get_index() + 1)
+	return panel
 
 func set_display(value: bool) -> void:
 	show_map = value
@@ -286,15 +304,19 @@ func refresh() -> void:
 	details.theme_type_variation = "WarningLabel" if map.mode == "environment" else ""
 	inventory.visible = SandboxWorkspace.active
 	if SandboxWorkspace.active: inventory.refresh()
-	mine_panel.visible = mines_shown
+	# PERF4: a section not yet built stays unbuilt while it is hidden.
+	var mines_section: VBoxContainer = mine_panel if mines_shown else _mine_panel
+	if mines_section != null: mines_section.visible = mines_shown
 	mine_rule.visible = mines_shown
-	if mines_shown: mine_panel.refresh()
-	works_panel.visible = mines_shown
+	if mines_shown: mines_section.refresh()
+	var works_section: VBoxContainer = works_panel if mines_shown else _works_panel
+	if works_section != null: works_section.visible = mines_shown
 	works_rule.visible = mines_shown
-	if mines_shown: works_panel.refresh()
-	petroleum_panel.visible = mines_shown
+	if mines_shown: works_section.refresh()
+	var petroleum_section: VBoxContainer = petroleum_panel if mines_shown else _petroleum_panel
+	if petroleum_section != null: petroleum_section.visible = mines_shown
 	petroleum_rule.visible = mines_shown
-	if mines_shown: petroleum_panel.refresh()
+	if mines_shown: petroleum_section.refresh()
 	var transport_shown: bool = show_map and map.mode == "transport" and SandboxWorkspace.active
 	transport.visible = transport_shown
 	transport_rule.visible = transport_shown
@@ -391,6 +413,9 @@ func _sandbox_changed() -> void:
 	if SandboxWorkspace.active and is_inside_tree():
 		if not world.chunks.is_empty(): world.update_public_state(RegionWorkspace.dto)
 		refresh()
+	elif is_inside_tree() and inventory != null:
+		# PERF4: the panel no longer listens itself; it still clears when the sandbox ends.
+		inventory.refresh()
 
 func overview() -> void:
 	world.camera.focus = Vector3.ONE*float(RegionWorkspace.dto.extent_m)*0.5

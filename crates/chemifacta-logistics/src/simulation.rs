@@ -135,7 +135,35 @@ struct Save {
     state: LogisticsState,
 }
 
+/// PERF4: only the day and the number of lots on their way, read from a save
+/// without building (and checking) the whole state.
+#[derive(Deserialize)]
+struct SavedSummary {
+    version: u32,
+    state: SavedSummaryState,
+}
+
+#[derive(Deserialize)]
+struct SavedSummaryState {
+    day: u64,
+    in_flight: BTreeMap<u64, serde::de::IgnoredAny>,
+}
+
 impl LogisticsState {
+    /// The day and the count of lots on their way of a save `save_json`
+    /// wrote (what `load_json(bytes)` then `day()` and `shipments().len()`
+    /// give), without the cost of loading it. The save is not validated:
+    /// pass bytes this build wrote or already loaded.
+    pub fn saved_summary(bytes: &[u8]) -> Result<(u64, usize), LogisticsError> {
+        require(bytes.len() <= MAX_SAVE_BYTES, "save exceeds 64 MiB")?;
+        let saved: SavedSummary =
+            serde_json::from_slice(bytes).map_err(|e| LogisticsError::Invalid(e.to_string()))?;
+        if saved.version != SAVE_VERSION {
+            return Err(LogisticsError::SaveVersion);
+        }
+        Ok((saved.state.day, saved.state.in_flight.len()))
+    }
+
     pub fn new(mut catalog: Catalog, mut network: Network) -> Result<Self, LogisticsError> {
         catalog.canonicalize()?;
         network.rebuild(&catalog)?;

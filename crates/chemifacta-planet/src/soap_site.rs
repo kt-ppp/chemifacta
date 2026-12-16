@@ -80,9 +80,8 @@ pub struct SoapComparison {
     pub sites: Vec<SoapSite>,
 }
 
-/// Map every water node in `env` to the river/lake survey target(s) it sits on
-/// or drains downstream into.
-pub(crate) fn water_targets_by_node(
+/// The survey targets (rivers and the lake) that sit directly on a water node.
+fn direct_water_targets(
     region: &Region,
     env: &Environment,
 ) -> Result<BTreeMap<u32, Vec<SurveyTarget>>> {
@@ -107,22 +106,59 @@ pub(crate) fn water_targets_by_node(
     {
         direct.insert(lake_node, vec![SurveyTarget::Lake(lake.id)]);
     }
+    Ok(direct)
+}
+
+/// The targets of the first water node on `start`'s way downstream that has
+/// any (`start` itself included); `None` when the water never reaches one.
+fn resolve_water_targets(
+    env: &Environment,
+    direct: &BTreeMap<u32, Vec<SurveyTarget>>,
+    start: u32,
+    max_hops: usize,
+) -> Option<Vec<SurveyTarget>> {
+    let mut cur = start;
+    for _ in 0..=max_hops {
+        if let Some(targets) = direct.get(&cur) {
+            return Some(targets.clone());
+        }
+        let next = env.water_nodes().get(&cur).and_then(|n| n.downstream)?;
+        cur = next;
+    }
+    None
+}
+
+/// Map every water node in `env` to the river/lake survey target(s) it sits on
+/// or drains downstream into.
+pub(crate) fn water_targets_by_node(
+    region: &Region,
+    env: &Environment,
+) -> Result<BTreeMap<u32, Vec<SurveyTarget>>> {
+    let direct = direct_water_targets(region, env)?;
     let max_hops = env.water_nodes().len();
     let mut resolved = BTreeMap::new();
     for &start in env.water_nodes().keys() {
-        let mut cur = start;
-        for _ in 0..=max_hops {
-            if let Some(targets) = direct.get(&cur) {
-                resolved.insert(start, targets.clone());
-                break;
-            }
-            let Some(next) = env.water_nodes().get(&cur).and_then(|n| n.downstream) else {
-                break;
-            };
-            cur = next;
+        if let Some(targets) = resolve_water_targets(env, &direct, start, max_hops) {
+            resolved.insert(start, targets);
         }
     }
     Ok(resolved)
+}
+
+/// `water_targets_by_node(region, env)[node]` without resolving the other
+/// nodes (PERF4: the city's intake only).
+pub(crate) fn water_targets_at(
+    region: &Region,
+    env: &Environment,
+    node: u32,
+) -> Result<Option<Vec<SurveyTarget>>> {
+    let direct = direct_water_targets(region, env)?;
+    Ok(resolve_water_targets(
+        env,
+        &direct,
+        node,
+        env.water_nodes().len(),
+    ))
 }
 
 /// Surveyed lake and river targets that have both `CaCl2` and `MgCl2`

@@ -285,20 +285,22 @@ impl State {
             })
             .collect::<Result<Vec<_>, String>>()?
             .into();
+        // PERF4: the day and the lots on their way only; loading the whole
+        // transport state for them took most of a `get_state`.
         if let Some(saved) = &self.logistics_json {
-            let transport = LogisticsState::load_json(saved.as_bytes()).map_err(err)?;
-            view["logistics_day"] = json!(transport.day());
-            view["shipments_in_transit"] = json!(transport.shipments().len());
+            let (day, in_transit) =
+                LogisticsState::saved_summary(saved.as_bytes()).map_err(err)?;
+            view["logistics_day"] = json!(day);
+            view["shipments_in_transit"] = json!(in_transit);
         }
         let outbound = self
             .regional_market_freight
             .iter()
             .try_fold(0usize, |sum, f| {
                 Ok::<_, String>(
-                    sum + LogisticsState::load_json(f.logistics_json.as_bytes())
+                    sum + LogisticsState::saved_summary(f.logistics_json.as_bytes())
                         .map_err(err)?
-                        .shipments()
-                        .len(),
+                        .1,
                 )
             })?;
         if outbound > 0 {
@@ -518,6 +520,16 @@ impl EconomySession {
     #[func]
     fn get_state(&self) -> VarDictionary {
         response(self.player_view())
+    }
+    /// PERF4: `{ok, day, funds, today_balance, arrears_total}`, the same
+    /// values as in `get_state`, for the top bar every screen shows.
+    #[func]
+    fn bar_state(&self) -> VarDictionary {
+        response((|| {
+            let bar = self.live()?.economy.bar_view();
+            Ok(json!({"ok": true, "day": bar.day, "funds": bar.funds,
+                "today_balance": bar.today_net, "arrears_total": bar.arrears_total}))
+        })())
     }
     #[func]
     fn set_institution_name(&mut self, name: GString) -> VarDictionary {

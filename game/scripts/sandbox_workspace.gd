@@ -73,6 +73,16 @@ func state() -> Dictionary:
 	result["speed"] = speed
 	return result
 
+## PERF4: `state()`'s `day`, `funds`, `today_balance`, `arrears_total` and `speed` only,
+## for the top bar every screen shows (the whole state costs much more).
+func bar_state() -> Dictionary:
+	ensure_session()
+	if session == null:
+		return {"ok": false}
+	var result: Dictionary = session.bar_state()
+	result["speed"] = speed
+	return result
+
 ## `phase_limits` (PH1c): the great works' phases limit what the society opens
 ## (regions, researchers, orders). The title screen's new game turns it on.
 func start_new(seed: int = 123, institution_name: Variant = null, region_seed: int = 8141, phase_limits: bool = false) -> Dictionary:

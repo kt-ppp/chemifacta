@@ -301,11 +301,14 @@ func _build_relief() -> void:
 
 func _build_geology() -> void:
 	var image := Image.create(_side, _side, false, Image.FORMAT_RGB8)
+	# PERF4: GEOLOGY is a getter that builds its translated table on every call;
+	# take it once, not once per pixel.
+	var geology := GEOLOGY
 	for z in range(_side):
 		for x in range(_side):
 			var index := z * _side + x
 			var rock := _geology[index] if index < _geology.size() else ""
-			var color: Color = GEOLOGY[rock][1] if GEOLOGY.has(rock) else UNKNOWN
+			var color: Color = geology[rock][1] if geology.has(rock) else UNKNOWN
 			image.set_pixel(x, z, color)
 	_geology_texture = ImageTexture.create_from_image(image)
 
