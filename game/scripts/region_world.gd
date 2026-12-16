@@ -37,6 +37,10 @@ var _forest := PackedByteArray()
 const MESH_CACHE_LIMIT := 3
 static var _mesh_cache: Dictionary = {}
 
+## PERF4c: hold the materials so their shaders stay compiled for the next visit.
+func _exit_tree() -> void:
+	preload("res://scripts/material_keeper.gd").keep("region", self)
+
 func _ready() -> void:
 	detail.seed = 104729
 	detail.frequency = 0.003

@@ -57,6 +57,7 @@ func run() -> void:
 	await terrain_meshes()
 	await relief()
 	await facility_ground()
+	await world_materials_held()
 	await new_game_shows_new_region()
 	await hidden_build_helper()
 	await screens_built_hidden_are_shown()
@@ -226,6 +227,22 @@ func facility_ground() -> void:
 
 
 ## A new game with another region shows the other region, not the kept one.
+## PERF4c: the materials of a 3D world's last visit are held (their shaders stay
+## compiled), one visit at a time, and a new visit makes its own.
+func world_materials_held() -> void:
+	var keeper := preload("res://scripts/material_keeper.gd")
+	for entry: Array in [["region", "res://scenes/region.tscn"], ["facility", "res://scenes/facility.tscn"]]:
+		await open(entry[1])
+		await open("res://scenes/ledger.tscn")
+		var held := keeper.count(entry[0])
+		check(held > 0, "%s: materials held after the screen is closed (%d)" % [entry[0], held])
+		var before: Array = keeper._kept[entry[0]]
+		await open(entry[1])
+		await open("res://scenes/ledger.tscn")
+		check(keeper.count(entry[0]) <= held * 2, "%s: the held materials do not pile up (%d)" % [entry[0], keeper.count(entry[0])])
+		check(not before.any(func(item: Material) -> bool: return item in keeper._kept[entry[0]]), "%s: a new visit uses its own materials" % entry[0])
+
+
 func new_game_shows_new_region() -> void:
 	var first := await open("res://scenes/region.tscn")
 	var first_heights := PackedFloat32Array(first.world.heights)

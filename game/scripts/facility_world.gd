@@ -23,6 +23,10 @@ var material_cache: Dictionary = {}
 var max_flow_kg_s := 0.0
 var tags: Array = []
 
+## PERF4c: hold the materials so their shaders stay compiled for the next visit.
+func _exit_tree() -> void:
+	preload("res://scripts/material_keeper.gd").keep("facility", self)
+
 func _ready() -> void:
 	_build_environment()
 	_build_terrain()
