@@ -7569,6 +7569,9 @@ tutorial.ui.ok,OK
 tutorial.ui.advisor,アドバイザー
 tutorial.ui.advisor_button,？
 tutorial.ui.show_tutorial,チュートリアルを表示する
+tutorial.ui.show_tutorial_note,オンで始めると、最初の手順から順に案内します。
+tutorial.ui.restart,チュートリアルを最初から出す
+tutorial.ui.restarted,次にゲームを開くと、最初の手順から出ます。
 tutorial.ui.settings,設定
 tutorial.ui.settings_close,閉じる
 research_work.window.close,閉じる

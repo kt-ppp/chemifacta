@@ -89,6 +89,7 @@ func show_name() -> void:
 	actions.add_child(_name_error)
 	actions.add_child(View.label(tr("institution.name.help"), "MutedLabel", true))
 	_tutorial_toggle(actions, "TutorialToggle")
+	actions.add_child(View.label(tr("tutorial.ui.show_tutorial_note"), "MutedLabel", true))
 	var start := View.button(actions, tr("institution.name.start"), start_new)
 	start.name = "ConfirmInstitutionName"
 	start.theme_type_variation = "AccentButton"
@@ -124,6 +125,17 @@ func show_settings() -> void:
 	rows.custom_minimum_size.x = 320
 	dialog.add_child(rows)
 	_tutorial_toggle(rows, "TutorialSetting")
+	var tutorial := get_node_or_null("/root/Tutorial")
+	if tutorial != null:
+		var restarted := View.label(tr("tutorial.ui.restarted"), "MutedLabel", true)
+		restarted.name = "TutorialRestarted"
+		restarted.visible = false
+		var restart := View.button(rows, tr("tutorial.ui.restart"), func():
+			(rows.get_node("TutorialSetting") as CheckButton).button_pressed = true
+			tutorial.restart()
+			restarted.visible = true)
+		restart.name = "TutorialRestart"
+		rows.add_child(restarted)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
@@ -139,6 +151,9 @@ func start_new() -> void:
 	_name_error.visible = result.get("error", {}).get("kind", "") == "institution_name"
 	if _name_error.visible: return
 	if _result(result):
+		var tutorial := get_node_or_null("/root/Tutorial")
+		if tutorial != null and tutorial.enabled:
+			tutorial.restart()
 		get_tree().change_scene_to_file("res://scenes/region.tscn")
 
 

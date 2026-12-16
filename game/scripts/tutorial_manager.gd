@@ -160,6 +160,21 @@ func set_enabled(value: bool) -> void:
 	state_changed.emit()
 
 
+## The progress is the user's own, not a save's: after the first game every
+## tutorial was done and a new game showed none. A new game with the tutorial on
+## (and the button in the settings) starts it over.
+func restart() -> void:
+	stop()
+	advisor_open = false
+	done.clear()
+	seen.clear()
+	unlocked.clear()
+	reached.clear()
+	_dismissed.clear()
+	save_progress()
+	state_changed.emit()
+
+
 # ---- Which tutorial is up -------------------------------------------------
 
 func first_list() -> Array:

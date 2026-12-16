@@ -177,6 +177,7 @@ func _run() -> void:
 	await _screen_tutorials()
 	await _progress_and_advisor()
 	await _switched_off()
+	await _new_game_starts_over()
 
 	if failed:
 		printerr("FAIL: TUT1S %d checks" % checks)
@@ -683,3 +684,29 @@ func _switched_off() -> void:
 	tutorial.set_enabled(true)
 	await _frames()
 	_at("first_camera", 0, "switched on again")
+
+
+## The progress is the user's, not a save's: a second new game shows it again.
+func _new_game_starts_over() -> void:
+	var all := {}
+	for tutorial_data: Dictionary in tutorial.tutorials:
+		all[tutorial_data.id] = true
+	tutorial.done = all.duplicate()
+	tutorial.seen = all.duplicate()
+	tutorial.stop()
+	await _frames()
+	check(tutorial.active_id.is_empty(), "nothing starts once everything is done")
+	await _new_game()
+	check(tutorial.done.is_empty(), "a new game starts the tutorial over")
+	_at("first_camera", 0, "on a second new game")
+
+	tutorial.done = all.duplicate()
+	tutorial.stop()
+	change_scene_to_file("res://scenes/title.tscn")
+	await _frames()
+	await _press("OpenSettings")
+	await _press("TutorialRestart")
+	check(tutorial.done.is_empty() and tutorial.enabled, "the settings' button starts it over")
+	check((_find("TutorialRestarted") as Control).visible, "and says so")
+	_find("SettingsDialog").queue_free()
+	await _frames()
