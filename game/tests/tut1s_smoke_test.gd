@@ -155,6 +155,27 @@ func _new_game() -> void:
 	await _frames(30)
 
 
+## UI4: a new game through the loading screen: the tutorial waits until the game's own screen is there.
+func _new_game_with_loading() -> void:
+	var loading: Script = load("res://scripts/loading_screen.gd")
+	loading.show_in_scripts = true
+	change_scene_to_file("res://scenes/title.tscn")
+	await _frames()
+	current_scene.show_name()
+	await _frames()
+	current_scene.start_new()
+	var hidden_while_loading := true
+	for _i in 3000:
+		await process_frame
+		if not loading.busy:
+			break
+		if current_scene != null and current_scene.scene_file_path.ends_with("title.tscn") and _overlay().first_list.visible:
+			hidden_while_loading = false
+	check(not loading.busy and hidden_while_loading, "the tutorial does not show before the loading is done")
+	loading.show_in_scripts = false
+	await _frames(30)
+
+
 func _run() -> void:
 	tutorial = root.get_node_or_null("Tutorial")
 	sandbox = root.get_node_or_null("SandboxWorkspace")
@@ -696,7 +717,7 @@ func _new_game_starts_over() -> void:
 	tutorial.stop()
 	await _frames()
 	check(tutorial.active_id.is_empty(), "nothing starts once everything is done")
-	await _new_game()
+	await _new_game_with_loading()
 	check(tutorial.done.is_empty(), "a new game starts the tutorial over")
 	_at("first_camera", 0, "on a second new game")
 

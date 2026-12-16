@@ -2,6 +2,7 @@ extends Control
 ## Name the institution before starting the shared sandbox.
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
+const Loading = preload("res://scripts/loading_screen.gd")
 var status_label: Label
 var intro := false
 var _shell: VBoxContainer
@@ -147,20 +148,30 @@ func start_new() -> void:
 	if not is_instance_valid(_name_input) or not _name_input.is_inside_tree():
 		show_name()
 		return
-	var result := Bar.invoke(self, "start_new", [123, _name_input.text, 8141, true])
-	_name_error.visible = result.get("error", {}).get("kind", "") == "institution_name"
+	# A second press while the loading screen is on does not start again.
+	if Loading.busy:
+		return
+	# The name is checked here, before the loading screen is shown (UI4).
+	var begun := Bar.invoke(self, "begin_new", [123, _name_input.text, 8141, true])
+	_name_error.visible = begun.get("error", {}).get("kind", "") == "institution_name"
 	if _name_error.visible: return
-	if _result(result):
-		var tutorial := get_node_or_null("/root/Tutorial")
-		if tutorial != null and tutorial.enabled:
-			tutorial.restart()
-		get_tree().change_scene_to_file("res://scenes/region.tscn")
+	if _result(begun):
+		_load(begun.stages, func():
+			var tutorial := get_node_or_null("/root/Tutorial")
+			if tutorial != null and tutorial.enabled:
+				tutorial.restart())
 
 
 func continue_game() -> void:
-	var result := Bar.invoke(self, "load_workspace")
-	if _result(result):
-		get_tree().change_scene_to_file("res://scenes/region.tscn")
+	if Loading.busy:
+		return
+	_load([{"key": "save", "run": func() -> Dictionary: return Bar.invoke(self, "load_workspace")}])
+
+
+## UI4: the stages, the screens' reading and the 3D preparation behind the loading
+## screen, then the region screen. `before_change` runs once the game is made.
+func _load(stages: Array, before_change: Callable = Callable()) -> void:
+	Loading.begin(self, stages, "res://scenes/region.tscn", before_change, _result)
 
 
 func _result(response: Dictionary) -> bool:
