@@ -505,6 +505,11 @@ impl Environment {
         let slot = self.slot_of(id)?;
         Some(self.routing.meta[slot].downstream)
     }
+    /// How many water nodes there are (`water_nodes().len()`, without building the map).
+    #[inline]
+    pub fn water_node_count(&self) -> usize {
+        self.routing.by_id_slots.len()
+    }
     #[inline]
     pub fn contains_water_node(&self, id: u32) -> bool {
         self.slot_of(id).is_some()

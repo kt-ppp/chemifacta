@@ -46,7 +46,7 @@ VALID_SUITES=(
   process-shutdown-scene-switch process-shutdown-app-quit
   region location sandbox-1 sandbox-2 sandbox-3 m14 sx1 ops1 t1b
   r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
-  name1 ui1 proc4c proc5c ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 txt45 met3s met2s met2s2 met3s2 met4s met5s ferm2s adv1s nuc1s ferm3s fix9s res2s res3s tut1s tut2 ph1d ph3
+  name1 ui1 proc4c proc5c ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 txt45 met3s met2s met2s2 met3s2 met4s met5s ferm2s adv1s nuc1s ferm3s fix9s res2s res3s tut1s tut2 ph1d ph3 perf4
 )
 
 if (( LIST_ONLY )); then
@@ -264,3 +264,4 @@ run_suite tut1s         'TUT1S PASS'        tut1s-data 900 res://tests/tut1s_smo
 run_suite tut2          'TUT2 PASS'         tut2-data   900 res://tests/tut2_smoke_test.gd
 run_suite ph1d          'PH1D PASS'         ph1d-data   900 res://tests/ph1d_smoke_test.gd
 run_suite ph3           'PH3 PASS'          ph3-data    900 res://tests/ph3_smoke_test.gd
+run_suite perf4         'PERF4 PASS'        perf4-data  600 res://tests/perf4_smoke_test.gd

@@ -288,8 +288,7 @@ impl State {
         // PERF4: the day and the lots on their way only; loading the whole
         // transport state for them took most of a `get_state`.
         if let Some(saved) = &self.logistics_json {
-            let (day, in_transit) =
-                LogisticsState::saved_summary(saved.as_bytes()).map_err(err)?;
+            let (day, in_transit) = LogisticsState::saved_summary(saved.as_bytes()).map_err(err)?;
             view["logistics_day"] = json!(day);
             view["shipments_in_transit"] = json!(in_transit);
         }

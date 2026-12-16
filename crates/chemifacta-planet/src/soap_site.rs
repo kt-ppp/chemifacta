@@ -122,7 +122,8 @@ fn resolve_water_targets(
         if let Some(targets) = direct.get(&cur) {
             return Some(targets.clone());
         }
-        let next = env.water_nodes().get(&cur).and_then(|n| n.downstream)?;
+        // PERF4: the node's own record; `water_nodes()` builds a map of every node.
+        let next = env.water_node_downstream(cur).flatten()?;
         cur = next;
     }
     None
@@ -135,7 +136,7 @@ pub(crate) fn water_targets_by_node(
     env: &Environment,
 ) -> Result<BTreeMap<u32, Vec<SurveyTarget>>> {
     let direct = direct_water_targets(region, env)?;
-    let max_hops = env.water_nodes().len();
+    let max_hops = env.water_node_count();
     let mut resolved = BTreeMap::new();
     for &start in env.water_nodes().keys() {
         if let Some(targets) = resolve_water_targets(env, &direct, start, max_hops) {
@@ -157,7 +158,7 @@ pub(crate) fn water_targets_at(
         env,
         &direct,
         node,
-        env.water_nodes().len(),
+        env.water_node_count(),
     ))
 }
 

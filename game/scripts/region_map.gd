@@ -265,7 +265,35 @@ func _clear_map() -> void:
 	queue_redraw()
 
 
+## PERF4: the shaded relief is a function of the height grid and its spacing only;
+## it is kept by those (the grid itself is compared, the hash only finds the entry)
+## and reused when a map is made again. At most RELIEF_CACHE_LIMIT entries,
+## the oldest used dropped.
+const RELIEF_CACHE_LIMIT := 3
+static var _relief_cache: Dictionary = {}
+
+
 func _build_relief() -> void:
+	var key := "%d|%s|%d" % [_side, _spacing, hash(_elevations)]
+	var kept: Dictionary = _relief_cache.get(key, {})
+	if not kept.is_empty() and kept.elevations == _elevations:
+		_relief_cache.erase(key)
+		_relief_cache[key] = kept
+		_minimum = kept.minimum
+		_maximum = kept.maximum
+		_raster_side = kept.raster_side
+		_raster_heights = kept.raster_heights
+		_terrain_texture = kept.texture
+		return
+	_make_relief()
+	_relief_cache.erase(key)
+	_relief_cache[key] = {"elevations": _elevations.duplicate(), "minimum": _minimum, "maximum": _maximum,
+		"raster_side": _raster_side, "raster_heights": _raster_heights.duplicate(), "texture": _terrain_texture}
+	while _relief_cache.size() > RELIEF_CACHE_LIMIT:
+		_relief_cache.erase(_relief_cache.keys()[0])
+
+
+func _make_relief() -> void:
 	_minimum = _elevations[0]
 	_maximum = _minimum
 	var shades := PackedFloat32Array()

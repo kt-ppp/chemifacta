@@ -177,6 +177,8 @@ var _export_receipt := ""
 ## `_ready` nor listens to `SandboxWorkspace.changed` (the screen's own refresh
 ## already ends in `refresh`), so one change builds the rows once.
 var driven := false
+## How many times the rows were built (a test counts them: PERF4 builds them once per change).
+var refreshes := 0
 
 func _ready() -> void:
 	name = "RegionalInventory"
@@ -198,6 +200,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	if not is_inside_tree() or warehouse_rows == null: return
+	refreshes += 1
 	# W3: the shown region's factories, warehouse and city.
 	var state: Dictionary = SandboxWorkspace.regional_state(shown_region()) if SandboxWorkspace.active else {}
 	View.clear(factory_rows)

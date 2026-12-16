@@ -255,8 +255,9 @@ fn feedstock_arg(code: &GString) -> Result<chemifacta_economy::Feedstock, MineRe
 }
 fn soap_market_json(planet: &chemifacta_planet::World, n: RegionNumber) -> Result<Value, String> {
     let analyzed = planet.city_water_analyzed(n).map_err(err)?;
+    // PERF4: `analyzed_city_water_hardness_mg_l` without its second analysis check.
     let hardness = if analyzed {
-        planet.analyzed_city_water_hardness_mg_l(n).map_err(err)?
+        Some(planet.city_water_hardness_mg_l(n).map_err(err)?)
     } else {
         None
     };
