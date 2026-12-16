@@ -1,6 +1,7 @@
 extends Control
 ## View/controller only. All compositions and masses come from ChemCore.
 
+const FormulaView = preload("res://scripts/research_notebook.gd")
 const Display = preload("res://scripts/formula_display.gd")
 
 var core: RefCounted
@@ -21,6 +22,15 @@ var last_result: Dictionary = {}
 
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	FormulaView.build_hidden(self, _build_screen)
+	# A hidden control cannot take the keyboard focus: after the screen is shown.
+	if formula_input != null and not elements.is_empty():
+		formula_input.grab_focus()
+		formula_input.caret_column = formula_input.text.length()
+
+
+func _build_screen() -> void:
 	_build_ui()
 	if not ClassDB.class_exists("ChemCore"):
 		status_label.text = tr("formula_lab.ready.status_label_text")
@@ -40,8 +50,6 @@ func _ready() -> void:
 	_filter_elements("")
 	formula_input.text = "H2O"
 	submit_formula()
-	formula_input.grab_focus()
-	formula_input.caret_column = formula_input.text.length()
 
 
 func _build_ui() -> void:

@@ -274,6 +274,11 @@ var hold_results := false
 const COMPUTING_OPACITY := 0.5
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	View.build_hidden(self, _build_screen)
+
+
+func _build_screen() -> void:
 	session = ClassDB.instantiate("IndustrySession")
 	_build_ui()
 	SandboxWorkspace.changed.connect(schedule_refresh)

@@ -37,6 +37,11 @@ var metric_warning: Label
 var scale_label: Label
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	View.build_hidden(self, _build_screen)
+
+
+func _build_screen() -> void:
 	data = FacilityWorkspace.ensure_data()
 	_build_ui()
 	SandboxWorkspace.changed.connect(_market_result)
@@ -173,6 +178,10 @@ func _clear(parent: Node) -> void:
 		child.queue_free()
 
 func _render_legend() -> void:
+	# PERF4b: parts are added while the box is hidden (docs/perf/PERF4.md 6).
+	View.build_hidden(legend, _render_legend_rows)
+
+func _render_legend_rows() -> void:
 	_clear(legend)
 	legend.add_child(View.label(tr("facility.render_legend.label")+OVERLAYS[data.overlay],"SectionTitle"))
 	match data.overlay:
@@ -197,6 +206,9 @@ func _render_legend() -> void:
 
 func _render_details() -> void:
 	right_rows.move_child(legend, 2 if selected.is_empty() else right_rows.get_child_count()-1)
+	View.build_hidden(details, _render_detail_rows)
+
+func _render_detail_rows() -> void:
 	_clear(details)
 	var unit: Dictionary = data.get_unit(selected)
 	if unit.is_empty():

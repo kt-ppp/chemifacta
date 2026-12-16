@@ -8,6 +8,7 @@ extends SceneTree
 var Bar: Script
 var RegionWorld: Script
 var RegionMap: Script
+var View: Script
 
 var checks := 0
 var failed := false
@@ -46,6 +47,7 @@ func run() -> void:
 	Bar = load("res://scripts/sandbox_bar.gd")
 	RegionWorld = load("res://scripts/region_world.gd")
 	RegionMap = load("res://scripts/region_map.gd")
+	View = load("res://scripts/research_notebook.gd")
 	sandbox = root.get_node("SandboxWorkspace")
 	sandbox.background_compute = false
 	check(sandbox.start_new(123, null, 8141, true).get("ok", false), "a new game")
@@ -56,6 +58,9 @@ func run() -> void:
 	await relief()
 	await facility_ground()
 	await new_game_shows_new_region()
+	await hidden_build_helper()
+	await screens_built_hidden_are_shown()
+	await rebuilds_keep_focus_and_scroll()
 	if failed:
 		print("PERF4 FAIL after %d checks" % checks)
 		quit(1)
@@ -233,3 +238,169 @@ func new_game_shows_new_region() -> void:
 	var expected: float = second.world.height_at(verts[0].x, verts[0].z)
 	check(absf(verts[0].y - expected) < 0.001, "the meshes are the new grid's")
 	check(second.inventory.refreshes == 1, "the new screen's rows are its own")
+
+
+## PERF4b: `View.build_hidden` hides, builds, shows in the same call.
+func hidden_build_helper() -> void:
+	var host := VBoxContainer.new()
+	root.add_child(host)
+	var seen := []
+	View.build_hidden(host, func() -> void: seen.append(host.visible))
+	check(seen == [false] and host.visible, "a node is hidden while built and shown after")
+	var early := func() -> void:
+		seen.append("early")
+		return
+	View.build_hidden(host, early)
+	check(host.visible, "shown after a build that returns early")
+	host.visible = false
+	var inside_seen := []
+	View.build_hidden(host, func() -> void: inside_seen.append(host.visible))
+	check(not host.visible and inside_seen == [false], "a node that was hidden stays hidden")
+	host.visible = true
+	var a := VBoxContainer.new()
+	var b := VBoxContainer.new()
+	b.visible = false
+	host.add_child(a)
+	host.add_child(b)
+	View.build_hidden([a, b, null], func() -> void: seen.append([a.visible, b.visible]))
+	check(seen[-1] == [false, false] and a.visible and not b.visible, "a list: shown ones come back, the hidden one stays hidden")
+	var freed := VBoxContainer.new()
+	host.add_child(freed)
+	View.build_hidden(freed, func() -> void: freed.free())
+	check(not is_instance_valid(freed), "a node freed during the build is no problem")
+	# The scroll position of rows rebuilt in a hidden box stays.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(200, 100)
+	var rows := VBoxContainer.new()
+	scroll.add_child(rows)
+	host.add_child(scroll)
+	var fill := func() -> void:
+		for child in rows.get_children():
+			rows.remove_child(child)
+			child.queue_free()
+		for index in 60:
+			var label := Label.new()
+			label.text = "row %d" % index
+			rows.add_child(label)
+	View.build_hidden(rows, fill)
+	await frames()
+	scroll.scroll_vertical = 400
+	await frames()
+	check(scroll.scroll_vertical == 400, "the box scrolls (%d)" % scroll.scroll_vertical)
+	View.build_hidden(rows, fill)
+	check(scroll.scroll_vertical == 400, "the scroll position stays at once")
+	await frames()
+	check(scroll.scroll_vertical == 400, "and after the frame (%d)" % scroll.scroll_vertical)
+	host.free()
+
+
+## Every screen is shown and its parts that were meant to be hidden are hidden.
+func screens_built_hidden_are_shown() -> void:
+	check(sandbox.start_new(123, null, 8141, true).get("ok", false), "the first game again")
+	for name in ["region", "region_map", "facility", "lab_bench", "research_notebook", "great_works", "location_study", "orders", "ledger", "planet", "title", "formula_lab", "legacy_challenge"]:
+		var screen := await open("res://scenes/%s.tscn" % name)
+		check(screen.visible and screen.is_visible_in_tree(), name + ": shown after it is built")
+		var margin: Node = null
+		for child in screen.get_children():
+			if child is MarginContainer: margin = child
+		check(margin != null and (margin as Control).visible, name + ": its body is shown")
+		var bar := screen.get_node_or_null("SandboxBar")
+		if bar != null:
+			check(bar.visible and bar.is_visible_in_tree(), name + ": the top bar is shown")
+			check(not bar._advancing.visible and not bar._arrears.visible, name + ": the bar's hidden labels stay hidden")
+		check(screen.size.x > 100.0 and screen.size.y > 100.0, name + ": it has a size")
+	var ledger := await open("res://scenes/ledger.tscn")
+	for hidden_name in ["InstitutionNameInput", "ConfirmInstitutionName", "CancelInstitutionName", "InstitutionNameError", "InstitutionNameNotice", "LedgerSummaryNote"]:
+		var node: Control = ledger.find_child(hidden_name, true, false)
+		check(node != null and not node.visible, "ledger: %s stays hidden" % hidden_name)
+	var edit: Control = ledger.find_child("EditInstitutionName", true, false)
+	check(edit != null and edit.is_visible_in_tree(), "ledger: the edit button is shown")
+	check(ledger._rows.get_child_count() > 0 or ledger._loan_rows.get_child_count() > 0, "ledger: its rows are built")
+	var works := await open("res://scenes/great_works.tscn")
+	check(not works.find_child("GreatWorkScreenError", true, false).visible, "great works: the error line stays hidden")
+	check(works._phases.visible and works._cards.visible and works._next.visible and works._cards.get_child_count() > 0, "great works: the rebuilt boxes are shown with their parts")
+	var map := await open("res://scenes/region_map.tscn")
+	map.set_mode("terrain")
+	await frames()
+	map.inventory.warehouse_rows.visible = false
+	map.inventory.refresh()
+	check(not map.inventory.warehouse_rows.visible, "a box hidden on purpose stays hidden through a rebuild")
+	map.inventory.warehouse_rows.visible = true
+	map.inventory.refresh()
+	check(map.inventory.warehouse_rows.visible and map.inventory.factory_rows.visible and map.inventory.factory_details.visible, "the rebuilt boxes are shown")
+
+
+func focus_owner() -> Control:
+	return root.gui_get_focus_owner()
+
+
+func buttons_outside(screen: Node, boxes: Array) -> Array:
+	var found := []
+	for button: Button in screen.find_children("*", "Button", true, false):
+		var inside := false
+		for box: Node in boxes:
+			if box.is_ancestor_of(button):
+				inside = true
+		if not inside and button.is_visible_in_tree() and button.focus_mode == Control.FOCUS_ALL and not button.disabled:
+			found.append(button)
+	return found
+
+
+## A rebuild leaves the keyboard focus and the scroll position of the screen as they were.
+func rebuilds_keep_focus_and_scroll() -> void:
+	var formula := await open("res://scenes/formula_lab.tscn")
+	check(focus_owner() == formula.formula_input, "formula lab: the input has the focus when it opens")
+	check(formula.formula_input.caret_column == formula.formula_input.text.length(), "and its caret is at the end")
+	# The region screen: a button outside the rebuilt boxes keeps the focus.
+	for path in ["res://scenes/region.tscn", "res://scenes/region_map.tscn"]:
+		var region := await open(path)
+		var day: Button = region.find_child("AdvanceRegionDay", true, false)
+		day.grab_focus()
+		check(focus_owner() == day, path + ": the day button has the focus")
+		sandbox.changed.emit()
+		await frames()
+		check(focus_owner() == day, path + ": and keeps it through a rebuild")
+	var lab := await open("res://scenes/lab_bench.tscn")
+	var boxes := [lab._reagent_rows, lab._apparatus_rows, lab._indicator_rows, lab._cards, lab._measurements, lab._log_rows]
+	var outside := buttons_outside(lab, boxes)
+	check(not outside.is_empty(), "lab bench: a button outside the rebuilt boxes")
+	if not outside.is_empty():
+		var button: Button = outside[0]
+		button.grab_focus()
+		check(focus_owner() == button, "lab bench: it takes the focus")
+		lab.refresh_state()
+		await frames()
+		check(focus_owner() == button, "and keeps it through a rebuild")
+	check(lab._reagent_rows.get_child_count() > 0 and lab._reagent_rows.visible and lab._cards.visible and lab._log_rows.visible, "lab bench: the rebuilt boxes are shown with their parts")
+	# The ledger: the name field being edited keeps the focus.
+	var ledger := await open("res://scenes/ledger.tscn")
+	ledger.edit_institution_name()
+	check(focus_owner() == ledger._institution_input, "ledger: the name field has the focus")
+	sandbox.changed.emit()
+	await frames()
+	check(focus_owner() == ledger._institution_input and ledger._institution_input.visible, "ledger: and keeps it through a change")
+	# Scroll positions of the rebuilt screens.
+	var works := await open("res://scenes/great_works.tscn")
+	var scroll: ScrollContainer = works._scroll
+	var maximum := int(scroll.get_v_scroll_bar().max_value)
+	if maximum > 40:
+		scroll.scroll_vertical = maximum / 2
+		await frames()
+		var at := scroll.scroll_vertical
+		sandbox.changed.emit()
+		await frames()
+		check(scroll.scroll_vertical == at, "great works: the scroll position stays (%d)" % at)
+	else:
+		check(true, "great works: too short to scroll (%d)" % maximum)
+	var orders := await open("res://scenes/orders.tscn")
+	var detail: ScrollContainer = orders._detail_scroll
+	var detail_max := int(detail.get_v_scroll_bar().max_value)
+	if detail_max > 40:
+		detail.scroll_vertical = detail_max / 2
+		await frames()
+		var detail_at := detail.scroll_vertical
+		sandbox.changed.emit()
+		await frames()
+		check(detail.scroll_vertical == detail_at, "orders: the scroll position stays (%d)" % detail_at)
+	else:
+		check(true, "orders: too short to scroll (%d)" % detail_max)

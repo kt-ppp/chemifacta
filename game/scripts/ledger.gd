@@ -40,6 +40,7 @@ var _next_row_id := 0
 var _loans_shown: Array = []
 ## A change arrived while the screen was hidden; update when it is shown.
 var _pending := false
+var _building := false
 var _institution_label: Label
 var _institution_input: LineEdit
 var _institution_edit: Button
@@ -50,6 +51,14 @@ var _institution_notice: Label
 
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	# `refresh` runs inside that, so it does not defer for the hidden root.
+	_building = true
+	View.build_hidden(self, _build_screen)
+	_building = false
+
+
+func _build_screen() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left", "top", "right", "bottom"]:
@@ -168,7 +177,7 @@ func _on_visibility_changed() -> void:
 
 ## Updates only while shown, and only what changed.
 func refresh() -> void:
-	if not is_visible_in_tree():
+	if not _building and not is_visible_in_tree():
 		_pending = true
 		return
 	_pending = false
@@ -337,6 +346,11 @@ static func region_item(label: String, region: Variant, names: Dictionary) -> St
 
 
 func _render_loans() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	View.build_hidden([_loan_rows], _render_loans_rows)
+
+
+func _render_loans_rows() -> void:
 	View.clear(_loan_rows)
 	var active: Dictionary = {}
 	for loan: Dictionary in state.get("loans", []): active[str(loan.kind)] = loan

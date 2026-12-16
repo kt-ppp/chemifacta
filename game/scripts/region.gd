@@ -71,6 +71,11 @@ var title_label: Label
 var subtitle: Label
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	View.build_hidden(self, _build_screen)
+
+
+func _build_screen() -> void:
 	RegionWorkspace.ensure_data()
 	_build_ui()
 	SandboxWorkspace.changed.connect(_sandbox_changed)

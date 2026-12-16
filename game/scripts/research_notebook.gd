@@ -113,6 +113,11 @@ var _sample_rows: VBoxContainer
 
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	build_hidden(self, _build_screen)
+
+
+func _build_screen() -> void:
 	NotebookWorkspace.ensure_sessions()
 	notebook = NotebookWorkspace.notebook
 	_build_ui()
@@ -278,6 +283,11 @@ func refresh() -> void:
 
 
 func _render_records() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	build_hidden([_record_rows], _render_records_rows)
+
+
+func _render_records_rows() -> void:
 	clear(_record_rows)
 	var found := 0
 	var sandbox := get_node_or_null("/root/SandboxWorkspace")
@@ -392,6 +402,11 @@ func select_record(id: int) -> void:
 
 
 func _render_detail() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	build_hidden([_detail_rows], _render_detail_rows)
+
+
+func _render_detail_rows() -> void:
 	clear(_detail_rows)
 	_datum.clear()
 	if selected_field > 0:
@@ -600,6 +615,11 @@ func update_graph() -> void:
 
 
 func _render_claims() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	build_hidden([_claim_rows], _render_claims_rows)
+
+
+func _render_claims_rows() -> void:
 	clear(_claim_rows)
 	for claim: Dictionary in state.claims:
 		var response: Dictionary = notebook.assess_claim(int(claim.id))
@@ -664,6 +684,11 @@ func select_claim(id: int) -> void:
 
 
 func _render_claim_detail() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	build_hidden([_prediction_rows], _render_claim_detail_rows)
+
+
+func _render_claim_detail_rows() -> void:
 	_baseline.clear()
 	_prediction.clear()
 	clear(_prediction_rows)
@@ -2782,6 +2807,27 @@ static func number(parent: Node, title: String, minimum: float, maximum: float, 
 	control.custom_minimum_size = Vector2(160, 32)
 	line.add_child(control)
 	return control
+
+
+## PERF4b (docs/perf/PERF4.md 6): add Label/Button parts to a hidden node, show it
+## when done. A text-bearing Label added to a visible tree costs about 5 ms; the
+## same under a hidden parent about 0.08 ms. `nodes` is one CanvasItem or an Array
+## of them (the containers a rebuild clears and fills). They are shown again in
+## the same call (no frame is drawn in between), also when `build` returns early.
+## One that was hidden before stays hidden. A hidden control loses the keyboard
+## focus it had, so name only containers whose children the rebuild replaces, and
+## call `grab_focus` after. Code that asks `is_visible_in_tree` for the parts it
+## adds sees false until the end.
+static func build_hidden(nodes: Variant, build: Callable) -> void:
+	var held: Array = []
+	for item: Variant in (nodes if nodes is Array else [nodes]):
+		if item is CanvasItem and is_instance_valid(item) and (item as CanvasItem).visible:
+			(item as CanvasItem).visible = false
+			held.append(item)
+	build.call()
+	for item: Variant in held:
+		if is_instance_valid(item) and not (item as CanvasItem).visible:
+			(item as CanvasItem).visible = true
 
 
 static func clear(parent: Node) -> void:

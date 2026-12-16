@@ -12,6 +12,11 @@ var _refresh_pending := false
 
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	View.build_hidden(self, _build_screen)
+
+
+func _build_screen() -> void:
 	NotebookWorkspace.ensure_sessions()
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -63,6 +68,11 @@ func _flush_refresh() -> void:
 
 
 func refresh() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	View.build_hidden([_cards, _detail], _refresh_rows)
+
+
+func _refresh_rows() -> void:
 	if not is_inside_tree():
 		return
 	_refresh_pending = false

@@ -200,6 +200,10 @@ func _ready() -> void:
 
 func refresh() -> void:
 	if not is_inside_tree() or warehouse_rows == null: return
+	# PERF4b: the three row boxes are rebuilt while hidden.
+	View.build_hidden([factory_rows, factory_details, warehouse_rows], _refresh_rows)
+
+func _refresh_rows() -> void:
 	refreshes += 1
 	# W3: the shown region's factories, warehouse and city.
 	var state: Dictionary = SandboxWorkspace.regional_state(shown_region()) if SandboxWorkspace.active else {}

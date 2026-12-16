@@ -1,6 +1,7 @@
 extends Control
 ## M5 presentation/controller. Chemistry and observations belong to LabSession.
 
+const LabView = preload("res://scripts/research_notebook.gd")
 const RoutesPanel = preload("res://scripts/routes_panel.gd")
 const SAVE_PATH := "user://lab-experiment.json"
 const SCENARIO := "free-bench-v1"
@@ -170,6 +171,11 @@ class VesselSketch extends Control:
 
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	LabView.build_hidden(self, _build_screen)
+
+
+func _build_screen() -> void:
 	_build_ui()
 	if not ClassDB.class_exists("LabSession"):
 		_show_error(tr("lab_bench.ready.error"))
@@ -708,13 +714,18 @@ func _accept_state(response: Dictionary) -> void:
 		_vessels[str(vessel.id)] = vessel
 	if not _vessels.has(selected_id):
 		selected_id = "unknown-a" if _vessels.has("unknown-a") else "beaker-1"
+	# PERF4b: the boxes these rebuild are hidden meanwhile (docs/perf/PERF4.md 6).
+	LabView.build_hidden([_reagent_rows, _apparatus_rows, _indicator_rows, _cards, _measurements, _log_rows], _render_state)
+	_time_label.text = "t = %.0f s" % float(state.get("elapsed_s", 0))
+	_render_research()
+
+
+func _render_state() -> void:
 	_render_library()
 	_render_cards()
 	_render_options()
 	_render_selection()
 	_render_log()
-	_time_label.text = "t = %.0f s" % float(state.get("elapsed_s", 0))
-	_render_research()
 
 
 func _render_library() -> void:

@@ -89,6 +89,11 @@ var _ship: Dictionary = {}
 
 
 func _ready() -> void:
+	# PERF4b: the parts are added while the screen is hidden (docs/perf/PERF4.md 6).
+	View.build_hidden(self, _build_screen)
+
+
+func _build_screen() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left", "top", "right", "bottom"]:
@@ -236,6 +241,11 @@ func select_region(number: int) -> void:
 
 
 func _render_transit() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	View.build_hidden([transit_rows], _render_transit_rows)
+
+
+func _render_transit_rows() -> void:
 	View.clear(transit_rows)
 	var shipments: Array = state.get("shipments", [])
 	if shipments.is_empty():
@@ -257,6 +267,11 @@ func _render_transit() -> void:
 
 
 func _render_panel() -> void:
+	# PERF4b: rebuilt while these boxes are hidden (docs/perf/PERF4.md 6).
+	View.build_hidden([panel], _render_panel_rows)
+
+
+func _render_panel_rows() -> void:
 	var keep := status.text if status != null else ""
 	var keep_danger := status != null and status.theme_type_variation == "DangerLabel"
 	View.clear(panel)
