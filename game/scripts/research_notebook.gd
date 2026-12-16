@@ -2751,10 +2751,10 @@ static func scrollbox(parent: Node) -> ScrollContainer:
 
 static func button(parent: Node, text: String, action: Callable) -> Button:
 	var control := Button.new()
-	control.text = text
 	control.custom_minimum_size.y = 28
 	control.pressed.connect(action)
 	parent.add_child(control)
+	control.text = text
 	return control
 
 
