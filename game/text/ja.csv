@@ -8436,21 +8436,19 @@ routes.screen.group_great,大事業の品
 routes.screen.group_other,そのほかの品
 routes.screen.open,製法を見る
 routes.screen.select,この製法で進める
-routes.screen.selected,この製法で進めています
+routes.flow.chosen,この製法で進めています
 routes.screen.no_facility,このゲームでは、まだこの製法の施設がありません。
 routes.screen.note,製法の道筋と量の比は、遊ぶ人のための資料です。ゲームの中の研究者が知っているとは限りません。
 routes.screen.reactions,主な反応
 routes.screen.source,出典：%s
-routes.recipe.note,数は、建てる欄の既定の大きさの施設 1 つの 1 日の量の目安です。燃料は既定の燃料のときの量です。条件を変えると変わります。
+routes.recipe.note,流れの太さと数は、建てる欄の既定の大きさの施設 1 つが 1 日に使う重さと作る重さの目安です。燃料は既定の燃料のときの量です。空気や煙、少しの水は描いていないので、左右の合計は同じになりません。条件を変えると変わります。
 routes.recipe.day,1 日
-routes.recipe.active,進めています
-routes.recipe.no_facility,—
 routes.recipe.join,・
 routes.recipe.fuel,燃料
 routes.recipe.fuel_default,燃料（既定は%s）
 routes.recipe.byproduct,副産物
-routes.site.good,向く
-routes.site.bad,向かない
+routes.site.good,向く所
+routes.site.bad,向かない所
 routes.records.title,自分の記録
 routes.records.empty,まだ記録がありません。実験台やパイロットで試すと、温度と収率がここに残ります。
 routes.more,くわしく
