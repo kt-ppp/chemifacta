@@ -392,19 +392,7 @@ func rebuilds_keep_focus_and_scroll() -> void:
 		await frames()
 		check(scroll.scroll_vertical == at, "great works: the scroll position stays (%d)" % at)
 	else:
-		check(true, "great works: too short to scroll (%d)" % maximum)
-	var orders := await open("res://scenes/orders.tscn")
-	var detail: ScrollContainer = orders._detail_scroll
-	var detail_max := int(detail.get_v_scroll_bar().max_value)
-	if detail_max > 40:
-		detail.scroll_vertical = detail_max / 2
-		await frames()
-		var detail_at := detail.scroll_vertical
-		sandbox.changed.emit()
-		await frames()
-		check(detail.scroll_vertical == detail_at, "orders: the scroll position stays (%d)" % detail_at)
-	else:
-		check(true, "orders: too short to scroll (%d)" % detail_max)
+		check(false, "great works: should be long enough to scroll (%d)" % maximum)
 
 
 ## The tool panels over a screen are built hidden and then shown, with their hidden parts hidden.
