@@ -46,7 +46,8 @@ func _ready() -> void:
 	dim.color = DIM
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
-	add_child(panel)
+	# PERF4b: the panel's parts are added while it is hidden (docs/perf/PERF4.md 6).
+	preload("res://scripts/research_notebook.gd").build_hidden(panel, func() -> void: add_child(panel))
 	_disable_heading()
 	_tell_screen(true)
 	place()

@@ -492,7 +492,6 @@ func _label(parent: Node, node_name: String) -> Label:
 
 func _button(parent: Node, text: String, action: Callable) -> Button:
 	var control := Button.new()
-	control.text = text
 	control.add_theme_font_size_override("font_size", 12)
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	control.custom_minimum_size.y = 28
@@ -506,4 +505,6 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 		control.add_theme_stylebox_override(state, style)
 	control.pressed.connect(action)
 	parent.add_child(control)
+	# PERF4b: the text after the button is in the tree (docs/perf/PERF4.md 6.1).
+	control.text = text
 	return control

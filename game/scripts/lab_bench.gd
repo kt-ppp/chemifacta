@@ -737,7 +737,7 @@ func _render_library() -> void:
 			continue
 		var id := str(vessel.id)
 		var button := Button.new()
-		button.text = "%s\n%.1f mL" % [str(vessel.label), float(vessel.get("volume_ml", 0))]
+		var reagent_text := "%s\n%.1f mL" % [str(vessel.label), float(vessel.get("volume_ml", 0))]
 		button.name = "Reagent_" + id
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 68
@@ -750,16 +750,17 @@ func _render_library() -> void:
 		button.tooltip_text = str(vessel.label) + "\n" + str(vessel.get("appearance", ""))
 		button.pressed.connect(select_vessel.bind(id))
 		_reagent_rows.add_child(button)
+		button.text = reagent_text
 	for instrument: Dictionary in player_state.get("instruments", []):
 		_apparatus_rows.add_child(_label(tr("lab_bench.render_library.instrument_item") % str(instrument.label), "MutedLabel"))
 	_apparatus_rows.add_child(_label(tr("lab_bench.render_library.label"), "MutedLabel"))
 	_apparatus_rows.add_child(_label(tr("lab_bench.render_library.label_2"), "MutedLabel"))
 	for indicator: Dictionary in player_state.get("indicators", []):
 		var button := Button.new()
-		button.text = str(indicator.label)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.pressed.connect(_choose_indicator.bind(str(indicator.id)))
 		_indicator_rows.add_child(button)
+		button.text = str(indicator.label)
 
 
 func _render_cards() -> void:
@@ -1374,13 +1375,14 @@ func _section(parent: Control, title: String) -> void:
 
 func _button(parent: Control, text: String, action: Callable, accent: bool = false, node_name: String = "") -> Button:
 	var button := Button.new()
-	button.text = text
 	if not node_name.is_empty():
 		button.name = node_name
 	if accent:
 		button.theme_type_variation = "AccentButton"
 	button.pressed.connect(action)
 	parent.add_child(button)
+	# PERF4b: the text after the button is in the tree (docs/perf/PERF4.md 6.1).
+	button.text = text
 	_actions.append(button)
 	return button
 

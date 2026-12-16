@@ -107,10 +107,10 @@ func _tutorial_toggle(parent: Node, node_name: String) -> void:
 		return
 	var toggle := CheckButton.new()
 	toggle.name = node_name
-	toggle.text = tr("tutorial.ui.show_tutorial")
 	toggle.set_pressed_no_signal(tutorial.enabled)
 	toggle.toggled.connect(tutorial.set_enabled)
 	parent.add_child(toggle)
+	toggle.text = tr("tutorial.ui.show_tutorial")
 
 
 func show_settings() -> void:

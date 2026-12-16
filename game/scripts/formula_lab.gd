@@ -119,20 +119,20 @@ func _build_workbench(parent: Control) -> void:
 	formula_input.text_changed.connect(func(_text: String): submit_formula())
 	input_row.add_child(formula_input)
 	var calculate := Button.new()
-	calculate.text = tr("formula_lab.build_workbench.calculate_text")
 	calculate.theme_type_variation = "AccentButton"
 	calculate.custom_minimum_size.x = 64
 	calculate.pressed.connect(func(): submit_formula(true))
 	input_row.add_child(calculate)
+	calculate.text = tr("formula_lab.build_workbench.calculate_text")
 	var examples := HBoxContainer.new()
 	content.add_child(examples)
 	for example: String in ["H2O", "Ca(OH)2", "CuSO4·5H2O", "SO4^2-"]:
 		var button := Button.new()
-		button.text = example
 		button.add_theme_font_override("font", theme.get_font("font", "MonoLabel"))
 		button.add_theme_font_size_override("font_size", 12)
 		button.pressed.connect(_use_example.bind(example))
 		examples.add_child(button)
+		button.text = example
 	var hint := _label(tr("formula_lab.build_workbench.hint"), "NoteLabel")
 	content.add_child(hint)
 	content.add_child(HSeparator.new())
@@ -268,12 +268,12 @@ func _filter_elements(query: String) -> void:
 			continue
 		var row := _data_row(element_rows, index)
 		var button := Button.new()
-		button.text = "%3d  %-2s" % [element.atomic_number, element.symbol]
 		button.flat = true
 		button.add_theme_font_override("font", theme.get_font("font", "MonoLabel"))
 		button.custom_minimum_size = Vector2(80, 28)
 		button.pressed.connect(_insert_element.bind(element.symbol))
 		row.add_child(button)
+		button.text = "%3d  %-2s" % [element.atomic_number, element.symbol]
 		var details := VBoxContainer.new()
 		details.add_theme_constant_override("separation", 0)
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL

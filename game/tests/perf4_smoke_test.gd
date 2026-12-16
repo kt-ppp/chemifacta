@@ -61,6 +61,7 @@ func run() -> void:
 	await hidden_build_helper()
 	await screens_built_hidden_are_shown()
 	await rebuilds_keep_focus_and_scroll()
+	await tool_panels_shown()
 	if failed:
 		print("PERF4 FAIL after %d checks" % checks)
 		quit(1)
@@ -404,3 +405,20 @@ func rebuilds_keep_focus_and_scroll() -> void:
 		check(detail.scroll_vertical == detail_at, "orders: the scroll position stays (%d)" % detail_at)
 	else:
 		check(true, "orders: too short to scroll (%d)" % detail_max)
+
+
+## The tool panels over a screen are built hidden and then shown, with their hidden parts hidden.
+func tool_panels_shown() -> void:
+	var screen := await open("res://scenes/facility.tscn")
+	for panel_script in ["recovery_panel", "sulfuric_panel"]:
+		var panel: Control = load("res://scripts/%s.gd" % panel_script).open(screen, "pilot")
+		await frames()
+		check(panel.visible and panel.is_visible_in_tree(), panel_script + ": shown after it is built")
+		check(panel.get_parent().name == "ToolPanelLayer" and panel.size.x > 100.0 and panel.size.y > 100.0, panel_script + ": placed in its layer")
+		var close: Button = panel.find_child("Close*", true, false)
+		check(close != null and close.is_visible_in_tree() and close.text.length() > 0, panel_script + ": its close button is shown")
+		if panel_script == "recovery_panel":
+			check(not panel.preheater_box.visible and not panel.liquor_reagents.visible and not panel.recovery_prediction_text.visible, "recovery panel: its hidden parts stay hidden")
+			check(panel.stripper_design.visible and panel.lime.is_visible_in_tree(), "recovery panel: and the pilot's parts are shown")
+		screen.get_node("ToolPanelLayer").free()
+		await frames()

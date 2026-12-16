@@ -320,12 +320,12 @@ func _ready() -> void:
 
 func _tab(parent: Node, text: String, key: String, group: ButtonGroup, node_name: String) -> Button:
 	var button := Button.new()
-	button.text = text
 	button.toggle_mode = true
 	button.button_group = group
 	button.name = node_name
 	button.pressed.connect(func(): show_side(key))
 	parent.add_child(button)
+	button.text = text
 	return button
 
 
