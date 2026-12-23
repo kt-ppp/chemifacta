@@ -1,0 +1,345 @@
+# TXT6: 鍵<TAB>新しい文（「⏎」は改行）。DELETE は、画面からも文言カタログからも消す。
+facility.build_ui.metric_warning	DELETE
+facility.render_metrics.text_3	DELETE
+facility.render_operating.text_5	DELETE
+facility.render_operating.text_14	DELETE
+formula_lab.build_footer.limits	DELETE
+lab_bench.notice_text.quantitative_acid_trap_stripping_recovery	DELETE
+lab_bench.notice_text.approximate_model	DELETE
+lab_bench.notice_text.no_kinetics	DELETE
+lab_bench.notice_text.gas_reactions_not_modeled	DELETE
+lab_bench.notice_text.ideal_filter	DELETE
+lab_bench.notice_text.evaporation_approximation	DELETE
+lab_bench.notice_text.indicator_probe_approximation	DELETE
+lab_bench.notice_text.reaction_heat_unevaluated	DELETE
+lab_bench.notice_text.retained_mother_liquor_approximation	DELETE
+lab_bench.notice_text.wash_displacement_approximation	DELETE
+lab_bench.notice_text.flame_probe_approximation	DELETE
+lab_bench.notice_text.text	DELETE
+lab_bench.notice_text.text_2	DELETE
+lab_bench.build_operations.dispensing_tool_tooltip_text	DELETE
+lab_bench.build_operations.text_8	DELETE
+lab_bench.render_log.warning_band_tooltip_text	DELETE
+research_notebook.notice_text.quantitative_acid_trap_stripping_recovery	DELETE
+research_notebook.notice_text.approximate_model	DELETE
+research_notebook.notice_text.no_kinetics	DELETE
+research_notebook.notice_text.gas_reactions_not_modeled	DELETE
+research_notebook.notice_text.ideal_filter	DELETE
+research_notebook.notice_text.evaporation_approximation	DELETE
+research_notebook.notice_text.indicator_probe_approximation	DELETE
+research_notebook.notice_text.reaction_heat_unevaluated	DELETE
+research_notebook.notice_text.retained_mother_liquor_approximation	DELETE
+research_notebook.notice_text.wash_displacement_approximation	DELETE
+research_notebook.notice_text.flame_probe_approximation	DELETE
+research_notebook.sample_dialog.label	DELETE
+location_study.render_stage.energy_text	DELETE
+location_study.iron.quartz_note	DELETE
+location_study.kiln.quartz_note	DELETE
+location_study.kiln.quartz_note_lime	DELETE
+location_study.soap.feedstock_note	DELETE
+location_study.superphosphate.note	DELETE
+location_study.ammonium_sulfate.note	DELETE
+location_study.ammonia_coke_oven.note_separation_power	DELETE
+location_study.dyestuff.note_crude	DELETE
+location_study.rubber.note	DELETE
+location_study.petroleum.note_other_regions	DELETE
+location_study.lead_reverberatory.note	DELETE
+location_study.lead_blast_furnace.note	DELETE
+location_study.lead_blast_furnace.cinder_price_note	DELETE
+location_study.wet_copper.note	DELETE
+location_study.copper_refinery.note	DELETE
+location_study.dry_copper.note	DELETE
+location_study.silver_bullion.note	DELETE
+orders.ready.label_2	DELETE
+title.show_title.label_2	DELETE
+planet.map.note	DELETE
+region.build_ui.label_3	DELETE
+region.build_ui.label_4	DELETE
+region_map.location_text.text_5	DELETE
+region_map.location_text.text_9	DELETE
+mine.quote.note	DELETE
+mine.note.sand_washing	DELETE
+recovery_panel.lime_stage.unvalidated	DELETE
+regional_inventory.market.price_era	DELETE
+regional_inventory.rubber_goods_market.note_incumbents	DELETE
+regional_inventory.ebonite_market.note_incumbents	DELETE
+regional_inventory.phenolic_resin_market.note_incumbents	DELETE
+regional_inventory.casein_plastic_market.note_incumbents	DELETE
+regional_inventory.ethanol_market.note_incumbents	DELETE
+regional_inventory.acetic_acid_market.note_incumbents	DELETE
+regional_inventory.pressed_yeast_market.note_incumbents	DELETE
+regional_inventory.rayon_fiber_market.note_incumbents	DELETE
+regional_inventory.cellophane_market.note_incumbents	DELETE
+regional_inventory.salicylic_acid_market.note_buyers	DELETE
+regional_inventory.aspirin_market.note_buyers	DELETE
+regional_inventory.acetanilide_market.note_buyers	DELETE
+regional_inventory.ether_market.note_buyers	DELETE
+regional_inventory.chloroform_market.note_buyers	DELETE
+regional_inventory.granulated_sugar_market.note_buyers	DELETE
+regional_inventory.litharge_market.note_buyers	DELETE
+works.note.simplified	DELETE
+works.furnace.note_model	DELETE
+works.furnace.note_liquidus	DELETE
+works.kiln.note_heat	DELETE
+works.lime.note_burn	DELETE
+works.superphosphate.note_power	DELETE
+works.soap.note_heat	DELETE
+works.ovens.scrubber_note	DELETE
+works.ammonium_sulfate.note_heat	DELETE
+works.elec.note_voltage	DELETE
+works.ammonia.note_nitrogen	DELETE
+works.ammonia.note_vessel	DELETE
+works.nitric.note_leak	DELETE
+works.rubber.note_fuel	DELETE
+works.rubber.note_materials	DELETE
+works.rubber.note_provisional	DELETE
+works.petroleum.note_cracked_price	DELETE
+works.petroleum.note_provisional	DELETE
+works.tar_distillery.note_aggregate	DELETE
+works.alizarin.note_recipe	DELETE
+works.alizarin.note_prices	DELETE
+works.dyestuff.note_provisional	DELETE
+works.powder_magazine.note_trade	DELETE
+works.powder_magazine.note_probability	DELETE
+works.lead.note_heat_reverberatory	DELETE
+works.lead.note_heat_blast	DELETE
+works.copper.note_heat	DELETE
+works.cellulose.note_provisional	DELETE
+works.silver.note_litharge_price	DELETE
+works.nuc.safety.note	DELETE
+factory_operation.hcl_absorber.note	DELETE
+ceramics_panel.glass.note.liquidus	DELETE
+ceramics_panel.glass.note.stones	DELETE
+ceramics_panel.glass.note.heat	DELETE
+ceramics_panel.glass.note.crack	DELETE
+ceramics_panel.glass.note.color	DELETE
+ceramics_panel.lime.note.decomposition	DELETE
+ceramics_panel.lime.note.hydraulic	DELETE
+ceramics_panel.lime.note.slaking	DELETE
+ceramics_panel.lime.note.carbonation	DELETE
+ceramics_panel.porcelain.note.liquid	DELETE
+ceramics_panel.porcelain.note.absorption	DELETE
+ceramics_panel.porcelain.note.glaze	DELETE
+ceramics_panel.porcelain.note.heat	DELETE
+fertilizer_panel.note.hcl	DELETE
+fertilizer_panel.note.superphosphate	DELETE
+fertilizer_panel.note.ammonium_sulfate	DELETE
+fertilizer_panel.note.analysis	DELETE
+soap_panel.note.saponify	DELETE
+soap_panel.note.causticize	DELETE
+soap_panel.note.salt_out	DELETE
+soap_panel.note.hardness	DELETE
+soap_panel.note.clark	DELETE
+soap_panel.note.fats	DELETE
+elec_panel.note.power_supply	DELETE
+elec_panel.note.exchange_current	DELETE
+elec_panel.note.viscosity	DELETE
+elec_panel.note.heat_capacity	DELETE
+elec_panel.copper.wet.note_heat	DELETE
+elec_panel.copper.fire.note_heat	DELETE
+organic_panel.note.aggregate	DELETE
+organic_panel.note.tar_heat	DELETE
+organic_panel.note.vle	DELETE
+organic_panel.note.column_stages	DELETE
+salt_panel.note.partition	DELETE
+salt_panel.note.kinetics	DELETE
+salt_panel.note.conductivity	DELETE
+salt_panel.note.voltage	DELETE
+dyeing_panel.note.historical	DELETE
+dyeing_panel.note.reference	DELETE
+dyeing_panel.note.uptake	DELETE
+hp_panel.note.equilibrium	DELETE
+hp_panel.note.rate	DELETE
+hp_panel.note.residual	DELETE
+hp_panel.note.coal_generator	DELETE
+hp_panel.note.coal_poison	DELETE
+hp_panel.note.coke_equilibrium	DELETE
+hp_panel.note.air_provisional	DELETE
+rubber_panel.note.trial	DELETE
+petroleum_lab.note.aggregate	DELETE
+petroleum_lab.note.analogy	DELETE
+petroleum_lab.note.acid_limit	DELETE
+petroleum_lab.note.retort	DELETE
+resin_panel.note.conifer	DELETE
+nitric_panel.note.retort	DELETE
+nitric_panel.note.ict	DELETE
+metallurgy_panel.retort.heat_note	DELETE
+metallurgy_panel.retort.note_500	DELETE
+metallurgy_panel.retort.note_900	DELETE
+metallurgy_panel.fuel_note	DELETE
+metallurgy_panel.lead.note_heat	DELETE
+metallurgy_panel.lead.note_source	DELETE
+metallurgy_panel.silver.note_heat	DELETE
+metallurgy_panel.cu.note_heat	DELETE
+metallurgy_panel.cu.note_converter	DELETE
+adv_panel.note.recovery_rate	DELETE
+adv_panel.note.nickel_emf	DELETE
+adv_panel.note.dry_plate_speed	DELETE
+adv_panel.note.cuprous	DELETE
+ferm2_panel.note.no_effect	DELETE
+location_study.build_ui.notice	費用：製品 1 t（Na₂CO₃）あたり
+location_study.build_ui.notice_acid	費用：製品 1 t（H₂SO₄）あたり
+location_study.build_ui.notice_saltworks	費用：食塩（塩化ナトリウム）1 t あたり
+works.confirm.remove	%sを撤去します。建設費は戻りません。
+works.furnace.stove_confirm	熱風炉をつけます。建設費 %s 銀。
+location_study.build_ui.notice_iron	費用：銑鉄 1 t あたり
+works.glass.regenerative_confirm	蓄熱式の窯に改造します。建設費 %s 銀。
+location_study.build_ui.notice_glass	費用：ガラス 1 t あたり
+location_study.build_ui.notice_lime	費用：生石灰 1 t あたり
+location_study.build_ui.notice_soap	費用：石けん 1 t あたり
+works.ovens.scrubber_confirm	ガスの洗浄塔を付けます。建設費 %s 銀。
+factory_operation.hcl_absorber.confirm	塩酸の吸収塔を付けます。建設費 %s 銀。
+location_study.build_ui.notice_superphosphate	費用：過リン酸石灰 1 t あたり
+location_study.build_ui.notice_ammonium_sulfate	費用：硫安 1 t あたり
+works.chamber.confirm	さらし粉の室を付けます。建設費 %s 銀。
+location_study.build_ui.notice_caustic	費用：苛性ソーダ 1 t あたり
+works.glycerin.confirm	グリセリンの回収を付けます。建設費 %s 銀。
+pet.confirm.remove	撤去します。タンクの油と置き場の岩は残り、建設費は戻りません。
+location_study.build_ui.notice_ammonia_synthesis	費用：アンモニア 1 t あたり
+location_study.build_ui.notice_lamp_oil	費用：灯油 1 t あたり
+location_study.build_ui.notice_shale_oil	費用：粗油 1 t あたり
+location_study.build_ui.notice_rubber	費用：ゴム製品 1 t あたり
+location_study.build_ui.notice_nitric	費用：硝酸 1 t あたり（純分）
+location_study.build_ui.notice_dyestuff	費用：アリザリン 1 kg あたり（色素）
+works.safety.confirm	%s。費用は %s 銀です。
+location_study.build_ui.notice_resin_methanol	費用：メタノール 1 t あたり
+location_study.build_ui.notice_resin_phenol	費用：フェノール 1 t あたり
+location_study.build_ui.notice_resin_casein	費用：カゼイン樹脂 1 t あたり
+location_study.build_ui.notice_ferm_ethanol	費用：エタノール 1 t あたり
+location_study.build_ui.notice_ferm_acetic	費用：酢酸 1 t あたり
+location_study.build_ui.notice_cellulose	費用：レーヨン 1 t あたり
+location_study.build_ui.notice_lead_works	費用：鉛 1 t あたり（粗鉛の鉛）
+location_study.build_ui.notice_copper_wet	費用：セメント銅 1 t あたり
+location_study.build_ui.notice_copper_electrolytic	費用：精製した銅 1 t あたり
+location_study.build_ui.notice_copper_dry	費用：粗銅 1 t あたり
+location_study.build_ui.notice_silver	費用：銀地金 1 kg あたり
+location_study.build_ui.notice_ferm_salicylic	費用：サリチル酸 1 t あたり
+location_study.build_ui.notice_ferm_sugar	費用：精製糖 1 t あたり
+location_study.build_ui.notice_silicon	費用：金属ケイ素 1 t あたり
+location_study.build_ui.notice_nuc	費用：原料 1 t あたり
+location_study.build_ui.notice_aluminium	費用：アルミニウム 1 t あたり
+facility.render_legend.label_5	橙の設備：燃料で加熱する設備
+facility.render_details.label_2	設備を押すと、詳細が出ます。⏎下の一覧から設備を選んで、平地に置けます。
+facility.render_operating.text_3	割合を増やすと、純度と回収率が変わります。
+facility.render_operating.text_13	鹹水に含まれる水：%.4f kg/h
+facility.record_process.text	✓ 計算結果を研究ノートに記録しました。
+formula_lab.build_elements.legend_tooltip_text	± は標準原子量の不確かさです。
+formula_lab.build_workbench.note	化学式から計算した組成です。
+lab_bench.build_library.text	正体のわからない試料は、観察と測定で調べます。
+lab_bench.build_bench.text	≈ は液量と温度の概算です。正確な値は計器で測ってください。
+lab_bench.build_operations.indicator_note	色だけを調べます。
+lab_bench.build_operations.history_toggle_tooltip_text	過去の読取値です（最新 3 件）。
+lab_bench.render_cards.volume_tooltip_text	容量 %.0f mL。液量は概算です。
+lab_bench.render_selection.tooltip	⏎液量と温度は概算です。
+lab_bench.sync_heat_mode.heater	下の「時間を進める」で加熱が進みます。⏎15〜35 °C の範囲で使えます。
+lab_bench.sync_heat_mode.evaporate	指定した時間、すべての容器と他の加熱器も進みます。
+lab_bench.sync_heat_mode.evaporate_amount	指定した量の水を取り除きます。
+lab_bench.sync_heat_mode.dry	付着した水だけを除きます。結晶水は残ります。
+lab_bench.notice_text.concentrated_solution_extrapolation	濃い溶液なので、計算値の確かさが下がります。
+lab_bench.notice_text.uncalibrated_instrument	校正していない計器です。値がずれていることがあります。
+research_notebook.notice_text.concentrated_solution_extrapolation	濃い溶液なので、計算値の確かさが下がります。
+research_notebook.notice_text.uncalibrated_instrument	校正していない計器です。値がずれていることがあります。
+research_notebook.build_ui.label_3	誤差棒は標準不確かさ u です。
+research_notebook.build_ui.label_6	段階は、証拠がどこまで主張を支えているかを表します。
+research_notebook.prediction_dialog.label	予測は、結果を記録する前に登録します。検証には、基準と別の日または別の分取で行うことと、別の手法または有効な対照が必要です。
+notebook_bench.record_dialog.label	条件は、実際の準備と合わせてください。
+notebook_graph.get_tooltip.text	記録 #%d ／ 操作 %d⏎横軸 %.5f ± %.5f %s⏎縦軸 %.5f ± %.5f %s
+notebook_graph.get_tooltip.text_2	誤差棒は標準不確かさ u です。
+location_study.build_controls.label_4	調べていない原料は、調達に使えません。
+location_study.render_stage.legend_text	灰色は原料が足りない場所です。「石灰石の調査報告を使用」にチェックを入れると比較できます。
+location_study.render_stage.legend_text_works	灰色は原料が足りない場所です。
+location_study.render_branches.text_4	アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。
+location_study.transport_note	輸送費は、いまある道・パイプライン・馬車軌道で計算しています。
+location_study.fertilizer.pilot_scale_note	1 日 %s t の大きさで見積もっています。
+region.build_ui.quality_button_tooltip_text	地形の細部を減らして軽くします。
+region.save_world.text_2	地域・調査・試料を保存しました。
+region.advance.text	%d 日進めました。
+region.legend.salt_shore	白：塩湖の岸の析出帯
+region.legend.sand_shore	砂色：海岸の砂浜
+region_map.environment_note.environment_note	目安：飲み水の塩化物 250 mg/L、空気の塩化水素 20・二酸化硫黄 40・二酸化窒素 25 µg/m³（WHO、塩化水素は米国 EPA）。
+region_map.legend_text.text_2	地質区分⏎砂白：蒸発岩 ／ 緑灰：沖積層 ／ 青灰：炭酸塩岩の丘⏎暗褐：夾炭堆積層 ／ 黄褐：砂岩 ／ 紫灰：火山岩
+region_map.legend_text.text_3	青：湖・河道 ／ 矢印：下流の向き
+region_map.legend_text.text_4	灰：未調査 ／ ●：観測報告 ／ ◇：調査予定⏎◇（緑の枠）：採掘所⏎分析の値は、採取した点だけのものです。
+region_map.legend_text.text_5	○：都市 ／ □：研究拠点 ／ ◇：設備⏎塩湖施設を押すと、施設の画面を開きます。⏎需要は kg/日です。
+region_map.legend_text.text_6	標高 %.0f〜%.0f m ／ 明：高地、暗：低地⏎青：水系 ／ ○：都市 ／ □：研究拠点 ／ ◇：設備⏎格子の目盛りは km です。
+region_map.location_text.text_11	湖面より高い地形です。
+region_map.location_text.text_12	矢印は下流の向きです。
+region_map.report_text.text_2	± は測定の不確かさです。
+region_map.environment_text.text_5	pH は推定できません。
+region_map.environment_text.text_8	塩化水素は推定できません。
+region_map.environment_text.so2_unavailable	二酸化硫黄は推定できません。
+region_map.environment_text.no2_unavailable	二酸化窒素は推定できません。
+regional_inventory.lamp_oil_market.note_unmeasured	燃焼点を測っていない灯油は、ナフサの割合で判定します。
+regional_inventory.mint_sale.note	造幣局は 1 銀＝純銀 0.1392 g で買います。1 日に買う量には上限があります。
+regional_inventory.pharma_market.note_spec	規格に合うものだけが売れます。
+works.panel.description	選んだ地点に施設を建てます。材料はこの地域の倉庫から取り、できたものは倉庫に入ります。
+works.rubber.note_cures	加硫の条件は、測定のある組み合わせから選びます。
+works.lead.note_slag	スラグの組成が範囲の外だと、製錬できません。
+works.copper.note_smelter_gas	硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです。
+works.porcelain.note_firing	カオリンは商人から買います。
+ceramics_panel.lime.note.strength	強さは、測定のある範囲の中だけで出ます。
+ceramics_panel.porcelain.note.amount	釉の量は、焼いた素地の質量の 1〜12 % です。
+elec_panel.copper.fire.note_surface	湯の面の見え方を手がかりに、分析で原因を確かめます。
+elec_panel.copper.wet.stopped	液の濃さが計算できる範囲を外れたので、途中で止めました。
+organic_panel.note.measured_cuts	区切りの温度は、測定のある値から選びます。
+dyeing_panel.note.test_result	試験の結果は史料の記述です。
+hp_panel.note.extrapolated	20〜300 atm の外では、速さの確かさが下がります。
+rubber_panel.note.cure	加硫の条件は、測定のある組み合わせから選びます。
+petroleum_lab.note.fire_test	燃焼点を測れるのは灯油だけです。
+metallurgy_panel.crucible.note	るつぼ炉の結果は、時間が十分にあるときの上限です。
+metallurgy_panel.pattinson.note_limit	銀が鉛の 2.25 % に達すると、銀と鉛がいっしょに固まるので、それより濃くはできません。
+nuc_panel.exposure.note	1 年の限度は 20 mSv です。
+tutorial.first_camera.welcome.body	あなたは、この地域の研究所を任されました。物質を調べて製法を見つけ、工場と物流で地域を発展させます。まず、地図の動かし方からです。
+tutorial.first_orders.about.body	都市や商人が、物質を [b]品質・量・期限[/b] つきで求めてきます。納めると資金や評判が得られます。受けなくても進められます。
+tutorial.first_planet.end.body	画面を初めて開くと、その画面の使い方が出ます。上の帯の [b]？[/b] から、いつでも読み返せます。
+tutorial.orders.accept.body	条件と期限を確かめて受けます。
+tutorial.exp_pharma.read.body	試験を選んで [b]試験する[/b]。純度や成分を確かめます。
+location_study.render_stage.selected_title_text	調べた原料が足りないため、候補がありません。
+location_study.render_comparison.text	調べた供給点が足りません。
+routes.route.salt_open_pan.summary	鹹水（塩分を多く含む水）や海水を平釜で煮詰め、食塩の結晶を取り出します。
+routes.route.salt_solar_pond.summary	鹹水や海水を浅い池で日光と風にさらして濃くし、平釜で煮詰めて仕上げます。
+routes.route.salt_purified.summary	鹹水にソーダ灰や消石灰を加えてカルシウムとマグネシウムを沈め、除いてから煮詰めます。
+routes.route.preserve_salted.summary	肉や作物に食塩をまぶすか濃い塩水に漬け、水分を抜いて傷みにくくします。
+routes.route.preserve_pickled.summary	作物や肉を酢に漬け、酸で傷みにくくします。
+routes.route.lime_kiln.summary	石灰石を窯で強く焼き、二酸化炭素を追い出して生石灰にします。
+routes.route.charcoal_kiln.summary	薪を窯に詰め、空気を絞って蒸し焼きにします。熱は薪の一部を燃やして得ます。
+routes.route.charcoal_retort.summary	薪を密閉した釜で熱して分解（乾留）し、木炭とメタノール・酢酸・木タールを取ります。
+routes.route.starch_grating.summary	丸芋をすりおろして水で洗い、底に沈んだデンプンを乾かします。
+routes.route.glue_liming.summary	獣皮のくずや骨を石灰で処理して脂や鉱物を除き、湯で煮出した液を煮詰めます。
+routes.route.glass_pot.summary	川砂にソーダ灰と石灰石を混ぜ、るつぼで溶かして形を作り、ゆっくり冷やします。ソーダ灰が砂の溶ける温度を下げます。
+routes.route.glass_regenerative.summary	排ガスの熱をれんがの室に蓄え、空気と燃料ガスを予熱してからガラスを溶かします。
+routes.route.soda_leblanc.summary	食塩に硫酸を加えて芒硝と塩化水素にし、芒硝を石灰石・石炭と焼いて、水で溶かし出します。
+routes.route.soda_solvay.summary	鹹水にアンモニアと二酸化炭素を吹き込んで重曹を沈め、焼いてソーダ灰にします。残った液に石灰を加え、アンモニアを取り戻してまた使います。
+routes.route.iron_charcoal.summary	赤鉄鉱・石灰石・木炭を高炉に重ねて入れ、空気を送って鉄鉱石を還元（酸素を奪う反応）します。
+routes.route.iron_coke.summary	木炭の代わりにコークスを使い、高炉で赤鉄鉱を還元します。
+routes.route.iron_hot_blast.summary	高炉へ送る空気を熱風炉で温めます。同じ銑鉄を作る燃料が減ります。
+routes.route.coke_byproduct.summary	石炭を空気の入らない室で焼いてコークスにし、出るガス・タール・アンモニア水を集めます。
+routes.route.soap_boiling.summary	ソーダ灰を消石灰で苛性化（強いアルカリに変える操作）した液で油脂を煮て、食塩を加えて石けんを分けます。苛性ソーダがあれば苛性化を省けます。
+routes.route.superphosphate_sulfuric.summary	リン鉱石や骨灰を砕いて硫酸と混ぜ、寝かせて、水に溶けやすいリン酸塩にします。
+routes.route.amsulfate_gas_liquor.summary	コークス炉のアンモニア水に石灰を加えてアンモニアを追い出し、硫酸に吸わせて結晶にします。
+routes.route.amsulfate_synthetic.summary	高圧で合成した液体アンモニアを硫酸と反応させ、結晶にします。
+routes.route.bleach_electrolytic.summary	食塩水に直流を流して塩素・苛性ソーダ・水素を作り、塩素を消石灰に吸わせます。
+routes.route.alizarin_anthracene.summary	コールタールから取った粗アントラセンを酸化し、硫酸と苛性ソーダで処理してアリザリンにします。
+routes.route.copper_smelt.summary	黄銅鉱を焙焼（空気中で焼く工程）して溶かし、粗銅にします。火で精製して陽極に鋳込み、電気分解で精製します。
+routes.route.copper_leach.summary	酸化銅の鉱石を硫酸で溶かし、鉄を入れて銅を沈めます（セメント銅）。火の精製と電解精錬で仕上げます。
+routes.route.copper_bought.summary	商人から買った粗銅を、電解精錬所で精製します。
+routes.route.lead_reverb.summary	方鉛鉱を反射炉で一部だけ酸化させ、残った硫化鉛と反応させて粗鉛を溶かし出します。
+routes.route.lead_blast.summary	方鉛鉱に鉄の融剤（溶けやすくする混ぜ物）・石灰石・コークスを混ぜ、溶鉱炉で還元します。
+routes.route.ammonia_haber_electrolysis.summary	食塩電解の水素と空気の窒素を精製し、高い圧力と触媒のもとで反応させます。
+routes.route.ammonia_haber_coal.summary	赤熱したコークスに水蒸気と空気を通して水素と窒素のガスを作り、洗ってから高圧で合成します。
+routes.route.nitric_retort.summary	ソーダ硝石と硫酸をレトルト（密閉した加熱蒸留器）で熱し、出た蒸気を冷やして集めます。
+routes.route.nitric_ostwald.summary	アンモニアと空気を白金の触媒に通して酸化させ、できた窒素酸化物を水に吸わせます。
+routes.route.aluminium_hall.summary	ボーキサイトを苛性ソーダで溶かしてアルミナを取り出し、溶かした氷晶石の浴に溶かして、炭素の陽極で電気分解します。
+routes.route.lamp_crude.summary	原油を蒸留して沸点ごとに分け、灯油を酸とアルカリで洗います。
+routes.route.lamp_shale.summary	油母頁岩や燭炭を乾留して粗油を取り、製油所で分留して洗います。
+routes.route.rubber_vulcanize.summary	生ゴムに硫黄を練り込んで熱し、弾力のあるゴムにします（加硫）。
+routes.route.resin_bakelite.summary	タールの中油から取ったフェノールと、メタノールを酸化したホルマリンを反応させ、熱して固めます。
+routes.route.resin_synthetic_phenol.summary	タールの軽油のベンゼンを硫酸とアルカリで処理してフェノールを作り、ホルマリンと反応させます。
+routes.route.soda_plant_ash.summary	海藻や塩地の植物を焼き、灰を水で溶かし出します。
+routes.route.bleach_manganese.summary	軟マンガン鉱に塩酸を反応させて塩素を取り出し、消石灰に吸わせます。
+routes.route.bleach_deacon.summary	塩化水素を空気と混ぜて塩化銅の触媒に通し、塩素に変えます。
+routes.route.sulfuric_contact.summary	二酸化硫黄を白金や酸化バナジウムの触媒で三酸化硫黄にし、硫酸に吸わせます。鉛室法より濃い酸ができます。
+routes.route.ammonia_cyanamide.summary	石灰と炭素を電気炉で焼いた炭化カルシウムに窒素を吸わせて石灰窒素にし、水蒸気で分解します。
+routes.route.nitric_arc.summary	電弧（強い電気の火花）に空気を通して窒素と酸素を結び付け、水に吸わせます。大きな電力が要ります。
+routes.route.aluminium_sodium.summary	アルミナから作った塩化アルミニウムを、金属ナトリウムで還元します。
+routes.route.alizarin_madder.summary	茜の根を掘って乾かし、砕いて染料にします。
