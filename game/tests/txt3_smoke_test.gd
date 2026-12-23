@@ -92,7 +92,7 @@ func unit_flow() -> void:
 		view._sync_route()
 		var code := str(view.route.get_item_metadata(index))
 		codes.append(code)
-		var band_unit: String = view.notice.text.get_slice(" ／ ", 2)
+		var band_unit: String = view.notice.text
 		var band_kg := band_unit.contains("1 kg")
 		var where := "route %s (%s)" % [code, band_unit]
 		check(band_kg or band_unit.contains("1 t"), where + " names kg or t")

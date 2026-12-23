@@ -25,22 +25,11 @@ static var COLOR_NAMES: Dictionary:
 static var NOTICE_TEXT: Dictionary:
 	get:
 		return {
-			"QuantitativeAcidTrapStrippingRecovery": str(TranslationServer.translate("lab_bench.notice_text.quantitative_acid_trap_stripping_recovery")),
-			"ApproximateModel": str(TranslationServer.translate("lab_bench.notice_text.approximate_model")),
-			"NoKinetics": str(TranslationServer.translate("lab_bench.notice_text.no_kinetics")),
-			"GasReactionsNotModeled": str(TranslationServer.translate("lab_bench.notice_text.gas_reactions_not_modeled")),
 			"DryResidueUnidentified": str(TranslationServer.translate("lab_bench.notice_text.dry_residue_unidentified")),
-			"IdealFilter": str(TranslationServer.translate("lab_bench.notice_text.ideal_filter")),
-			"EvaporationApproximation": str(TranslationServer.translate("lab_bench.notice_text.evaporation_approximation")),
-			"IndicatorProbeApproximation": str(TranslationServer.translate("lab_bench.notice_text.indicator_probe_approximation")),
 			"EquilibriumUnavailable": str(TranslationServer.translate("lab_bench.notice_text.equilibrium_unavailable")),
 			"PhUnavailable": str(TranslationServer.translate("lab_bench.notice_text.ph_unavailable")),
 			"UncalibratedInstrument": str(TranslationServer.translate("lab_bench.notice_text.uncalibrated_instrument")),
 			"ColorModelUnavailable": str(TranslationServer.translate("lab_bench.notice_text.color_model_unavailable")),
-			"ReactionHeatUnevaluated": str(TranslationServer.translate("lab_bench.notice_text.reaction_heat_unevaluated")),
-			"RetainedMotherLiquorApproximation": str(TranslationServer.translate("lab_bench.notice_text.retained_mother_liquor_approximation")),
-			"WashDisplacementApproximation": str(TranslationServer.translate("lab_bench.notice_text.wash_displacement_approximation")),
-			"FlameProbeApproximation": str(TranslationServer.translate("lab_bench.notice_text.flame_probe_approximation")),
 			"ConcentratedSolutionExtrapolation": str(TranslationServer.translate("lab_bench.notice_text.concentrated_solution_extrapolation")),
 		}
 
@@ -420,7 +409,6 @@ func _build_operations(parent: Control) -> void:
 	_dispensing_tool = _option(transfer, tr("lab_bench.build_operations.option_4"), "DispensingTool")
 	for entry in [[tr("lab_bench.build_operations.text_4"), "cylinder"], [tr("lab_bench.build_operations.text_5"), "pipette"], [tr("lab_bench.build_operations.text_6"), "dropper"], [tr("lab_bench.build_operations.text_7"), "mass"]]:
 		_add_option(_dispensing_tool, entry[0], entry[1])
-	_dispensing_tool.tooltip_text = tr("lab_bench.build_operations.dispensing_tool_tooltip_text")
 	_amount = _spin(transfer, tr("lab_bench.build_operations.amount"), "mL", 0.01, 100, 0.01, 10, "TransferAmount")
 	_dispensing_tool.item_selected.connect(func(_index: int): _sync_dispensing_tool())
 	var filter_fields := _column(transfer)
@@ -435,7 +423,6 @@ func _build_operations(parent: Control) -> void:
 	if not NotebookWorkspace.is_challenge():
 		_filter_mode.select(1)
 	_compact(_button(filter_fields, tr("lab_bench.build_operations.button_4"), _filter, false, "FilterButton"))
-	filter_fields.add_child(_wrapped(tr("lab_bench.build_operations.text_8"), "WarningLabel"))
 	filter_fields.add_child(_wrapped(tr("lab_bench.build_operations.text_9"), "NoteLabel"))
 	_wash_source = _option(filter_fields, tr("lab_bench.build_operations.option_10"), "WashSource")
 	_wash_waste = _option(filter_fields, tr("lab_bench.build_operations.option_11"), "WashWaste")
@@ -899,10 +886,9 @@ func _render_selection() -> void:
 
 
 func _entry_notices(entry: Dictionary) -> Array:
-	var notices: Array = entry.get("report", {}).get("notices", []).duplicate(true)
-	var operation: Dictionary = entry.get("operation", {})
-	if operation.has("Transfer") or operation.has("WeighAdd"):
-		notices.append("IdealDispensingUI")
+	var notices: Array = []
+	for notice: Variant in entry.get("report", {}).get("notices", []):
+		if not _notice_text(notice).is_empty(): notices.append(notice.duplicate(true) if notice is Dictionary or notice is Array else notice)
 	return notices
 
 
@@ -970,8 +956,8 @@ func _render_log() -> void:
 		button.tooltip_text = "\n".join(lines + first_notices)
 	if entries.is_empty():
 		_log_rows.add_child(_label(tr("lab_bench.render_log.label"), "MutedLabel"))
-	_warning_band.text = tr("lab_bench.render_log.warning_band_text") % warnings.size()
-	_warning_band.tooltip_text = tr("lab_bench.render_log.warning_band_tooltip_text") + "\n".join(warnings)
+	_warning_band.text = "△ " + " ／ ".join(warnings)
+	_warning_band.visible = not warnings.is_empty()
 
 
 func _toggle_log_entry(index: int) -> void:
@@ -1229,13 +1215,12 @@ func _observation_text(observation: Dictionary) -> String:
 
 
 func _notice_text(notice: Variant) -> String:
-	if notice is String and notice == "IdealDispensingUI":
-		return tr("lab_bench.notice_text.text")
 	if notice is Dictionary and not notice.is_empty():
 		var key := str(notice.keys()[0])
 		var details: Dictionary = notice[key] if notice[key] is Dictionary else {}
-		return _vessel_name(str(details.get("vessel", ""))) + " ／ " + str(NOTICE_TEXT.get(key, tr("lab_bench.notice_text.text_2")))
-	return str(NOTICE_TEXT.get(str(notice), tr("lab_bench.notice_text.text_2")))
+		if not NOTICE_TEXT.has(key): return ""
+		return _vessel_name(str(details.get("vessel", ""))) + " ／ " + str(NOTICE_TEXT[key])
+	return str(NOTICE_TEXT.get(str(notice), ""))
 
 
 func _instrument_name(id: String) -> String:

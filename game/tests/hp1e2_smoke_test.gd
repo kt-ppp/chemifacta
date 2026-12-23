@@ -305,7 +305,7 @@ func run() -> void:
 	check(inv.find_child("WorksNitricGauze_%d" % retort_id, true, false) == null, "no gauze row for a retort")
 	check(inv.find_child("WorksNitricReplaceGauze_%d" % retort_id, true, false) == null, "no gauze button for a retort")
 	check(_text_of(inv, "WorksNote_%d" % retort_id) == tr("works.nitric.note_toxic"), "toxicity note")
-	check(_text_of(inv, "WorksNote_%d_1" % retort_id) == tr("works.nitric.note_leak"), "leak note")
+	check(inv.find_child("WorksNote_%d_1" % retort_id, true, false) == null, "no leak note")
 	check(_text_of(inv, "WorksNitricAcid_%d" % retort_id).begins_with(tr("works.nitric.acid_line").get_slice("%s", 0)), "the chamber acid line: " + _text_of(inv, "WorksNitricAcid_%d" % retort_id))
 	var panel_script: GDScript = load("res://scripts/works_panel.gd")
 	for limit: String in ["nitre", "sulfuric_acid", "ammonia", "fuel"]:
@@ -469,7 +469,6 @@ func run() -> void:
 	current_scene.select_position(site + Vector2(6000, -6000))
 	await settle()
 	check(tr("works.legend").contains("■ " + tr("works.name.nitric_works") + "　▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◇ " + tr("works.name.wood_distillery") + "　◉ " + tr("works.name.formalin_works") + "　▨ " + tr("works.name.tar_phenol_works") + "　⊗ " + tr("works.name.synthetic_phenol_works") + "　▥ " + tr("works.name.phenolic_resin_works") + "　⊘ " + tr("works.name.casein_plastic_works") + "　◐ " + tr("works.name.rubber_works") + "　★ " + tr("works.name.powder_magazine") + "　◧ " + tr("works.name.starch_sugar_works") + "　◨ " + tr("works.name.alcohol_distillery") + "　◪ " + tr("works.name.vinegar_works") + "　◑ " + tr("works.name.pulp_mill") + "　◒ " + tr("works.name.carbon_disulfide_works") + "　◓ " + tr("works.name.viscose_works") + "　▩ " + tr("works.name.cuprammonium_works") + "　◔ " + tr("works.name.lead_reverberatory_works") + "　◕ " + tr("works.name.lead_blast_furnace_works") + "　▢ " + tr("works.name.wet_copper_works") + "　◫ " + tr("works.name.fire_refinery") + "　⊠ " + tr("works.name.electrolytic_refinery") + "　◊ " + tr("works.name.copper_smelter_works") + "　▧ " + tr("works.name.silver_refinery")), "legend ends with ■ ▤ ▦ ▼ ✚ ◐")
-	check(tr("works.panel.description").contains(tr("works.name.nitric_works")), "the build section names the nitric works")
 	await shot("hp1e2-map.png")
 
 	check(sandbox.planet_audit().get("balanced", false), "planet audit balanced at end of HP1E2")

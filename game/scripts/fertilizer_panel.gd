@@ -1421,7 +1421,6 @@ func _render_hcl_results(bench_state: Dictionary) -> void:
 	_add_lot_lines(hcl_results, bench_state, ["tail_gas", "hcl_gas"])
 	_add_seen_lines(hcl_results, bench_state, tags)
 	_add_titration_lines(hcl_results, bench_state, ["hydrochloric_acid", "strong_acid", "chamber_acid"])
-	hcl_results.add_child(View.label(tr("fertilizer_panel.note.hcl"), "MutedLabel", true))
 
 
 func _render_ssp_results(bench_state: Dictionary) -> void:
@@ -1431,7 +1430,6 @@ func _render_ssp_results(bench_state: Dictionary) -> void:
 	_add_weighed_lines(ssp_results, bench_state, tags)
 	_add_seen_lines(ssp_results, bench_state, tags)
 	_add_titration_lines(ssp_results, bench_state, ["superphosphate"])
-	ssp_results.add_child(View.label(tr("fertilizer_panel.note.superphosphate"), "MutedLabel", true))
 
 
 func _render_as_results(bench_state: Dictionary) -> void:
@@ -1448,7 +1446,6 @@ func _render_as_results(bench_state: Dictionary) -> void:
 	_add_seen_lines(as_results, bench_state, tags)
 	_add_titration_lines(as_results, bench_state, ["mother_liquor"])
 	_add_ammonia_assay_lines(as_results, bench_state)
-	as_results.add_child(View.label(tr("fertilizer_panel.note.ammonium_sulfate"), "MutedLabel", true))
 
 
 func _add_ammonia_assay_lines(box: VBoxContainer, bench_state: Dictionary) -> void:
@@ -1497,4 +1494,3 @@ func _render_analysis_results(bench_state: Dictionary) -> void:
 			analysis_results.add_child(blank)
 	_add_seen_lines(analysis_results, bench_state, ["ignited", "precipitate", "extract"])
 	_add_ammonia_assay_lines(analysis_results, bench_state)
-	analysis_results.add_child(View.label(tr("fertilizer_panel.note.analysis"), "MutedLabel", true))

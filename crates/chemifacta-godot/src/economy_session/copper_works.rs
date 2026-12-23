@@ -53,7 +53,7 @@ fn wet_view(c: &CopperComparison) -> Value {
                     "notes": Vec::<String>::new()}}),
         })
         .collect();
-    json!({"sites": sites, "note": c.note, "unestimated": c.unestimated})
+    json!({"sites": sites, "unestimated": c.unestimated})
 }
 
 fn refinery_view(c: &RefineryComparison) -> Value {
@@ -73,7 +73,7 @@ fn refinery_view(c: &RefineryComparison) -> Value {
                     "notes": Vec::<String>::new()}}),
         })
         .collect();
-    json!({"sites": sites, "note": c.note, "unestimated": c.unestimated,
+    json!({"sites": sites, "unestimated": c.unestimated,
         "power_mode": c.mode.code()})
 }
 
@@ -103,7 +103,7 @@ fn smelter_view(c: &SmelterComparison) -> Value {
             }
         })
         .collect();
-    json!({"sites": sites, "note": c.note, "unestimated": c.unestimated,
+    json!({"sites": sites, "unestimated": c.unestimated,
         "unestimated_reason": c.unestimated_reason})
 }
 

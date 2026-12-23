@@ -515,8 +515,6 @@ func _build_operations(parent: Control) -> void:
 
 func _build_distill(parent: Control) -> void:
 	var distill := _operation(parent, "distill")
-	_note(distill, "petroleum_lab.note.aggregate", "PetroleumNoteAggregate")
-	_note(distill, "petroleum_lab.note.analogy", "PetroleumNoteAnalogy")
 	choices["distill"] = _dropdown(View.row(distill), "PetroleumDistillSource")
 	var method_line := View.row(distill)
 	method_line.add_theme_constant_override("separation", 6)
@@ -550,7 +548,6 @@ func _build_distill(parent: Control) -> void:
 func _build_wash(parent: Control) -> void:
 	var limits := _limits()
 	var acid := _operation(parent, "wash_acid")
-	_note(acid, "petroleum_lab.note.acid_limit", "PetroleumNoteAcid")
 	choices["wash_acid"] = _dropdown(View.row(acid), "PetroleumAcidOil")
 	var acid_line := View.row(acid)
 	acid_line.add_theme_constant_override("separation", 6)
@@ -576,7 +573,6 @@ func _build_wash(parent: Control) -> void:
 
 func _build_retort(parent: Control) -> void:
 	var retort := _operation(parent, "retort")
-	_note(retort, "petroleum_lab.note.retort", "PetroleumNoteRetort")
 	choices["retort"] = _dropdown(View.row(retort), "PetroleumRetortRock")
 	var range_g: Array = _limits().get("retort_charge_g", [100.0, 5000.0])
 	rock_grams = _spin_row(retort, "PetroleumRetortGrams", float(range_g[0]), float(range_g[1]), 10.0, 1000.0,

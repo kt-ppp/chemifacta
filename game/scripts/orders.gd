@@ -49,7 +49,6 @@ func _build_screen() -> void:
 	_detail_scroll = View.scrollbox(detail_panel)
 	_detail_scroll.name = "OrderDetailScroll"
 	_detail = View.column(_detail_scroll)
-	shell.add_child(View.label(tr("orders.ready.label_2"), "WarningLabel", true))
 	var source := Bar.workspace(self)
 	if source != null and source.has_signal("changed"):
 		source.connect("changed", _queue_refresh)

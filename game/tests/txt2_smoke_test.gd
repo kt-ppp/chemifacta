@@ -11,7 +11,6 @@ const W3 = preload("res://tests/w3_fixture.gd")
 ## The sandbox planet (8141): the coastal port.
 const PORT := 2
 const SHOTS := 2
-const BAND_KEY := "location_study.build_ui.notice"
 var checks := 0
 var failures := 0
 var output := ""
@@ -178,9 +177,6 @@ func band_flow() -> void:
 	sandbox.research_time = false
 	await screen("location_study")
 	var view: Control = current_scene
-	var parts := tr(BAND_KEY).split(" ／ ")
-	check(parts.size() == 3, "the band has three parts: " + tr(BAND_KEY))
-	var head := parts[0] + " ／ " + parts[1] + " ／ "
 	var codes: Array[String] = []
 	for index in view.route.item_count:
 		view.route.select(index)
@@ -189,16 +185,14 @@ func band_flow() -> void:
 		codes.append(code)
 		var shown: String = view.notice.text
 		var where := "route %s (%s)" % [code, view.route.get_item_text(index)]
-		# FERM2 routes price from early-20th-century sources; the band says so.
-		var ferm_parts := tr("location_study.build_ui.notice_ferm_salicylic").split(" ／ ")
-		var route_head := head if shown.begins_with(head) else ferm_parts[0] + " ／ " + ferm_parts[1] + " ／ "
-		check(shown.begins_with(route_head) and shown.length() > route_head.length(), where + " has the band: " + shown)
-		var unit := shown.substr(route_head.length())
+		# TXT6: the band says only the unit the cost is per.
+		check(not shown.is_empty(), where + " has the band: " + shown)
+		var unit := shown
 		check(not unit.contains("TODO") and not unit.contains("location_study.") and not unit.contains("{"), where + " has a unit note: " + unit)
 		var per_unit := tr("location_study.rubber.per_t").rsplit(" ", false, 1)[1]
 		check(unit.contains(per_unit), where + " says its unit: " + unit)
-		if code == "dyestuff": check(unit == tr("location_study.dyestuff.per_kg"), where + " says the dye's unit: " + unit)
-		if code.begins_with("nitric_"): check(unit == tr("location_study.nitric.per_t"), where + " says the nitric acid's unit: " + unit)
+		if code == "dyestuff": check(unit.ends_with(tr("location_study.dyestuff.per_kg")), where + " says the dye's unit: " + unit)
+		if code.begins_with("nitric_"): check(unit.contains(tr("location_study.nitric.per_t")), where + " says the nitric acid's unit: " + unit)
 	for code in ["both", "leblanc", "solvay", "lead_chamber", "saltworks", "iron_charcoal", "iron_coke", "glass", "lime", "soap", "superphosphate", "ammonium_sulfate",
 			"caustic_soda", "ammonia_synthesis", "ammonia_coal", "nitric_retort", "nitric_oxidation", "dyestuff", "rubber_goods"]:
 		check(codes.has(code), "the route " + code + " is among the routes")
@@ -231,7 +225,6 @@ func visible_text(node: Node) -> String:
 ## The rubber comparison before any coal is surveyed, and the dye comparison
 ## before any coke ovens: the band and the reason they have no cost.
 func screens_flow() -> void:
-	var band := tr(BAND_KEY).get_slice(" ／ ", 0)
 	# The port is reached and has a factory site, but no coal is surveyed.
 	check(sandbox.send_expedition(PORT).get("ok", false), "a party to the port")
 	check(W3.finish_expeditions(sandbox, [PORT]), "its report")
@@ -241,14 +234,14 @@ func screens_flow() -> void:
 	var stage: Dictionary = rubber.result.get(rubber.stage_key, {})
 	check(str(stage.get("unestimated_reason", "")) == "no_coal", "no coal is surveyed: " + str(stage.get("unestimated_reason", "")))
 	var shown := visible_text(rubber)
-	check(rubber.notice.visible and rubber.notice.text.begins_with(band) and rubber.notice.text.ends_with(tr("location_study.rubber.per_t")), "the rubber comparison's band: " + rubber.notice.text)
+	check(rubber.notice.visible and rubber.notice.text.ends_with(tr("location_study.rubber.per_t")), "the rubber comparison's band: " + rubber.notice.text)
 	check(shown.contains(tr("location_study.rubber.unestimated_coal")), "the rubber comparison says why it has no cost")
 	await shot("txt2-rubber-no-coal.png")
 	var dye := await study("dyestuff")
 	stage = dye.result.get(dye.stage_key, {})
 	check(str(stage.get("unestimated_reason", "")) == "no_tar_source", "no tar source: " + str(stage.get("unestimated_reason", "")))
 	shown = visible_text(dye)
-	check(dye.notice.visible and dye.notice.text.begins_with(band) and dye.notice.text.ends_with(tr("location_study.dyestuff.per_kg")), "the dye comparison's band: " + dye.notice.text)
+	check(dye.notice.visible and dye.notice.text.ends_with(tr("location_study.dyestuff.per_kg")), "the dye comparison's band: " + dye.notice.text)
 	check(shown.contains(tr("location_study.dyestuff.unestimated")), "the dye comparison says why it has no cost")
 	for token in ["TODO", "RUST_", "location_study.", "{", "%s", "%d"]:
 		check(not shown.contains(token), "the dye comparison shows no internal text " + token)

@@ -389,7 +389,6 @@ func refinery_flow() -> int:
 	var stage: Dictionary = view.result.get(view.stage_key, {})
 	check(stage.get("best_id") != null, "the lamp oil comparison has a best site: " + str(stage.get("unestimated_reason")))
 	var shown := visible_text(view)
-	check(not shown.contains(tr("location_study.petroleum.note_other_regions")), "the port alone has crude")
 	check(not shown.contains(tr("location_study.petroleum.transit_days").get_slice("%", 0)), "no days from other regions")
 	check(shown.contains(tr("location_study.petroleum.per_t_lamp_oil")), "per tonne of lamp oil")
 	check(shown.contains(tr("location_study.build_details.refinery_button")), "the refinery button")
@@ -454,7 +453,7 @@ func refinery_flow() -> int:
 	check(_text_of(inv, "WorksRefineryLamp_%d" % id).contains("51.7 ℃"), "the burning point: " + _text_of(inv, "WorksRefineryLamp_%d" % id))
 	check(_text_of(inv, "WorksNote_%d" % id) == tr("works.refinery.note_stock_fire"), "ACID2e stock fire note")
 	check(_text_of(inv, "WorksNote_%d_1" % id) == tr("works.petroleum.note_fire"), "fire note")
-	check(_text_of(inv, "WorksNote_%d_2" % id) == tr("works.petroleum.note_provisional"), "provisional note")
+	check(inv.find_child("WorksNote_%d_2" % id, true, false) == null, "no provisional note")
 	await show_rows(inv, "WorksRefineryCrude_%d" % id, "WorksNote_%d_1" % id)
 	clean(inv, "refinery details")
 	await shot("pet1d-refinery.png")
@@ -546,7 +545,7 @@ func cracking_flow(id: int) -> void:
 	await settle()
 	check(not panel.quote.is_empty(), "cracking refinery quoted: " + panel.quote_error.text)
 	var form_text := visible_text(panel)
-	for key: String in ["works.refinery.method", "works.refinery.method_cracking", "works.petroleum.note_cracked_standard", "works.petroleum.note_cracked_price"]:
+	for key: String in ["works.refinery.method", "works.refinery.method_cracking", "works.petroleum.note_cracked_standard"]:
 		check(form_text.contains(tr(key)), "form text " + key)
 	await show_rows(panel, "WorksFormRefineryMethod", "WorksFormRefinerySludge")
 	clean(panel, "cracking build form")
@@ -637,9 +636,9 @@ func retort_flow() -> void:
 	var inv: VBoxContainer = await _details(id)
 	for row: Array in [["WorksRetortSize_%d", "works.retort.rate"], ["WorksRetortRock_%d", "works.retort.rock_line"], ["WorksRetortOil_%d", "works.retort.oil_line"], ["WorksRetortLiquor_%d", "works.retort.liquor_line"], ["WorksRetortSpent_%d", "works.retort.spent_line"], ["WorksRetortGas_%d", "works.retort.gas_line"], ["WorksRetortFlared_%d", "works.retort.flared_line"], ["WorksRetortCoal_%d", "works.retort.coal_line"], ["WorksRetortWater_%d", "works.retort.water_line"]]:
 		_starts(inv, str(row[0]) % id, str(row[1]))
-	check(_text_of(inv, "WorksNote_%d" % id) == tr("works.petroleum.note_provisional"), "provisional note")
+	check(inv.find_child("WorksNote_%d" % id, true, false) == null, "the retort works has no note")
 	check(inv.find_child("WarehouseWorks_retort_crude_oil", true, false) != null, "the retort oil is stored")
-	await show_rows(inv, "WorksRetortRock_%d" % id, "WorksNote_%d" % id)
+	await show_rows(inv, "WorksRetortRock_%d" % id, "WorksRetortOil_%d" % id)
 	clean(inv, "retort details")
 	await shot("pet1d-retort.png")
 
@@ -743,7 +742,6 @@ func home_comparison(crude_name: String) -> void:
 	var stage: Dictionary = view.result.get(view.stage_key, {})
 	if not check(stage.get("best_id") != null, "home compares on the port's crude: " + str(stage.get("unestimated_reason"))): return
 	var shown := visible_text(view)
-	check(shown.contains(tr("location_study.petroleum.note_other_regions")), "the other regions' note")
 	var transit := int(view.selected().get("transit_days", 0))
 	check(transit > 0 and shown.contains(tr("location_study.petroleum.transit_days") % transit), "the days from the port: %d" % transit)
 	check(str(view.selected().get("stored", "")) == "crude_2_paraffinic", "its crude is the port's: " + str(view.selected()))
@@ -820,7 +818,6 @@ func map_flow() -> void:
 	await settle()
 	check(tr("works.legend").contains("▤ " + tr("works.name.shale_retort_works") + "　▦ " + tr("works.name.refinery") + "　▼ " + tr("works.name.tar_distillery") + "　✚ " + tr("works.name.alizarin_works") + "　◇ " + tr("works.name.wood_distillery") + "　◉ " + tr("works.name.formalin_works") + "　▨ " + tr("works.name.tar_phenol_works") + "　⊗ " + tr("works.name.synthetic_phenol_works") + "　▥ " + tr("works.name.phenolic_resin_works") + "　⊘ " + tr("works.name.casein_plastic_works") + "　◐ " + tr("works.name.rubber_works") + "　★ " + tr("works.name.powder_magazine") + "　◧ " + tr("works.name.starch_sugar_works") + "　◨ " + tr("works.name.alcohol_distillery") + "　◪ " + tr("works.name.vinegar_works") + "　◑ " + tr("works.name.pulp_mill") + "　◒ " + tr("works.name.carbon_disulfide_works") + "　◓ " + tr("works.name.viscose_works") + "　▩ " + tr("works.name.cuprammonium_works") + "　◔ " + tr("works.name.lead_reverberatory_works") + "　◕ " + tr("works.name.lead_blast_furnace_works") + "　▢ " + tr("works.name.wet_copper_works") + "　◫ " + tr("works.name.fire_refinery") + "　⊠ " + tr("works.name.electrolytic_refinery") + "　◊ " + tr("works.name.copper_smelter_works") + "　▧ " + tr("works.name.silver_refinery")), "legend ends with ▤ ▦ ▼ ✚ ◐")
 	check(view.legend.text.contains(tr("works.legend")), "the legend is shown")
-	check(tr("works.panel.description").contains(tr("works.name.refinery")) and tr("works.panel.description").contains(tr("works.name.shale_retort_works")), "the build section names them")
 	var font := view.get_theme_default_font()
 	check(font.has_char("▤".unicode_at(0)) and font.has_char("▦".unicode_at(0)), "the marks are in the font")
 	# The cursor away from the works, so that its mark shows.

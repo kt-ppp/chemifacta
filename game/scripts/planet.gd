@@ -135,11 +135,6 @@ func _build_screen() -> void:
 
 
 func _build_overlays() -> void:
-	var note := View.label(tr("planet.map.note"), "WarningLabel")
-	note.name = "PlanetMapNote"
-	note.position = Vector2(12, 8)
-	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	map.add_child(note)
 	var legend := PanelContainer.new()
 	legend.name = "PlanetLegend"
 	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -314,7 +314,7 @@ func ferm_chain() -> void:
 	check(_text_of(inv, "EthanolIncumbentsTitle") == tr("regional_inventory.ethanol_market.incumbents_title"), "ethanol market shown")
 	check(_text_of(inv, "AceticAcidIncumbentsTitle") == tr("regional_inventory.acetic_acid_market.incumbents_title"), "acetic acid market shown")
 	check(_text_of(inv, "PressedYeastIncumbentsTitle") == tr("regional_inventory.pressed_yeast_market.incumbents_title"), "pressed yeast market shown")
-	await show_rows(inv, "EthanolIncumbentsTitle", "PressedYeastMarketNote_own_incumbents")
+	await show_rows(inv, "EthanolIncumbentsTitle", "PressedYeastIncumbentsTitle")
 	clean(inv, "ferm-markets")
 	await shot("ferm13-market.png")
 

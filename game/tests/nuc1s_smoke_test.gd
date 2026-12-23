@@ -647,7 +647,7 @@ func uranium_details(map_view: Control, id: int) -> void:
 	var inventory: Control = map_view.inventory
 	inventory.select_factory(id)
 	await frames()
-	for node: String in ["WorksNucFeed", "WorksNucDoseYear", "WorksNucSafetyTitle", "WorksNucExposureTitle", "WorksNucExposureNote", "WorksNucSafetyNote", "WorksNucStore"]:
+	for node: String in ["WorksNucFeed", "WorksNucDoseYear", "WorksNucSafetyTitle", "WorksNucExposureTitle", "WorksNucExposureNote", "WorksNucStore"]:
 		check(inventory.find_child("%s_%d" % [node, id], true, false) != null, "NUC1S the uranium works shows " + node)
 	var note: Label = inventory.find_child("WorksNucExposureNote_%d" % id, true, false)
 	check(note != null and note.text == tr("nuc_panel.exposure.note"), "NUC1S the limit is said to be a game setting")
@@ -691,7 +691,7 @@ func uranium_details(map_view: Control, id: int) -> void:
 		check(not answer.get("ok", false) and script.error_text(answer) == tr("works.nuc.error.no_contamination"), "NUC1S nothing to clean: " + JSON.stringify(answer))
 
 	# The market and the residue.
-	for node: String in ["UraniumYellowIncumbentsTitle", "MarketPriceEraNote", "WarehouseSell_uranium_yellow"]:
+	for node: String in ["UraniumYellowIncumbentsTitle", "WarehouseSell_uranium_yellow"]:
 		check(inventory.find_child(node, true, false) != null, "NUC1S the market shows " + node)
 	check(met1c_text(inventory).contains(tr("works.nuc.buyer.uranium_yellow")), "NUC1S the buyers are named")
 	map_view.select_position(Vector2(24000, 30000))

@@ -168,12 +168,8 @@ const SHAPES := [["ceramics_panel.lime.shape.briquette", "briquette"], ["ceramic
 const PLACES := [["ceramics_panel.lime.place.air", "air"], ["ceramics_panel.lime.place.moist", "moist"],
 	["ceramics_panel.lime.place.sealed", "sealed"], ["ceramics_panel.lime.place.water", "water"]]
 const MODES := [["ceramics_panel.lime.mode.tension", "tension"], ["ceramics_panel.lime.mode.compression", "compression"]]
-const GLASS_NOTES := ["ceramics_panel.glass.note.liquidus", "ceramics_panel.glass.note.stones", "ceramics_panel.glass.note.heat",
-	"ceramics_panel.glass.note.crack", "ceramics_panel.glass.note.color"]
-const LIME_NOTES := ["ceramics_panel.lime.note.decomposition", "ceramics_panel.lime.note.hydraulic", "ceramics_panel.lime.note.slaking",
-	"ceramics_panel.lime.note.carbonation", "ceramics_panel.lime.note.strength"]
-const PORCELAIN_NOTES := ["ceramics_panel.porcelain.note.liquid", "ceramics_panel.porcelain.note.absorption", "ceramics_panel.porcelain.note.glaze",
-	"ceramics_panel.porcelain.note.amount", "ceramics_panel.porcelain.note.heat"]
+const LIME_NOTES := ["ceramics_panel.lime.note.strength"]
+const PORCELAIN_NOTES := ["ceramics_panel.porcelain.note.amount"]
 ## The controls the lock leaves (closing and switching the view).
 const KEEP := ["CloseCeramicsPanel", "CeramicsTabGlass", "CeramicsTabLime", "CeramicsTabPorcelain"]
 
@@ -1248,7 +1244,6 @@ func _render_glass_results(glass: Dictionary) -> void:
 	if _current(seen, glass.get("current")) and seen.get("kind") is Dictionary and seen.kind.get("Glass") is Dictionary:
 		_result(glass_results, View.glass_observation_text(lot_name(str(seen.id), str(seen.tag), null), seen.kind.Glass), "NoteLabel", "GlassObservation")
 	_result(glass_results, _weighed_text(glass.get("weighed"), glass.get("current")), "MonoLabel", "GlassWeighed")
-	for key: String in GLASS_NOTES: glass_results.add_child(View.label(tr(key), "MutedLabel", true))
 
 
 func _render_lime_results(lime: Dictionary) -> void:

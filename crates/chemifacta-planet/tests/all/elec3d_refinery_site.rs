@@ -36,7 +36,6 @@ fn estimates_add_up_and_power_is_a_small_part_of_the_cost() {
     let mut seen = 0;
     for mode in [PowerMode::Steam, PowerMode::Water] {
         let c = world.compare_refinery_sites(HOME_REGION, mode).unwrap();
-        assert_eq!(c.note, REFINERY_NOTE);
         let mut last = f64::NEG_INFINITY;
         for site in &c.sites {
             let Some(e) = &site.estimate else {

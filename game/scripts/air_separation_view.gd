@@ -10,7 +10,6 @@ extends "res://scripts/high_pressure_panel.gd"
 ## option of the analysis.
 
 const AIR_KEY := "air-separation"
-const AIR_NOTES := ["hp_panel.note.air_provisional"]
 ## The newest containers each operation takes by default.
 const AIR_AUTOS := {
 	"air_boil_off": ["airliquid", "airrest"],
@@ -75,10 +74,6 @@ func _build_warnings(frame: VBoxContainer) -> void:
 	var cold := View.label(tr("hp_panel.note.air_cold"), "MutedLabel", true)
 	cold.name = "AirColdNote"
 	frame.add_child(cold)
-
-
-func _result_notes() -> Array:
-	return AIR_NOTES
 
 
 ## One column, in the order the air goes.

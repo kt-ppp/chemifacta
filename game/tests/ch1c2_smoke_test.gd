@@ -330,7 +330,7 @@ func environment_map() -> void:
 	# The legend's references: chloride, HCl, and WHO 2021's 24-hour SO2
 	# (40 µg/m³) and NO2 (25 µg/m³).
 	var note := tr("region_map.environment_note.environment_note")
-	check(note.contains("40 µg/m³（WHO 2021") and note.contains("25 µg/m³（WHO 2021") and note.contains(tr("region.environment_modes.air_so2")) and note.contains(tr("region.environment_modes.air_no2")) and note.contains("250 mg/L") and note.contains("20 µg/m³"), "the references of the legend")
+	check(note.contains("250 mg/L") and note.contains("40") and note.contains("25 µg/m³") and note.contains("20"), "the references of the legend")
 	view.set_environment_mode("air_so2")
 	# The point of the highest SO2 (downwind of the works).
 	var highest: Dictionary = {}

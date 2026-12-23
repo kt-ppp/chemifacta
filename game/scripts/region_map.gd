@@ -212,7 +212,6 @@ func location_text(pos: Vector2) -> String:
 		var reports := _reports_near(pos)
 		if reports.is_empty():
 			lines.append(tr("region_map.location_text.text_4"))
-			lines.append(tr("region_map.location_text.text_5"))
 		for report: Dictionary in reports:
 			lines.append(_report_text(report))
 		if reports.is_empty():
@@ -228,7 +227,6 @@ func location_text(pos: Vector2) -> String:
 	lines.append(tr("region_map.location_text.text_7") % height)
 	if mode == "geology":
 		lines.append(tr("region_map.location_text.text_8") + _geology_name(_rock_at(pos)))
-		lines.append(tr("region_map.location_text.text_9"))
 	if mode == "water":
 		if is_finite(_lake_level) and height <= _lake_level:
 			lines.append(tr("region_map.location_text.text_10") % [_lake_level, _lake_level - height])

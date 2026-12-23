@@ -129,7 +129,7 @@ const AUTOS := {
 	"hydrometer": ["distillate", "toweracid"],
 }
 ## The notes under the results.
-const NOTES := ["nitric_panel.note.retort", "nitric_panel.note.gauze", "nitric_panel.note.ict"]
+const NOTES := ["nitric_panel.note.gauze"]
 const SHOWN_BATCHES := 3
 
 var session: RefCounted

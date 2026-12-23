@@ -157,7 +157,6 @@ func names_and_texts() -> void:
 	# The location comparison's texts.
 	check(tr("location_study.build_controls.copper_wet") == "セメント銅（湿式）" and tr("location_study.build_controls.copper_electrolytic") == "精製した銅（電解精錬）" and tr("location_study.build_controls.copper_dry") == "粗銅（乾式）", "the routes' names")
 	check(tr("location_study.build_details.copper_button_wet") == "この場所に湿式銅工場を建てる" and tr("location_study.build_details.copper_button_electrolytic") == "この場所に電解精錬所を建てる" and tr("location_study.build_details.copper_button_dry") == "この場所に銅の製錬所を建てる", "the build buttons")
-	check(tr("location_study.wet_copper.note") == "硫酸と鉄くずは、都市の市場で買ったときの値段で数えています。", "the wet copper's note")
 
 
 # --- the works ---------------------------------------------------------------
@@ -329,7 +328,7 @@ func readings_flow() -> void:
 				check(text.contains(tr("works.copper.smelter.so2") % ["%.3f" % float(record.so2_t), "%.3f" % float(record.so2_sent_t), "%.3f" % float(record.so2_air_t)]), "the SO2 line")
 				check(text.contains("硫酸の工場へ送りました") and text.contains("反射炉のガスは薄いので、大気へ出しています"), "the gas sentences")
 				check(text.contains(tr("works.copper.gas_roaster")) and text.contains(tr("works.copper.gas_converter")) and text.contains(tr("works.copper.iron_flux")) and text.contains(tr("works.copper.roast_air")), "the settings' headings")
-				check(text.contains("硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです（Lunge（1903）の記録）。") and text.contains("炉の熱は計算していません。燃料は操業の記録の比で使います。"), "the smelter's notes")
+				check(text.contains("硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです。"), "the smelter's note")
 				check(details.find_child("WorksCu_41Flux", true, false) != null and details.find_child("WorksCu_41Apply", true, false) != null, "the smelter's settings are laid out")
 		await shot(str(entry[3]))
 	host.queue_free()
@@ -345,7 +344,6 @@ func location_flow() -> void:
 	check(region.set_region(6).get("ok", false), "region 6 again")
 	await screen("location_study")
 	var study: Control = current_scene
-	var notes := {"wet_copper_works": "location_study.wet_copper.note", "electrolytic_refinery": "location_study.copper_refinery.note", "copper_smelter_works": "location_study.dry_copper.note"}
 	var per_t := {"wet_copper_works": "セメント銅 1 t あたり", "electrolytic_refinery": "精製した銅 1 t あたり", "copper_smelter_works": "粗銅 1 t あたり"}
 	var buttons := {"wet_copper_works": "この場所に湿式銅工場を建てる", "electrolytic_refinery": "この場所に電解精錬所を建てる", "copper_smelter_works": "この場所に銅の製錬所を建てる"}
 	var shot_names := {"wet_copper_works": "met2s2-location-wet.png", "electrolytic_refinery": "met2s2-location-electrolytic.png", "copper_smelter_works": "met2s2-location-dry.png"}
@@ -361,7 +359,7 @@ func location_flow() -> void:
 				await settle()
 		check(found, "the route " + code)
 		var band: String = study.notice.text
-		check(band.get_slice(" ／ ", 2) == per_t[code], "the band names " + per_t[code] + ": " + band)
+		check(band.ends_with(per_t[code]), "the band names " + per_t[code] + ": " + band)
 		var copper_button := study.find_child("LocationCopperBuild", true, false) as Button
 		check(copper_button != null and copper_button.visible and copper_button.text == buttons[code], "the build button of " + code)
 		var shown := visible_text(study)
@@ -371,7 +369,7 @@ func location_flow() -> void:
 		check(not shown.contains(tr("location_study.render_stage.recovery_estimate").get_slice("：", 0)) and not shown.contains(tr("location_study.build_controls.knowledge_text")), code + " shows nothing of the ammonia or the limestone report check")
 		var selected: Dictionary = study.selected()
 		if selected.has("total_cost_per_t"):
-			check(study.energy.text.begins_with(per_t[code]) and study.energy.text.contains(tr(notes[code])), code + " shows its unit and its note: " + study.energy.text)
+			check(study.energy.text.begins_with(per_t[code]), code + " shows its unit: " + study.energy.text)
 		else:
 			var reasons := ["この地点の鉄の融剤では、スラグを流せる組成にできません。", "銅の費用は、鉱石と融剤を分析するまで見積もれません。", "この地点の水車では、直流が足りません。", "川の落差と流量のある地点ではありません。", "道が届いていません。", "石炭が届きません。", "鉱石が届きません。"]
 			check(reasons.any(func(r: String): return study.legend.text == r or study.recovery_note.text == r), code + " says why there is no cost: " + study.legend.text + " / " + study.recovery_note.text)

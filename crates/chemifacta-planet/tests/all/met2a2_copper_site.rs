@@ -41,7 +41,6 @@ fn without_a_pig_iron_market_the_comparison_is_unestimated() {
     let comparison = world.compare_copper_sites(ARID).unwrap();
     assert!(comparison.unestimated);
     assert!(comparison.sites.iter().all(|s| s.estimate.is_none()));
-    assert_eq!(comparison.note, NOTE);
 }
 
 #[test]
@@ -49,7 +48,6 @@ fn every_estimate_adds_up_and_the_list_is_cheapest_first() {
     let world = planet(true);
     let comparison = world.compare_copper_sites(ARID).unwrap();
     assert!(!comparison.unestimated);
-    assert_eq!(comparison.note, NOTE);
     assert!(!comparison.sites.is_empty());
     let mut last = f64::NEG_INFINITY;
     let mut priced = 0;

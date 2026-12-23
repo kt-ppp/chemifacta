@@ -277,7 +277,6 @@ const SEEN := {
 	"liquid": "hp_panel.seen.liquid",
 }
 ## The notes under the results; the last only with an extrapolated run.
-const NOTES := ["hp_panel.note.equilibrium", "hp_panel.note.rate", "hp_panel.note.residual"]
 const EXTRAPOLATED_NOTE := "hp_panel.note.extrapolated"
 const SHOWN_BATCHES := 3
 ## A choice's whole holder: the amount box then shows all of it.
@@ -693,11 +692,6 @@ func _build_sections(col: VBoxContainer) -> void:
 	_build_analysis(_section(col, "analysis"))
 
 
-## The notes under the results.
-func _result_notes() -> Array:
-	return NOTES
-
-
 ## The draft queue, the pending work, the results and the notes.
 func _build_draft(col: VBoxContainer) -> void:
 
@@ -721,11 +715,6 @@ func _build_draft(col: VBoxContainer) -> void:
 	results = View.column(col)
 	results.name = "HpResults"
 	results.add_theme_constant_override("separation", 2)
-	var notes := _result_notes()
-	for index in notes.size():
-		var note := View.label(tr(notes[index]), "MutedLabel", true)
-		note.name = "HpNote_%d" % (index + 1)
-		col.add_child(note)
 	extrapolated_note = View.label(tr(EXTRAPOLATED_NOTE), "MutedLabel", true)
 	extrapolated_note.name = "HpNoteExtrapolated"
 	extrapolated_note.visible = false

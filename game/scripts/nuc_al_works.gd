@@ -215,7 +215,6 @@ static func _add_safety(details: VBoxContainer, id: int, state: Dictionary, comm
 		box.toggled.connect(func(on: bool):
 			if on: command.call("add_nuc_safeguard_in", [id, code]))
 		details.add_child(box)
-	_line(details, tr_key("works.nuc.safety.note"), "WorksNucSafetyNote_%d" % id, "MutedLabel")
 
 
 static func _add_floor(details: VBoxContainer, id: int, state: Dictionary, command: Callable) -> void:

@@ -183,7 +183,7 @@ func bench_flow() -> void:
 		var percent := float(reading.text.get_slice(" ", 1).trim_suffix("%"))
 		check(absf(percent - 1.5) < 0.1, "the silver is the bullion's 1.5 % within the weighing error: " + reading.text)
 	check(visible_text(panel.results).contains(tr("metallurgy_panel.silver.note_vanished")), "the result's own note")
-	check(not visible_text(panel.results).contains(tr("metallurgy_panel.silver.note_heat")) and not visible_text(panel.results).contains(tr("metallurgy_panel.silver.safety")), "the item's notes are not repeated under the result")
+	check(not visible_text(panel.results).contains(tr("metallurgy_panel.silver.safety")), "the item's notes are not repeated under the result")
 	await shot("met3-bench-cupel-result.png")
 	# リサージの還元: the litharge with the bench's charcoal.
 	check(pick(panel, tr("metallurgy_panel.name.llitharge")), "the litharge is listed")
@@ -256,7 +256,7 @@ func works_flow() -> void:
 				study.refresh()
 				await settle()
 		check(found, "the route " + code)
-		check(study.notice.text == tr("location_study.build_ui.notice_lead_works") and study.notice.text.get_slice(" ／ ", 2).contains("1 t"), "the band names 1 t of lead: " + study.notice.text)
+		check(study.notice.text == tr("location_study.build_ui.notice_lead_works") and study.notice.text.contains("1 t"), "the band names 1 t of lead: " + study.notice.text)
 		print("MET3S comparison ", code, " selected=", JSON.stringify(study.selected()).left(300), " explanation=", study.explanation.text, " recovery=", study.recovery_note.text, " branches=", study.branches.text, " comparison=", study.comparison.text, " legend=", study.legend.text)
 		# No sentence of the ammonia comparison, nor the limestone survey
 		# report's check box, belongs to a lead works.

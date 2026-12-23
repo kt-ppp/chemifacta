@@ -906,8 +906,7 @@ func hills_works() -> void:
 	check(move_on != null and not move_on.button_pressed, "FOR1 the switch turned off")
 	move_on.button_pressed = true
 	for index in range(6): await process_frame
-	var simplified := inventory.find_child("WorksNote_%d" % camp, true, false) as Label
-	check(simplified != null and simplified.text == tr("works.note.simplified") and simplified.theme_type_variation == "MutedLabel", "MET1d-1.1 the simplifications' note")
+	check(inventory.find_child("WorksNote_%d" % camp, true, false) == null, "TXT6 no simplifications' note")
 	# 「変更する」: 「次の日から新しい量で動かします。」
 	var camp_spin := inventory.find_child("WorksRate_%d" % camp, true, false) as SpinBox
 	camp_spin.value = 1.5
@@ -1090,17 +1089,12 @@ func hills_furnace() -> void:
 	check(int(item.last.get("haul_silver", 0)) > 0, "MET1d-3 the furnace pays the haul of its materials")
 	check(_text_of(inventory, "WorksDaily_%d" % furnace) == tr("works.detail.daily") % Bar.grouped(str(daily)), "MET1d-3 the furnace's daily cost with the haul " + _text_of(inventory, "WorksDaily_%d" % furnace))
 	await capture(inventory.find_child("WorksDaily_%d" % furnace, true, false), "met1d3-furnace-daily.png")
-	for pair: Array in [["WorksNote_%d" % furnace, "works.furnace.note_model"], ["WorksNote_%d_1" % furnace, "works.furnace.note_liquidus"]]:
-		var note := inventory.find_child(str(pair[0]), true, false) as Label
-		check(note != null and note.text == tr(str(pair[1])) and note.theme_type_variation == "MutedLabel", "MET1d-2 the note " + str(pair[1]))
+	check(inventory.find_child("WorksNote_%d" % furnace, true, false) == null, "TXT6 the furnace has no model notes")
 	var cold_note := inventory.find_child("WorksFurnace_%dColdBlast" % furnace, true, false) as Label
 	check(cold_note != null and cold_note.visible and cold_note.text == tr("works.furnace.cold_blast"), "MET1d-2 the cold blast's note in the details")
 	var stove_button := inventory.find_child("WorksStove_%d" % furnace, true, false) as Button
 	check(stove_button != null and stove_button.text == tr("works.furnace.stove_button"), "MET1d-2 the stove's button")
 	await capture(inventory.find_child("WorksTopGas_%d" % furnace, true, false), "met1d2-furnace.png")
-	# MET1d-2b.1: the liquidus note is the second and last note.
-	check(inventory.find_child("WorksNote_%d_2" % furnace, true, false) == null, "MET1d-2b.1 two notes only (the composition-window note is gone)")
-	await capture(inventory.find_child("WorksNote_%d_1" % furnace, true, false), "met1d2b-notes.png")
 	# The warehouse: pig iron (sold at the city market) and slag.
 	check(_text_of(inventory, "WarehouseWorks_pig_iron").begins_with(tr("works.item.pig_iron") + "  ") and _text_of(inventory, "WarehouseWorks_slag").begins_with(tr("works.item.slag") + "  "), "MET1d-2 the pig iron and slag in the warehouse")
 	var market: Dictionary = read.get("pig_iron_market", {})
@@ -1206,7 +1200,7 @@ func hills_location() -> void:
 	if not check(not bool(stage.get("unestimated", true)) and item.has("total_cost_per_t"), "MET1d-3 the hills: coke estimated " + JSON.stringify(stage).left(300)): return
 	check(view.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % view.whole_silver(float(item.total_cost_per_t)), "MET1d-3 the cost per tonne of pig iron")
 	check(view.energy.text == tr("location_study.iron.slag") % ("%.2f" % float(item.slag_t_per_t)) and float(item.slag_t_per_t) > 0.0, "MET1d-3 the slag per tonne of pig iron " + view.energy.text)
-	check(view.recovery_note.text == tr("location_study.iron.quartz_note"), "MET1d-3 the quartz note")
+	check(view.recovery_note.text.is_empty(), "TXT6 no quartz note")
 	check(view.chart.visible and view.chart.keys.size() == 7 and view.chart.names == [tr("location_cost_chart.names.names"), tr("location_cost_chart.names.names_2"), tr("location_cost_chart.names.names_4"), tr("location_cost_chart.names.names_6"), tr("ledger.categories.wages"), tr("ledger.categories.upkeep"), tr("location_study.iron.capital")], "MET1d-3 the breakdown's seven rows")
 	var groups: Dictionary = item.get("iron_groups", {})
 	var sum := 0.0
@@ -1281,7 +1275,7 @@ func hills_kilns() -> void:
 	for index in range(6): await process_frame
 	check(panel.lime_box.visible and not panel.glass_box.visible and not panel.furnace_box.visible, "CER1d the lime kiln's inputs")
 	# CER1d.1 (design 「CER1d の文言」2): the section's description names the kilns.
-	check(panel.description.text == tr("works.panel.description") and tr("works.panel.description").contains(tr("works.name.glassworks")) and tr("works.panel.description").contains(tr("works.name.lime_kiln")), "CER1d.1 the build section's description")
+	check(panel.description.text == tr("works.panel.description"), "CER1d.1 the build section's description")
 	await capture(panel.description, "cer1d-build-description.png")
 	var rate: SpinBox = panel._rate_rows["lime_kiln"]
 	var rate_text: PackedStringArray = tr("works.lime.rate").split("%s")
@@ -1355,11 +1349,9 @@ func hills_kilns() -> void:
 	check(_text_of(inventory, "RegionalWorks_%d" % kiln).begins_with(tr("works.name.lime_kiln") + " · "), "CER1d the lime kiln's row")
 	check(_text_of(inventory, "WorksQuicklime_%d" % kiln) == tr("works.lime.quicklime") % _t(float(item.last.outputs_t.quicklime)) and float(item.last.outputs_t.quicklime) > 0.0, "CER1d the quicklime row")
 	check(_text_of(inventory, "WorksKilnFuel_%d" % kiln) == tr("works.lime.fuel_line") % [_t(float(k.fuel_t)), "%.2f" % float(k.fuel_t_per_t)], "CER1d the fuel row " + _text_of(inventory, "WorksKilnFuel_%d" % kiln))
-	for pair: Array in [["WorksNote_%d" % kiln, "works.kiln.note_heat"], ["WorksNote_%d_1" % kiln, "works.lime.note_burn"]]:
-		var note := inventory.find_child(str(pair[0]), true, false) as Label
-		check(note != null and note.text == tr(str(pair[1])) and note.theme_type_variation == "MutedLabel", "CER1d the note " + str(pair[1]))
+	check(inventory.find_child("WorksNote_%d" % kiln, true, false) == null, "TXT6 the lime kiln has no notes")
 	check(inventory.find_child("WorksKiln_%dFuel" % kiln, true, false) != null and inventory.find_child("WorksKilnApply_%d" % kiln, true, false) != null, "CER1d the kiln's fuel and its apply button")
-	await capture(inventory.find_child("WorksNote_%d_1" % kiln, true, false), "cer1d-lime-kiln.png")
+	await capture(inventory.find_child("WorksKilnApply_%d" % kiln, true, false), "cer1d-lime-kiln.png")
 	# The warehouse's quicklime, the lime market's incumbents and the sale.
 	check(_text_of(inventory, "WarehouseWorks_quicklime").begins_with(tr("works.item.quicklime") + "  "), "CER1d the quicklime in the warehouse")
 	check(_text_of(inventory, "LimeIncumbentsTitle") == tr("regional_inventory.lime_market.incumbents_title") and _text_of(inventory, "GlassIncumbentsTitle") == tr("regional_inventory.glass_market.incumbents_title"), "CER1d the glass and lime incumbents' headings")
@@ -1406,8 +1398,7 @@ func hills_kilns() -> void:
 	check(reasons != null and _texts(reasons).contains(tr("works.reason.no_sand")), "CER1d the no-sand line under the glassworks")
 	for part: String in ["sand", "soda_ash", "limestone", "cullet"]:
 		check(inventory.find_child("WorksKiln_%dPart_%s" % [glassworks, part], true, false) != null, "CER1d the detail's batch part " + part)
-	var note := inventory.find_child("WorksNote_%d" % glassworks, true, false) as Label
-	check(note != null and note.text == tr("works.kiln.note_heat") and inventory.find_child("WorksNote_%d_1" % glassworks, true, false) == null, "CER1d the glassworks' note")
+	check(inventory.find_child("WorksNote_%d" % glassworks, true, false) == null, "TXT6 the glassworks has no note")
 	var silver := int(item.get("glassworks", {}).get("regenerative_silver", 0))
 	var rebuild := inventory.find_child("WorksRegenerative_%d" % glassworks, true, false) as Button
 	if not check(rebuild != null and rebuild.text == tr("works.glass.regenerative_button") % Bar.grouped(str(silver)) and silver > 0, "CER1d the retrofit's button " + (rebuild.text if rebuild != null else "")): return
@@ -1440,8 +1431,7 @@ func hills_kilns() -> void:
 		check(study.selected_total.text == tr("location_study.render_stage.selected_total_text_2") % study.whole_silver(float(lime_item.total_cost_per_t)) and study.flow_details.text.contains(tr("location_study.material_name.limestone")) and study.flow_details.text.contains(tr("works.item.quicklime")), "CER1d the lime's cost and its lines " + study.flow_details.text)
 		# CER1d.1 (design 「CER1d の文言」3, 4): the note and the build button.
 		# CER1d.2: the lime's note names the limestone only.
-		check(study.energy.text.is_empty() and study.recovery_note.text == tr("location_study.kiln.quartz_note_lime") and study.recovery_note.visible, "CER1d.2 the lime estimate's note " + study.recovery_note.text)
-		check(study.kiln_note({"route": "glass"}) == tr("location_study.kiln.quartz_note"), "CER1d.2 the glass estimate's note")
+		check(study.energy.text.is_empty() and not study.recovery_note.visible, "TXT6 no note under the lime estimate " + study.recovery_note.text)
 		check(study.kiln_build_button.visible and not study.kiln_build_button.disabled and study.kiln_build_button.text == tr("location_study.build_details.lime_button"), "CER1d.1 the build-a-lime-kiln-here button")
 		await capture(study.kiln_build_button, "cer1d-location-lime.png")
 		await capture(study.flow_details, "cer1d-location-lime-flows.png")
@@ -1528,7 +1518,7 @@ func fat1e_glycerin() -> void:
 	var silver := int(w.get("soapworks", {}).get("recovery_silver", 0))
 	var attach := inventory.find_child("WorksGlycerinAttach_%d" % fat1d_soap_id, true, false) as Button
 	if not check(attach != null and attach.text == tr("works.glycerin.attach_button") % Bar.grouped(str(silver)) and silver == 625, "FAT1e attach button (0.125 t fat a day, 625 silver) %d" % silver): return
-	var note := inventory.find_child("WorksNote_%d_1" % fat1d_soap_id, true, false) as Label
+	var note := inventory.find_child("WorksNote_%d" % fat1d_soap_id, true, false) as Label
 	check(note != null and note.text == tr("works.soap.note_glycerin"), "FAT1e note before attaching")
 	attach.pressed.emit()
 	for index in range(6): await process_frame
@@ -1546,7 +1536,7 @@ func fat1e_glycerin() -> void:
 	for index in range(6): await process_frame
 	check(_text_of(inventory, "WorksNotice_%d" % fat1d_soap_id) == tr("works.glycerin.attached") % Bar.grouped(str(silver)), "FAT1e attached notice: " + _text_of(inventory, "WorksNotice_%d" % fat1d_soap_id))
 	check(inventory.find_child("WorksGlycerinAttach_%d" % fat1d_soap_id, true, false) == null, "FAT1e no second attach button")
-	note = inventory.find_child("WorksNote_%d_1" % fat1d_soap_id, true, false) as Label
+	note = inventory.find_child("WorksNote_%d" % fat1d_soap_id, true, false) as Label
 	check(note != null and note.text == tr("works.glycerin.note_recovered"), "FAT1e note after attaching")
 
 	# Without acid in the port the next batch goes without recovery.
@@ -1860,7 +1850,6 @@ func fat1d_soapworks() -> void:
 			break
 	if not check(site_ok, "FAT1d valid riverside point for soapworks " + panel.quote_error.text): return
 
-	check(panel.description.text.contains(tr("works.name.soap_works")), "FAT1d build description names soapworks")
 	check(panel.soap_box.visible and not panel.glass_box.visible and not panel.lime_box.visible, "FAT1d soapworks form box visible")
 	var soap_rate: SpinBox = panel._rate_rows["soap_works"]
 	var soap_rate_text := tr("works.soap.rate").split("%s")
@@ -1987,7 +1976,7 @@ func fat1d_soapworks() -> void:
 	var fuel_lbl := inventory.find_child("WorksSoapFuel_%d" % soap_id, true, false) as Label
 	check(hardness_lbl != null and hardness_lbl.text == tr("works.soap.hardness_loss") % ("%.1f" % float(sp.get("hardness_loss_soap_kg", 0.0))), "FAT1d hardness loss text: " + (hardness_lbl.text if hardness_lbl != null else "null"))
 	check(fuel_lbl != null and fuel_lbl.text == tr("works.soap.fuel_line") % [works_script.tonnes(float(sp.get("fuel_t", 0.0))), "%.2f" % sp_per_t], "FAT1d fuel line text: " + (fuel_lbl.text if fuel_lbl != null else "null"))
-	for pair: Array in [["WorksNote_%d" % soap_id, "works.soap.note_heat"], ["WorksNote_%d_1" % soap_id, "works.soap.note_glycerin"]]:
+	for pair: Array in [["WorksNote_%d" % soap_id, "works.soap.note_glycerin"], ["WorksNote_%d_1" % soap_id, "works.soap.note_caustic"]]:
 		var n := inventory.find_child(str(pair[0]), true, false) as Label
 		check(n != null and n.text == tr(str(pair[1])) and n.theme_type_variation == "MutedLabel", "FAT1d note " + str(pair[1]))
 	await capture(inventory.find_child("WorksNote_%d_1" % soap_id, true, false), "fat1d-soapworks.png")
@@ -2036,7 +2025,7 @@ func fat1d_soapworks() -> void:
 	for index in range(8): await process_frame
 	var sitem: Dictionary = study.selected()
 	if check(sitem.has("total_cost_per_t"), "FAT1d R2 soap location estimated after river survey: " + JSON.stringify(study.result.get("after", {})).left(300)):
-		check(study.energy.text == tr("location_study.soap.hardness_line") % ("%.1f" % float(sitem.water_hardness_mg_l)) and study.recovery_note.text == tr("location_study.soap.feedstock_note"), "FAT1d location hardness and feedstock notes")
+		check(study.energy.text == tr("location_study.soap.hardness_line") % ("%.1f" % float(sitem.water_hardness_mg_l)) and not study.recovery_note.visible, "FAT1d location hardness line, no feedstock note")
 		await capture(study.soap_build_button, "fat1d-location-soap.png")
 		study.soap_build_button.pressed.emit()
 		for index in range(12): await process_frame

@@ -11,7 +11,6 @@ var milk_fraction: SpinBox
 var lime_tanks: SpinBox
 var lime_residence: SpinBox
 var lime_guidance: Label
-var lime_unvalidated: Label
 var _lime_stage: Dictionary = {}
 var temperature: SpinBox
 var stages: SpinBox
@@ -294,10 +293,6 @@ func _ready() -> void:
 	pilot_result = View.label("", "MonoLabel", true)
 	center.add_child(pilot_result)
 	pilot_result.visible = mode == "pilot"
-	lime_unvalidated = View.label(tr("recovery_panel.lime_stage.unvalidated"), "MutedLabel", true)
-	lime_unvalidated.name = "LimeUnvalidatedEstimate"
-	center.add_child(lime_unvalidated)
-	lime_unvalidated.visible = false
 	var record_pilot_button := View.button(center, tr("recovery_panel.ready.button_6"), record_pilot)
 	record_pilot_button.name = "RecordRecoveryPilot"
 	record_pilot_button.visible = mode == "pilot"
@@ -760,10 +755,6 @@ func refresh() -> void:
 	if liquor() and liquor_box != null:
 		state = preheater.get_state()
 		_render_liquor(state)
-	lime_unvalidated.visible = bool(state.get("pilot_lime_unvalidated" if mode == "pilot" else "lab_lime_unvalidated", false))
-	if lime_unvalidated.visible:
-		var reading_label: Label = pilot_result if mode == "pilot" else lab_result
-		lime_unvalidated.get_parent().move_child(lime_unvalidated, reading_label.get_index() + 1)
 	_refresh_prediction()
 	var note: Dictionary = active().study_state(NotebookWorkspace.notebook)
 	study_result.text = str(note.get("text", ""))

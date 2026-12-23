@@ -202,9 +202,6 @@ func _build_footer(parent: Control) -> void:
 	provenance_label = _label("", "NoteLabel")
 	provenance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(provenance_label)
-	var limits := _label(tr("formula_lab.build_footer.limits"), "WarningLabel")
-	limits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(limits)
 
 
 func submit_formula(focus_error: bool = false) -> void:

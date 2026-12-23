@@ -579,9 +579,6 @@ func _build_operations(parent: Control) -> void:
 	supply_minutes = _formatted_spin(electrolysis_center, "elec_panel.input.minutes", 0.1, 1440.0, 0.1, 30.0, "ElectrolysisSupplyMinutes")
 	View.button(electrolysis_center, tr("elec_panel.electrolyze_supply"), func():
 		add_step({"kind": "electrolyze_supply", "current_a": supply_current.value, "minutes": supply_minutes.value})).name = "ElectrolyzeSupply"
-	var supply_note := View.label(tr("elec_panel.note.power_supply"), "MutedLabel", true)
-	supply_note.name = "ElecSupplyNote"
-	electrolysis_center.add_child(supply_note)
 	electrolysis_center.add_child(HSeparator.new())
 	var el_look := View.row(electrolysis_center)
 	el_look.add_theme_constant_override("separation", 6)
@@ -1298,13 +1295,6 @@ func _render_batch(group: Control, batch: Dictionary, idx: int, elec_records: Ar
 				seen_index += 1
 				_group_result(group, line, "NoteLabel", "%sCopperObs_%d" % [prefix, seen_index])
 	copper.render_batch(group, batch, prefix)
-	var has_run := discharge is Dictionary or electrolysis is Dictionary
-	if has_run:
-		_group_result(group, tr("elec_panel.note.exchange_current"), "MutedLabel", prefix + "NoteExchange")
-	if bool(batch.get("viscosity_warning", false)):
-		_group_result(group, tr("elec_panel.note.viscosity"), "MutedLabel", prefix + "NoteViscosity")
-	if has_run:
-		_group_result(group, tr("elec_panel.note.heat_capacity"), "MutedLabel", prefix + "NoteHeat")
 
 
 func _render_results(bench: Dictionary) -> void:

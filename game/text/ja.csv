@@ -34,7 +34,6 @@ facility.build_ui.button_13,削除 Del
 facility.build_ui.button_14,配管をつなぐ
 facility.build_ui.button_15,保存
 facility.build_ui.button_16,読込
-facility.build_ui.metric_warning,△ 熱物性・設備の係数・経済は、実測で校正していない近似です。実際の工場の性能を保証するものではありません。
 facility.build_ui.status,設備を選ぶと詳細が表示されます。ポートを押すと配管をつなげます。
 facility.build_ui.label_2,WASD ／ 左・中ドラッグ: 移動   ホイール: ズーム   Q/E ／ 右ドラッグ: 回転   右ドラッグ上下 ／ PgUp・PgDn: 傾き   1〜4: 表示切り替え
 facility.render_legend.label,凡例 ／ 
@@ -50,18 +49,10 @@ facility.render_legend.label_3,"太さ: 流量の相対値（最大の流れが�
 色: 流れの種類
 主成分は配管の欄に表示 ／ 矢印: 流れの向き"
 facility.render_legend.label_4,━▶ 燃料・熱 (kW)
-facility.render_legend.label_5,"橙の設備: 燃料で加熱する設備
-燃焼排気と廃熱も収支に含めています。
-熱配管は計算に含めていません。"
+facility.render_legend.label_5,橙の設備：燃料で加熱する設備
 facility.render_details.label,設備を選んでいません
-facility.render_details.label_2,"現場の設備をクリックすると、詳細が表示されます。
-下の一覧から設備を選んで配置できます。
-標準配置は、前処理を含む 11 設備です。
-
-区画: 210 × 300 m
-グリッド: 10 m
-
-配置できるのは、湖と遠景を除いた平地だけです。"
+facility.render_details.label_2,"設備を押すと、詳細が出ます。
+下の一覧から設備を選んで、平地に置けます。"
 facility.render_details.label_3,"%s ／ %.0f, %.0f m
 向き: %d°"
 facility.render_details.label_4,状態: 
@@ -98,8 +89,6 @@ facility.render_metrics.text,工程の計算結果を表示中
 facility.render_metrics.text_2,未計算（「計算」で実行）
 facility.render_metrics.source_note_text,"流量・温度・指標は仮の値です。
 物質収支・熱収支は計算していません。"
-facility.render_metrics.text_3,"塩水の性質はピツァー式で推算、熱は一定の比熱・蒸発熱で近似
-表示値は計算結果です。実測値ではありません。"
 facility.render_metrics.scale_label_text,塩湖岸 ／ %s
 facility.render_metrics.text_4,△ 表示用の仮の値
 facility.render_metrics.text_5,未計算
@@ -115,9 +104,8 @@ facility.render_operating.label,運転条件（変更後は「計算」）
 facility.render_operating.option,規模の一括設定（全設備）
 facility.render_operating.text,規模を変え、面積・供給量・燃料を相似則で合わせました。「計算」を押してください。
 facility.render_operating.text_2,母液のパージ率
-facility.render_operating.text_3,「出口」ポートは循環に戻り、にがりは系の外へ出ます。割合を増やすと、純度と回収率が変わります。
+facility.render_operating.text_3,割合を増やすと、純度と回収率が変わります。
 facility.render_operating.text_4,洗浄水の量 (kg/h)
-facility.render_operating.text_5,洗浄水が結晶に触れて溶かす分も計算します。洗浄水と排液も、系の外の収支に含めます。
 facility.render_operating.text_6,伝熱面積 (m²)
 facility.render_operating.option_2,燃料（完全燃焼として扱う代表組成）
 facility.render_operating.text_7,薪
@@ -126,12 +114,10 @@ facility.render_operating.text_9,石炭
 facility.render_operating.text_10,燃料の投入量 (kg/h)
 facility.render_operating.text_11,水を除く割合の上限
 facility.render_operating.text_12,結晶に付いて残る母液の割合
-facility.render_operating.text_13,"標準の鹹水に含まれる水の量: %.4f kg/h
-組成は、主要な成分だけに絞った標準海水です。この惑星の塩湖で測った値ではありません。"
-facility.render_operating.text_14,温度 25 ℃の標準設定です。核生成・粒径・沈降の係数は、実測で校正していません。
+facility.render_operating.text_13,鹹水に含まれる水：%.4f kg/h
 facility.condition_changed.text,条件を変えました。「計算」を押して、結果を確かめてください。
 facility.calculate_process.status_text,定常状態を計算しています…（その間も操作できます）
-facility.record_process.text,✓ 計算結果を研究ノートに記録しました（実測ではなく、校正もしていません）。
+facility.record_process.text,✓ 計算結果を研究ノートに記録しました。
 facility.sell_market.dialog_dialog_text,%s %s を %s の市場で売ります。推定価格 %s（品質 %s）。輸送に %d 日かかります。
 facility.sell_market.button,やめる
 facility.market_result.status_text,%s %s を %sで売りました。
@@ -252,7 +238,7 @@ formula_lab.build_elements.content,元素ライブラリ
 formula_lab.build_elements.label,118 元素 ／ クリックで入力に追加
 formula_lab.build_elements.element_search_placeholder_text,記号・英名・原子番号で検索
 formula_lab.build_elements.legend,Z    記号   英名 / 標準原子量
-formula_lab.build_elements.legend_tooltip_text,標準原子量は単位のない数（無次元）です。± は出典の表にある不確かさで、統計的な標準偏差とは限りません。
+formula_lab.build_elements.legend_tooltip_text,± は標準原子量の不確かさです。
 formula_lab.build_elements.label_2,— 未定義 ／ △ 区間原子量の簡略値
 formula_lab.build_workbench.content,化学式を調べる
 formula_lab.build_workbench.label,組成・電荷・モル質量の計算
@@ -263,8 +249,7 @@ formula_lab.build_workbench.hint,"半角英数字で入力します。括弧・�
 formula_lab.build_workbench.status_label,準備しています…
 formula_lab.build_workbench.label_2,元素組成
 formula_lab.build_workbench.label_3,元素 / 英名                                   原子数
-formula_lab.build_workbench.note,"化学式から計算した組成です。
-実在するか・構造・反応性や、試料の同定は、この計算では分かりません。"
+formula_lab.build_workbench.note,化学式から計算した組成です。
 formula_lab.build_results.content,計算結果
 formula_lab.build_results.label,表示用化学式
 formula_lab.build_results.label_2,モル質量 M
@@ -274,8 +259,6 @@ formula_lab.build_results.charge_note_tooltip_text,電荷 Q = z e。e は電気�
 formula_lab.build_results.caution,"△ 標準原子量に基づく近似
 同位体組成が異なる試料には、別の原子量が必要です。"
 formula_lab.build_footer.content,出典と、計算の前提
-formula_lab.build_footer.limits,"△ 近似：モル質量定数は 0.001 kg/mol。電子質量と結合の質量欠損は含めず、不確かさは伝えていません。
-原子量が定まっていない元素は、質量数で代用しません。表示桁数は計算の不確かさを保証しません。"
 formula_lab.submit_formula.status_label_text,! 化学式を読み取れません
 formula_lab.submit_formula.error_label_text,%d 文字目（UTF-8 の %d バイト目）：%s
 formula_lab.submit_formula.mass_note_text,化学式を読めないため、計算していません。
@@ -297,23 +280,12 @@ lab_bench.color_names.red_violet,赤紫色
 lab_bench.color_names.violet,紫色
 lab_bench.color_names.orange_red,橙赤色
 lab_bench.color_names.pale_green,淡緑色
-lab_bench.notice_text.quantitative_acid_trap_stripping_recovery,酸で全量を捕集して測った、追い出し側の回収率です。
-lab_bench.notice_text.approximate_model,近似で計算しています。物性・体積・装置の条件は簡略化しています。
-lab_bench.notice_text.no_kinetics,平衡の状態を即座に求めています。反応の速さや到達までの時間は含めていません。
-lab_bench.notice_text.gas_reactions_not_modeled,気体が関わる反応は、計算に含めていません。
 lab_bench.notice_text.dry_residue_unidentified,乾燥して残った固体が何の物質かは、判別できません。
-lab_bench.notice_text.ideal_filter,理想ろ過：固体を完全に分け、ろ紙に残る液体は数えません。
-lab_bench.notice_text.evaporation_approximation,蒸発は、指定した熱の配分による近似です。気液平衡は含めていません。
-lab_bench.notice_text.indicator_probe_approximation,指示薬は、試料を変化させずに色だけを調べる道具として扱います。
 lab_bench.notice_text.equilibrium_unavailable,この条件では、平衡の計算結果が得られません。
 lab_bench.notice_text.ph_unavailable,この条件では pH を測定できません。
-lab_bench.notice_text.uncalibrated_instrument,未校正の計器です。測定値が偏っている可能性があります。
+lab_bench.notice_text.uncalibrated_instrument,校正していない計器です。値がずれていることがあります。
 lab_bench.notice_text.color_model_unavailable,この条件では指示薬の色を判定できません。
-lab_bench.notice_text.reaction_heat_unevaluated,溶解熱・結晶化熱・反応熱は含めていません（ゲーム上の簡略化）。
-lab_bench.notice_text.retained_mother_liquor_approximation,湿式ろ過で残る母液の量は、装置の設定による近似です。ろ過の速さや粒径は含めていません。
-lab_bench.notice_text.wash_displacement_approximation,洗浄で母液が入れ替わる量は近似です。結晶に取り込まれた液や不純物は含めていません。
-lab_bench.notice_text.flame_probe_approximation,炎色反応では試料を消費せず、色だけを調べます。検出限界・強度・遮蔽の比は、ゲーム上の仮の値です。
-lab_bench.notice_text.concentrated_solution_extrapolation,濃い溶液では、計算式の有効範囲の外まで延ばして推算しています。数値は目安として見てください。
+lab_bench.notice_text.concentrated_solution_extrapolation,濃い溶液なので、計算値の確かさが下がります。
 lab_bench.ready.error,データに問題が見つかりました。直前の保存から再開してください。
 lab_bench.ready.text,課題の試料を調べられます
 lab_bench.ready.text_2,自由に実験を始められます
@@ -334,14 +306,12 @@ lab_bench.build_library.label,試薬を選ぶと、状態を確認できます
 lab_bench.build_library.label_2,試薬棚
 lab_bench.build_library.label_3,測定・操作器具
 lab_bench.build_library.label_4,指示薬
-lab_bench.build_library.text,"↕ スクロールで試薬・器具を表示
-正体のわからない試料は、観察と測定で調べます。"
+lab_bench.build_library.text,正体のわからない試料は、観察と測定で調べます。
 lab_bench.build_bench.content,実験台
 lab_bench.build_bench.button,ノートに記録
 lab_bench.build_bench.button_2,混ぜる
 lab_bench.build_bench.button_3,観察
-lab_bench.build_bench.text,"≈ は液量と温度の概算です。正確な値は計器で測ってください。
-外観だけでは、物質名・純度・組成はわかりません。"
+lab_bench.build_bench.text,≈ は液量と温度の概算です。正確な値は計器で測ってください。
 lab_bench.build_bench.button_4,手順を保存
 lab_bench.build_bench.button_5,条件を 1 つ変えて再実験
 lab_bench.build_operations.content,対象と操作
@@ -359,7 +329,6 @@ lab_bench.build_operations.text_4,メスシリンダー（100 mL）
 lab_bench.build_operations.text_5,メスピペット（10 mL）
 lab_bench.build_operations.text_6,駒込ピペット（5 mL）
 lab_bench.build_operations.text_7,秤量皿（質量指定）
-lab_bench.build_operations.dispensing_tool_tooltip_text,器具の許容誤差と残液は数えず、正確に量り取ったものとして扱います。体積は溶媒の液量を基準にした近似です。
 lab_bench.build_operations.amount,取り出す量
 lab_bench.build_operations.option_5,ろ液の受け先
 lab_bench.build_operations.option_6,使用するろ紙
@@ -367,7 +336,6 @@ lab_bench.build_operations.option_7,ろ過方式
 lab_bench.build_operations.option_8,湿式ろ過（付着母液あり）
 lab_bench.build_operations.option_9,理想ろ過（付着液なし）
 lab_bench.build_operations.button_4,選択中の容器をろ過
-lab_bench.build_operations.text_8,△ 付着母液 5%・洗浄での置換 98% は、装置の仮の近似値です。固体・母液・排液は失われず、ろ紙か容器に残ります。
 lab_bench.build_operations.text_9,洗浄液に固体が混じっているときは、液相だけを別の容器に分取してから使います。
 lab_bench.build_operations.option_10,洗浄液
 lab_bench.build_operations.option_11,洗浄の排液先
@@ -393,10 +361,10 @@ lab_bench.build_operations.option_13,計器
 lab_bench.build_operations.tare,天秤の風袋
 lab_bench.build_operations.button_12,指示薬の色を調べる
 lab_bench.build_operations.button_13,炎色反応を観察
-lab_bench.build_operations.indicator_note,指示薬は、試料を変化させずに色を調べるだけです。数値は測りません。
+lab_bench.build_operations.indicator_note,色だけを調べます。
 lab_bench.build_operations.button_14,選択中の容器を測定
 lab_bench.build_operations.button_15,▸ 測定履歴（未測定）
-lab_bench.build_operations.history_toggle_tooltip_text,過去の読取値です。いまの状態は測り直してください。最新 3 件を表示。
+lab_bench.build_operations.history_toggle_tooltip_text,過去の読取値です（最新 3 件）。
 lab_bench.update_history_heading.text, 測定履歴（最新 %d 件）
 lab_bench.toggle_filter.toggle_text,▾ ろ過
 lab_bench.build_notebook.label,研究ノート
@@ -417,29 +385,26 @@ lab_bench.accept_state.error,容器の状態を読み込めませんでした。
 lab_bench.render_library.label,・恒温槽 ／ ヒーター
 lab_bench.render_library.label_2,・ろ紙
 lab_bench.render_library.instrument_item,・%s
-lab_bench.render_cards.volume_tooltip_text,容量 %.0f mL。液面の高さは容量に対する割合です。数値は溶媒の液量を基準にした概算です。
+lab_bench.render_cards.volume_tooltip_text,容量 %.0f mL。液量は概算です。
 lab_bench.render_cards.bath,槽なし
 lab_bench.render_cards.bath_2,槽 %.1f °C
 lab_bench.render_cards.appearance_text,未観察
 lab_bench.render_cards.text, ／ 指示薬 
 lab_bench.render_selection.tooltip,"
-液量と温度は概算です。指示薬の色は、その時点の観測値です。"
+液量と温度は概算です。"
 lab_bench.render_selection.label,まだ測っていません。計器で測ってください。
 lab_bench.render_log.log_count_text,操作 %d 件 ／ 行をクリックすると詳細を表示
 lab_bench.render_log.text,△ 注意（初回）：
 lab_bench.render_log.text_2,観察：
 lab_bench.render_log.text_3,指示薬：%s → %s
 lab_bench.render_log.label,記録はまだありません。試薬を移し、混合・観察・測定を試してください。
-lab_bench.render_log.warning_band_text,△ 平衡は 25 °C で計算 ／ 熱は 15〜35 °C の範囲 ／ 分注の誤差は数えていません ／ 注意 %d 種（詳細はマウスを重ねると表示）
-lab_bench.render_log.warning_band_tooltip_text,"体積は溶媒の液量を基準にした近似です。器具の許容誤差と残液は数えていません。
-"
 lab_bench.transfer.error,固相は体積で分取できません。分注器具で「秤量皿（質量指定）」を選び、g で量を指定してください。
 lab_bench.transfer.error_2,移す元の液量が足りません。取り出す量を減らすか、別の容器を移す元に選んでください。
 lab_bench.sync_heat_mode.heater,"下の「時間を進める」で加熱が進みます。
-熱の計算範囲は 15〜35 °C です。ヒーターの熱を蒸発に回す割合は 0% です。"
-lab_bench.sync_heat_mode.evaporate,△ 指定した時間、すべての容器と他の加熱器も進みます。蒸発は、出力を潜熱に配分する近似です。反応熱は含めていません。
-lab_bench.sync_heat_mode.evaporate_amount,△ 水を基準にした量の溶媒を取り除きます。気液平衡と反応熱は含めていません。
-lab_bench.sync_heat_mode.dry,△ 付着した水（自由水）だけを除いた、残りの固体です。結晶水の脱離と、固体の相の同定は扱っていません。
+15〜35 °C の範囲で使えます。"
+lab_bench.sync_heat_mode.evaporate,指定した時間、すべての容器と他の加熱器も進みます。
+lab_bench.sync_heat_mode.evaporate_amount,指定した量の水を取り除きます。
+lab_bench.sync_heat_mode.dry,付着した水だけを除きます。結晶水は残ります。
 lab_bench.sync_heat_mode.evaporate_2,指定時間の蒸発
 lab_bench.sync_heat_mode.evaporate_amount_2,指定量の蒸発
 lab_bench.sync_heat_mode.dry_2,乾燥する
@@ -479,8 +444,6 @@ lab_bench.observation_text.text_8,固体が見られる（%s）
 lab_bench.observation_text.text_9,液面が下がった
 lab_bench.observation_text.text_10,炎色：
 lab_bench.observation_text.text_11,強い黄色の炎にかくれて、ほかの色が出ているかは判別できません
-lab_bench.notice_text.text,分注器具の許容誤差と残液は数えず、正確に量り取ったものとして扱います。体積は溶媒の液量を基準にした近似です。
-lab_bench.notice_text.text_2,この結果には、近似が含まれています。
 lab_bench.vessel_name.text,容器
 lab_bench.show_error.status_label_text,! 操作できませんでした
 lab_bench.show_result_error.error,この操作はいまはできません。
@@ -604,7 +567,7 @@ location_map.get_tooltip.text_4,アンモニア法
 location_map.get_tooltip.text_5,候補の数値をクリックすると、内訳と調達経路を表示します。
 location_price_chart.draw.legend,銀/t
 location_study.build_ui.label,立地比較
-location_study.build_ui.notice,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（Na₂CO₃）あたり
+location_study.build_ui.notice,費用：製品 1 t（Na₂CO₃）あたり
 location_study.build_ui.text,研究前
 location_study.build_ui.text_2,研究後
 location_study.build_ui.text_3,経路：すべて
@@ -629,8 +592,7 @@ location_study.build_controls.text_7,敷地内で処分（容量は数えない�
 location_study.build_controls.text_8,都市へ搬出
 location_study.build_controls.label_3,調査報告の有無（比較用）
 location_study.build_controls.knowledge_text,石灰石の調査報告を使用
-location_study.build_controls.label_4,"調べていない原料は、調達に使えません。
-調べていない資源の実際の量は、表示しません。"
+location_study.build_controls.label_4,調べていない原料は、調達に使えません。
 location_study.build_details.panel,選択地点の費用内訳
 location_study.build_details.button,この場所に建てる
 location_study.build_details.label,調達と出荷（地図上の線）
@@ -641,12 +603,11 @@ location_study.refresh.text,この条件の回収率は、まだ測っていま�
 location_study.refresh.status_text,比較用の計算 ／ 実現可能 %d 件・候補 %d 件 ／ %s t/日を製品 1 t あたりに換算
 location_study.refresh.computing,比較を計算しています…（その間も条件を変えられます）
 location_study.render_stage.map_title_text,回収率 %.1f%%
-location_study.render_stage.selected_title_text,調べたの原料が足りないため、候補がありません。
+location_study.render_stage.selected_title_text,調べた原料が足りないため、候補がありません。
 location_study.render_stage.selected_total_text,算出できません
-location_study.render_stage.energy_text,調べていない資源は、供給に数えません。
 location_study.render_stage.flow_details_text,調達経路はありません。
-location_study.render_stage.legend_text,灰色は供給が足りない場所です。数値と最適地は算出できません。「石灰石の調査報告を使用」にチェックを入れると比較できます。
-location_study.render_stage.legend_text_works,灰色は供給が足りない場所です。数値と最適地は算出できません。
+location_study.render_stage.legend_text,灰色は原料が足りない場所です。「石灰石の調査報告を使用」にチェックを入れると比較できます。
+location_study.render_stage.legend_text_works,灰色は原料が足りない場所です。
 location_study.render_stage.selected_title_text_2,"候補 #%d ／ %s
 東 %.2f km・南 %.2f km"
 location_study.render_stage.selected_title_text_3,"候補 #%d ／ %s%s
@@ -669,13 +630,12 @@ location_study.render_comparison.comparison_text,研究前後の最適地：算�
 location_study.render_comparison.comparison_text_2,"研究前 %s → 研究後 %s
 %s → %s
 %s → %s 銀/t（差 %s）"
-location_study.render_comparison.text,調べたの供給点が足りません。
+location_study.render_comparison.text,調べた供給点が足りません。
 location_study.render_branches.text,回収率 %s：%s 銀/kg
 location_study.render_branches.unmeasured,回収率：まだ測っていません
 location_study.render_branches.text_2,分岐なし
 location_study.render_branches.text_3,比較できる製法がありません。
-location_study.render_branches.text_4,"アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。
-△ 量と経路は固定し、市場と設備費は含めていません。"
+location_study.render_branches.text_4,アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。
 location_study.show_error.text,立地を比べられませんでした。条件を変えて、もう一度試してください。
 location_study.material_name.salt,食塩
 location_study.material_name.brine,鹹水
@@ -719,7 +679,7 @@ notebook_bench.record_dialog.aliquot_text,分取-%03d
 notebook_bench.record_dialog.game_day,日付（ゲーム内の日数）
 notebook_bench.record_dialog.volume_enabled_text,添加体積を条件として申告する
 notebook_bench.record_dialog.volume,添加体積 / mL
-notebook_bench.record_dialog.label,△ 申告した条件は、実際の準備と合わせてください。体積は、溶液の中身から逆算されません。
+notebook_bench.record_dialog.label,条件は、実際の準備と合わせてください。
 notebook_bench.record_dialog.title,手順の名前（必須）
 notebook_bench.record_dialog.notes,メモ（任意）
 notebook_bench.record_dialog.error_2,未入力の欄があります。目的・試料・手法・分取の名前（手順として保存するときは手順の名前も）を入力してください。
@@ -752,9 +712,8 @@ notebook_graph.draw.legend,グラフに描ける数値の範囲を超えてい�
 notebook_graph.draw.legend_2,グラフに収まりません。条件の範囲を絞って選び直してください。
 notebook_graph.get_tooltip.text,"記録 #%d ／ 操作 %d
 横軸 %.5f ± %.5f %s
-縦軸 %.5f ± %.5f %s
-「±」は標準不確かさ u です。誤差上限とは異なります。"
-notebook_graph.get_tooltip.text_2,誤差棒は標準不確かさ u を表します。点の補間や平均はしていません。
+縦軸 %.5f ± %.5f %s"
+notebook_graph.get_tooltip.text_2,誤差棒は標準不確かさ u です。
 notebook_workspace.record_current.error,データに問題が見つかりました。直前の保存から再開してください。
 notebook_workspace.save_workspace.error,データに問題が見つかりました。直前の保存から再開してください。
 notebook_workspace.save_workspace.error_2,保存データが大きすぎます。
@@ -791,7 +750,6 @@ orders.order_states.expired,期限切れ
 orders.order_states.declined,辞退済み
 orders.ready.label,特別発注
 orders.ready.button,保存
-orders.ready.label_2,価格・報酬・条件は、ゲームのために設定した値です。
 orders.refresh.label,いまは発注がありません。日数が進むと新しい発注が届きます。
 orders.refresh.label_2,%s の純度 %s%% 以上（乾燥物基準）
 orders.refresh.label_3,数量 %s 以上
@@ -892,7 +850,7 @@ region.build_ui.button_5,地域全景
 region.build_ui.button_6,塩湖施設へ
 region.build_ui.button_7,真上
 region.build_ui.quality_button_text,軽量表示
-region.build_ui.quality_button_tooltip_text,地形の細部を減らして軽くします。ブラウザ向けの設定です。世界の状態は変わりません。
+region.build_ui.quality_button_tooltip_text,地形の細部を減らして軽くします。
 region.build_ui.surface_tooltip_text,"移動：WASD、または左・中ボタンのドラッグ　ズーム：ホイール
 回転：Q/E、または右ボタンのドラッグ　傾き：PgUp・PgDn
 地点の選択：クリック　施設画面を開く：塩湖施設の表示をクリック"
@@ -900,14 +858,11 @@ region.build_ui.panel,地点と調査
 region.build_ui.button_8,試料を採取（%d 日）
 region.build_ui.button_9,塩湖施設を開く
 region.build_ui.label_2,凡例
-region.build_ui.label_3,"△ 地理と気候は、この世界のために作った設定です。
-地質は概略の地質図です。資源の量は示していません。調査の結果は、採取した地点だけのものです。"
 region.build_ui.status,地域の地点を選んで試料採取を指示できます。
-region.build_ui.label_4,どの画面を見ていても、地域は同じ計算で毎日更新されます。地形の細部は表示だけの違いです。
 region.refresh.day_label_text,第 %d 日
 region.legend.extent,%s km 四方 ／ 北は −Z 方向、東は +X 方向
-region.legend.salt_shore,白：塩湖の岸の析出帯（表示のみ）
-region.legend.sand_shore,砂色：海岸の砂浜（表示のみ）
+region.legend.salt_shore,白：塩湖の岸の析出帯
+region.legend.sand_shore,砂色：海岸の砂浜
 region.legend.water,青緑：湖・河道
 region.legend.sea,青：海
 region.legend.city,建物群：都市
@@ -923,12 +878,12 @@ region.refresh.pending_text,"採取・分析中 #%d
 region.result.text,この操作はいまはできません。
 region.survey.text,東 %.2f km・南 %.2f km の地点で試料を採取します。結果は 2 日後に届きます。
 region.survey.remote_text,東 %.2f km・南 %.2f km の地点で試料を採取します。試料を中央研究所へ送って分析するため、結果は第 %d 日に届きます。
-region.advance.text,%d 日進めました。水収支と調査を更新しました。
+region.advance.text,%d 日進めました。
 region.save_world.text,保存しました（第 %d 日）。
-region.save_world.text_2,地域・調査・採取した試料を保存しました。実験と施設の保存とは別の枠です。
+region.save_world.text_2,地域・調査・試料を保存しました。
 region.load_world.text,第 %d 日の保存から再開しました。
 region.load_world.text_2,地域と調査を保存した状態に戻しました。
-region_map.environment_note.environment_note,目安の基準：飲み水の塩化物 250 mg/L（WHO の味の目安）、空気の塩化水素 20 µg/m³（米国 EPA の長期の目安）、空気の二酸化硫黄 40 µg/m³（WHO 2021 の 24 時間値）、空気の二酸化窒素 25 µg/m³（WHO 2021 の 24 時間値）。値は簡単な計算による推定です。
+region_map.environment_note.environment_note,目安：飲み水の塩化物 250 mg/L、空気の塩化水素 20・二酸化硫黄 40・二酸化窒素 25 µg/m³（WHO、塩化水素は米国 EPA）。
 region_map.site_names.central_laboratory,中央研究所
 region_map.site_names.field_station,現地研究支所
 region_map.site_names.pilot_plant,パイロットプラント
@@ -942,43 +897,34 @@ region_map.geology.text_6,火山岩
 region_map.geology.text_7,花崗岩
 region_map.legend_text.text,"処分場の堆積量（kg）
 "
-region_map.legend_text.text_2,"地質区分（この世界のために作った地質）
+region_map.legend_text.text_2,"地質区分
 砂白：蒸発岩 ／ 緑灰：沖積層 ／ 青灰：炭酸塩岩の丘
-暗褐：夾炭堆積層 ／ 黄褐：砂岩 ／ 紫灰：火山岩
-岩石の種類から、鉱床の品位や埋蔵量は分かりません。"
-region_map.legend_text.text_3,"青：湖・河道 ／ 矢印：下流の向き
-湖岸は、地形の標高と現在の湖面から補って描いています。
-流量は河口での合計です。河道の区間ごとの流量は、ここでは計算していません。"
+暗褐：夾炭堆積層 ／ 黄褐：砂岩 ／ 紫灰：火山岩"
+region_map.legend_text.text_3,青：湖・河道 ／ 矢印：下流の向き
 region_map.legend_text.text_4,"灰：未調査 ／ ●：観測報告 ／ ◇：調査予定
 ◇（緑の枠）：採掘所
-試料の分析は、採取した点だけのものです（半径 0 m）。周囲には広げて当てはめません。
-「値 ± 絶対不確かさ」の ± は区間の幅で、統計的な信頼区間ではありません。
-鉱床の全量や深さは、測った報告がなければ分かりません。"
+分析の値は、採取した点だけのものです。"
 region_map.legend_text.forest,緑：森林（伐採所を建てられます） ／ 青：川・湖
 region_map.legend_text.signs,白い矢印：鉱床の兆候の方角（長いほど近い） ／ ×：露頭（押すと地点を選べます）
 region_map.legend_text.text_5,"○：都市 ／ □：研究拠点 ／ ◇：設備
-塩湖施設：地域のパイロット区画。クリックすると施設画面を開きます。
-人口と需要は、ゲームのために設定した値です。需要は kg/日で表示します。
-この地図には、需要の充足・工程の生産・輸送は含めていません。"
+塩湖施設を押すと、施設の画面を開きます。
+需要は kg/日です。"
 region_map.legend_text.text_6,"標高 %.0f〜%.0f m ／ 明：高地、暗：低地
-標高による色分けと陰影です（陰影だけ高さを強調しています）。
 青：水系 ／ ○：都市 ／ □：研究拠点 ／ ◇：設備
-格子の目盛りは地域内の距離（km）です。地図をクリックすると地点を選べます。"
+格子の目盛りは km です。"
 region_map.legend_text.town_intake,青い丸：町の取水口
 region_map.location_text.text,地域データがありません。
 region_map.location_text.text_2,地域の範囲外です。
 region_map.location_text.lines,東 %.2f km ／ 南 %.2f km
 region_map.location_text.text_3,この地点の推定値はありません。
 region_map.location_text.text_4,未調査：この地点の資源測定値はありません。
-region_map.location_text.text_5,灰色は、資源がないという意味ではありません。
 region_map.location_text.outcrop,露頭が見えた地点です。試料を採ると、鉱物を確かめられます。
 region_map.location_text.text_6,調査予定（結果はまだありません）
 region_map.location_text.text_7,地表の標高 %.1f m（周囲の地形データからの補間値）
 region_map.location_text.text_8,地質区分：
-region_map.location_text.text_9,地質の表示です。資源の量や品位を測ったものではありません。
 region_map.location_text.text_10,湖面 %.1f m ／ 地形から求めた水深 約 %.1f m
-region_map.location_text.text_11,湖面より高い地形です。河道の水深は、ここでは扱っていません。
-region_map.location_text.text_12,河道の矢印は下流の向きです。区間ごとの流量は、ここでは計算していません。
+region_map.location_text.text_11,湖面より高い地形です。
+region_map.location_text.text_12,矢印は下流の向きです。
 region_map.location_text.text_13,研究拠点 #%s ／ %s
 region_map.location_text.text_14,研究拠点
 region_map.location_text.text_15,設備（工程の操作は「施設」の画面で行います）
@@ -997,7 +943,7 @@ region_map.draw_reports.label_2,調査予定
 region_map.draw_frame.legend,東 → ／ 南 ↓
 region_map.report_text.lines,報告 #%s ／ 第 %s 日 ／ 観測範囲：半径 %s m
 region_map.report_text.text,採取・計測点：東 %.2f km ／ 南 %.2f km
-region_map.report_text.text_2,± は絶対不確かさの区間幅です。周囲の資源量や深さには広げて当てはめません。
+region_map.report_text.text_2,± は測定の不確かさです。
 region_map.measurement_text.property,測定値
 region_map.measurement_text.mass_fraction_ppm,試料の質量分率
 region_map.measurement_text.bulk_salt_mg_per_water_liter,塩類の総量
@@ -1012,10 +958,10 @@ region_map.environment_text.text,塩湖（天然の鹹水）
 region_map.environment_text.text_2,塩化物は推定できません（この地点には川や湖がありません）。
 region_map.environment_text.text_3,塩化物 %s mg/L（天然の塩湖のため、飲み水の目安は適用しません）
 region_map.environment_text.text_4,塩化物 %s mg/L（目安 250 mg/L）
-region_map.environment_text.text_5,pH は推定できません（この水は、簡略化した計算の対象外です）。
+region_map.environment_text.text_5,pH は推定できません。
 region_map.environment_text.text_6,目安を超えています。
 region_map.environment_text.text_7,塩化水素 %s µg/m³（目安 20 µg/m³）
-region_map.environment_text.text_8,塩化水素は推定できません（排出源から遠いか、簡略化した計算の対象外です）。
+region_map.environment_text.text_8,塩化水素は推定できません。
 region_map.environment_text.text_9,処分場の堆積 %s kg
 region_map.draw_water_legend.legend,川の塩化物（mg/L）
 region_workspace.accept.last_error,この操作はいまはできません。
@@ -1174,8 +1120,7 @@ research_notebook.build_ui.label_2,記録の詳細（行を押すと展開）
 research_notebook.build_ui.center,条件と測定の比較
 research_notebook.build_ui.x_axis,横軸（条件）
 research_notebook.build_ui.y_axis,縦軸（測定）
-research_notebook.build_ui.label_3,"誤差棒は標準不確かさ u を表します。点は実測値だけです。
-体積の mL 表示は、m³ の値を換算したものです。"
+research_notebook.build_ui.label_3,誤差棒は標準不確かさ u です。
 research_notebook.build_ui.text_6,試料と同定候補を編集
 research_notebook.build_ui.right,主張と証拠
 research_notebook.build_ui.text_7,＋ 主張を追加
@@ -1200,7 +1145,7 @@ research_notebook.build_ui.control,対照（空試験、または陰性・陽性
 research_notebook.build_ui.rationale,支持・矛盾と判断した理由（必須）
 research_notebook.build_ui.text_17,証拠にする
 research_notebook.build_ui.assessment,主張を選んでください。
-research_notebook.build_ui.label_6,△ 段階は、証拠が主張をどこまで支えているかを表します。化学的な正しさの保証ではありません。
+research_notebook.build_ui.label_6,段階は、証拠がどこまで主張を支えているかを表します。
 research_notebook.refresh.status_label_text,データに問題が見つかりました。直前の保存から再開してください。
 research_notebook.refresh.label, ／ 同定候補
 research_notebook.refresh.label_2,候補はまだ記入されていません。
@@ -1246,7 +1191,7 @@ research_notebook.claim_dialog.statement,主張（例：試料 A は塩化物を
 research_notebook.claim_dialog.text,主張を追加しました。
 research_notebook.prediction_dialog.error,予測を登録する主張を選んでください。
 research_notebook.prediction_dialog.dialog,実験の前に予測を登録
-research_notebook.prediction_dialog.label,△ 予測は、結果を記録する前に登録します。検証には、基準と別の日または別の分取で行うことと、別の手法または有効な対照が必要です。
+research_notebook.prediction_dialog.label,予測は、結果を記録する前に登録します。検証には、基準と別の日または別の分取で行うことと、別の手法または有効な対照が必要です。
 research_notebook.prediction_dialog.statement,予測の説明（必須）
 research_notebook.prediction_dialog.kind,予測する結果
 research_notebook.prediction_dialog.text,測定値と誤差上限
@@ -1270,7 +1215,6 @@ research_notebook.sample_dialog.choice,試料
 research_notebook.sample_dialog.option,＋ 新しい試料
 research_notebook.sample_dialog.sample_name,試料のラベル（例：試料 A）
 research_notebook.sample_dialog.candidates,同定候補（自由記述。複数あるときは ; で区切ります）
-research_notebook.sample_dialog.label,候補はあなたの仮説です。組成・純度・正体は、自動では判定されません。
 research_notebook.sample_dialog.text,試料のラベルと同定候補を保存しました。
 research_notebook.load_workspace.text,保存したデータを読み込みました。
 research_notebook.result.text,この操作はいまはできません。
@@ -1368,24 +1312,12 @@ research_notebook.instrument_name.client_inspection_mass,依頼主の天秤
 research_notebook.instrument_name.balance,天秤
 research_notebook.instrument_name.thermometer,温度計
 research_notebook.instrument_name.cylinder,メスシリンダー
-research_notebook.notice_text.quantitative_acid_trap_stripping_recovery,酸で全量を捕集して測った、追い出し側の回収率です。
-research_notebook.notice_text.approximate_model,この結果には、近似を使った計算が含まれます。
-research_notebook.notice_text.no_kinetics,反応は一瞬で平衡に達するものとして計算しています。反応速度は含めていません。
-research_notebook.notice_text.reaction_heat_unevaluated,溶解・結晶化・反応の熱は含めていません。
-research_notebook.notice_text.uncalibrated_instrument,校正していない計器を使っています。
+research_notebook.notice_text.uncalibrated_instrument,校正していない計器です。値がずれていることがあります。
 research_notebook.notice_text.ph_unavailable,この条件では pH を測れません。
 research_notebook.notice_text.equilibrium_unavailable,この条件は、平衡を計算できる範囲の外です。
-research_notebook.notice_text.ideal_filter,ろ過は、結晶に液が付かない理想的な場合として計算しています。
 research_notebook.notice_text.color_model_unavailable,この条件では、指示薬の色を判定できません。
-research_notebook.notice_text.indicator_probe_approximation,指示薬は、溶液を変化させずに色だけを見るものとして扱っています。
-research_notebook.notice_text.gas_reactions_not_modeled,気体の反応は計算に含めていません。
 research_notebook.notice_text.dry_residue_unidentified,乾燥した残留物の成分は、特定されていません。
-research_notebook.notice_text.evaporation_approximation,蒸発は、指定した熱の配分で決めた近似です。
-research_notebook.notice_text.retained_mother_liquor_approximation,結晶に付く母液の量は、近似で決めています。
-research_notebook.notice_text.wash_displacement_approximation,洗浄で液が入れ替わる割合は、近似で決めています。
-research_notebook.notice_text.flame_probe_approximation,炎色反応は、色を見る定性的な確認です。
-research_notebook.notice_text.concentrated_solution_extrapolation,データのある範囲を超えた濃い溶液です。計算値は定量的には信頼できません。
-research_notebook.notice_text.text,計算上の注意があります（内容はこの画面では表示できません）。
+research_notebook.notice_text.concentrated_solution_extrapolation,濃い溶液なので、計算値の確かさが下がります。
 research_notebook.form_dialog.ok_button_text,登録
 research_notebook.form_dialog.cancel_button_text,閉じる
 sandbox_bar.navigation.text,地域
@@ -1412,7 +1344,6 @@ title.show_title.button_2,つづきから
 title.show_title.missing_save,保存データがありません
 title.show_title.button_3,自由実験
 title.show_title.button_4,化学式ラボ
-title.show_title.label_2,化学の計算には、画面に示した近似が含まれます。価格と報酬は、ゲームのために設定した値です。
 title.result.text,この操作はいまはできません。
 workspace_archive.unsupported.unsupported,この保存データは、このバージョンでは開けません。
 workspace_archive.failure.error,データに問題が見つかりました。直前の保存から再開してください。
@@ -1864,7 +1795,6 @@ saved_text.order.soda_request,{client}でソーダ灰が不足している。{qu
 sandbox_bar.navigation.planet,惑星
 planet.screen.title,惑星
 planet.map.city,%s 人口 約 %d 万人
-planet.map.note,惑星の地図は大まかな配置です。地域の中の地形は、拠点を置いてから分かります。
 planet.map.shipment_tooltip,%s %s kg → %s（第 %d 日着）
 planet.route.days,%d 日
 planet.stage.rumor,伝聞
@@ -2033,7 +1963,7 @@ transport.panel.diameter,口径
 transport.diameter.option,%d mm（1 日 %s t）
 transport.list.heading,建てた交通
 transport.result.removed,%s（%s km）を撤去しました。
-location_study.transport_note,輸送費は、いまの交通（建設済みのパイプライン・馬車軌道を含む）で計算しています。
+location_study.transport_note,輸送費は、いまある道・パイプライン・馬車軌道で計算しています。
 factory_operation.reason.arrived_today,%s は今日届きました。明日から運転します。
 factory_operation.reason.road_flooded,%s を運ぶ道が、水の下になっています。
 factory_operation.reason.intake_salted,取水口が湖や海の水に近づき、淡水を取れなくなりました。
@@ -2115,7 +2045,7 @@ saved_text.sulfuric.prediction_sulfate,選んだ条件で硫酸になる割合�
 saved_text.sulfuric.rationale_pilot,パイロットの鉛室の運転と、研究室の記録を比べた
 saved_text.sulfuric.rationale_absorber,回収塔の入口と出口の窒素酸化物から回収率を求めた
 location_study.build_controls.lead_chamber,鉛室法（硫酸）
-location_study.build_ui.notice_acid,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 製品 1 t（H₂SO₄）あたり
+location_study.build_ui.notice_acid,費用：製品 1 t（H₂SO₄）あたり
 location_study.lead_chamber.product,製品：硫酸（%s%%）
 location_study.lead_chamber.conditions,鉛室の運転条件
 location_study.lead_chamber.tower_used,使う（%s）
@@ -2134,8 +2064,8 @@ region.environment_modes.air_so2,空気の二酸化硫黄
 region.environment_modes.air_no2,空気の二酸化窒素
 region_map.environment_text.so2,二酸化硫黄 %s µg/m³（目安 %s）
 region_map.environment_text.no2,二酸化窒素 %s µg/m³（目安 %s）
-region_map.environment_text.so2_unavailable,二酸化硫黄は推定できません（排出源から遠いか、簡略化した計算の対象外です）。
-region_map.environment_text.no2_unavailable,二酸化窒素は推定できません（排出源から遠いか、簡略化した計算の対象外です）。
+region_map.environment_text.so2_unavailable,二酸化硫黄は推定できません。
+region_map.environment_text.no2_unavailable,二酸化窒素は推定できません。
 RUST_SULFURIC_ERROR_NO_ACID,この条件では硫酸ができません。硝石と水蒸気の量を確かめてください。
 research_notebook.operation_text.lead_chamber_factory,鉛室法の工場の運転
 research_notebook.operation_text.limestone_factory,工場の実績（石灰石）
@@ -2156,7 +2086,6 @@ mine.quote.construction,建設費 %s 銀
 mine.quote.crew,人員 %d 人
 mine.quote.daily,1 日の費用 %s 銀（人件費・維持費・動力・運賃）
 mine.quote.item,倉庫に入る品目：%s（調べた品位 %s%% の鉱石から）
-mine.quote.note,鉱石は採掘所で主成分だけに分けて倉庫へ運ぶものとして扱っています（実際の精製の工程は省いています）。
 mine.result.built,採掘所を建てました（%s、1 日 %s t）。
 mine.result.rate_changed,班の人数を変えるため、%d 日後から新しい量で掘ります。
 mine.status.stopped,停止中
@@ -2239,7 +2168,6 @@ recovery_panel.lime_stage.tanks,石灰の段の槽の数 {数}
 recovery_panel.lime_stage.time,石灰の段の滞留時間 {分} 分
 recovery_panel.lime_stage.particles,消和した石灰の粒の大きさ（見積もり）：細かい粒 5 μm が 50%、中くらい 25 μm が 35%、粗い粒 125 μm が 15%
 recovery_panel.lime_stage.guidance,消石灰の量を変えて運転し、回収率を比べると、入れた石灰がどれだけ働いているかを調べられます。
-recovery_panel.lime_stage.unvalidated,石灰の溶け方は純水の値からの推算です。濃い母液では確かめていません。
 location_study.investment.amounts,建設費 %s 銀 ／ 今の資金 %s 銀
 location_study.investment.insufficient,今の資金では建てられません。帳簿の画面で借りられます。
 location_study.investment.computing,見積もりを計算しています…
@@ -2306,7 +2234,7 @@ regional_inventory.phase.liquid,液体
 regional_inventory.phase.aqueous,水溶液
 regional_inventory.phase.solid,固体
 location_study.build_controls.saltworks,製塩所
-location_study.build_ui.notice_saltworks,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 食塩（塩化ナトリウム）1 t あたり
+location_study.build_ui.notice_saltworks,費用：食塩（塩化ナトリウム）1 t あたり
 RUST_INDUSTRY_SALTWORKS_BRINE_UNESTIMATED,製塩所の費用は、原料の鹹水を分析するまで見積もれません。
 location_study.saltworks.heading,製塩の条件
 location_study.saltworks.description,鹹水の水を、釜で煮詰めるか天日で蒸発させて、塩の結晶を取り出します。石膏は先に、にがりは後に分かれます。
@@ -2443,17 +2371,14 @@ metallurgy_panel.crucible.charcoal,炭に埋めて
 metallurgy_panel.crucible.pack,詰める炭 %s g
 metallurgy_panel.crucible.flux,融剤（石灰石）%s g
 metallurgy_panel.crucible.fire,るつぼ炉で焼く
-metallurgy_panel.crucible.note,るつぼ炉の結果は、反応が平衡まで進んだときの上限です。反応の速さは含めていません。
+metallurgy_panel.crucible.note,るつぼ炉の結果は、時間が十分にあるときの上限です。
 metallurgy_panel.retort.title,乾留（レトルト）
 metallurgy_panel.retort.description,石炭や木を、空気を断って加熱し、コークスや炭・タール・液・ガスに分けます。
 metallurgy_panel.retort.final,最終の温度 %d ℃
 metallurgy_panel.retort.rate,昇温の速さ %s ℃/分
 metallurgy_panel.retort.hold,保持の時間 %d 分
 metallurgy_panel.retort.run,乾留する
-metallurgy_panel.retort.heat_note,乾留に要る熱は計算していません。
 metallurgy_panel.retort.tar_note,タールの量には、捕集できずに失われた分も含みます。
-metallurgy_panel.retort.note_500,500 ℃ の結果は、試験の回帰式による予測です（標準誤差 %s）。
-metallurgy_panel.retort.note_900,900 ℃ の結果は、同じ石炭のパイロット試験の再現です。
 metallurgy_panel.assay.title,鉄の分析
 metallurgy_panel.assay.description,試料を塩酸に溶かし、アンモニア水で鉄を水酸化鉄として沈め、ろ過して強熱し、酸化鉄(III) として量ります。
 metallurgy_panel.assay.digest,塩酸で溶かす
@@ -2536,7 +2461,6 @@ metallurgy_panel.observation,%s：%s。%s。
 metallurgy_panel.magnetic,磁石に付きます
 metallurgy_panel.not_magnetic,磁石に付きません
 metallurgy_panel.predict_iron,予測する鉄の割合 %.1f%%
-metallurgy_panel.fuel_note,炉の燃料は数えていません。
 research_notebook.color_name.red_brown,赤褐色
 research_notebook.color_name.black,黒色
 research_notebook.color_name.grey,灰色
@@ -2547,7 +2471,7 @@ saved_text.metallurgy.prediction_silver,予測する銀の割合 {value}%
 saved_text.metallurgy.rationale_crucible,るつぼ炉の試験
 saved_text.metallurgy.rationale_retort,乾留の試験
 works.panel.heading,施設を建てる
-works.panel.description,選んだ地点に、伐採所・炭焼き窯・コークス炉・高炉・ガラス工房・石灰窯・石けん工場・過リン酸石灰工場・硫安工場・動力所・食塩電解工場・アンモニア合成工場・硝酸工場・頁岩の乾留工場・製油所・タール蒸留所・アリザリン工場・ゴム工場・木材乾留所・ホルマリン工場・タール酸の抽出所・合成フェノール工場・フェノール樹脂工場・カゼイン樹脂工場・前処理所・蒸留所・酢の工場を建てます。伐採所のほかは、この地域の倉庫から材料を取り、できたものを倉庫に戻します。
+works.panel.description,選んだ地点に施設を建てます。材料はこの地域の倉庫から取り、できたものは倉庫に入ります。
 works.name.logging_camp,伐採所
 works.name.charcoal_kiln,炭焼き窯
 works.name.coke_ovens,コークス炉
@@ -2594,9 +2518,8 @@ works.reason.no_coal,倉庫にコークスに向く石炭がないため、止�
 works.error.not_land,この地点には建てられません（陸ではありません）。
 works.error.temperature,この温度では計算できません。%d〜%d ℃ で選んでください。
 works.button.remove,撤去する
-works.confirm.remove,%sを撤去します。建設費は戻りません。よろしいですか？
+works.confirm.remove,%sを撤去します。建設費は戻りません。
 works.legend,△ 伐採所　□ 炭焼き窯　◆ コークス炉　▲ 高炉　◎ ガラス工房　▽ 石灰窯　○ 石けん工場　◁ 過リン酸石灰工場　▷ 硫安工場　☆ 動力所　❖ 食塩電解工場　◩ アンモニア合成工場　■ 硝酸工場　▤ 頁岩の乾留工場　▦ 製油所　▼ タール蒸留所　✚ アリザリン工場　◇ 木材乾留所　◉ ホルマリン工場　▨ タール酸の抽出所　⊗ 合成フェノール工場　▥ フェノール樹脂工場　⊘ カゼイン樹脂工場　◐ ゴム工場　★ 火薬庫　◧ 前処理所　◨ 蒸留所　◪ 酢の工場　◑ パルプ工場　◒ 二硫化炭素工場　◓ ビスコース工場　▩ 銅アンモニア工場　◔ 鉛の反射炉　◕ 鉛の溶鉱炉　▢ 湿式銅工場　◫ 火の精錬所　⊠ 電解精錬所　◊ 銅の製錬所（乾式）　▧ 銀の精錬所　◢ 製薬所　◣ 溶剤所　◤ 精糖所　∥ 蓄電池工場　▱ 感光紙工場　⬚ ケイ素の電気炉　⊖ 塩化ケイ素の工場　▶ ウランの工場　◀ モナズ石の工場　◌ ラジウムの分離室　☗ アルミニウムの電解所　◥ アルミナの工場　⊥ 陽極工場　✽ フッ化物工場　♨ 膠とゼラチンの工場　⌂ 保存食の工場　♣ 亜鉛の製錬所　♠ スズの製錬所　⌘ 青銅の鋳造所　♁ ブリキの工場　♂ 水銀の製錬所　☖ 磁器窯
-works.note.simplified,窯と炉の収率は、研究室とパイロットの試験の値をそのまま使っています。運賃は数えていますが、運ぶ日数は数えていません。
 works.name.blast_furnace,高炉
 works.furnace.rate,1 日に装入する鉱石の量 %s t
 works.furnace.fuel,燃料
@@ -2604,7 +2527,7 @@ works.furnace.limestone,石灰石（鉱石 1 t あたり）%s t
 works.furnace.blast,送風の温度 %d ℃
 works.furnace.stove_check,熱風炉をつける（建設費 %s 銀）
 works.furnace.stove_button,熱風炉をつける
-works.furnace.stove_confirm,熱風炉をつけます。建設費 %s 銀。よろしいですか？
+works.furnace.stove_confirm,熱風炉をつけます。建設費 %s 銀。
 works.furnace.cold_blast,熱風炉がないので、送風は外気の温度です。
 works.furnace.pig_iron,銑鉄 %s t/日
 works.furnace.slag,スラグ %s t/日
@@ -2613,8 +2536,6 @@ works.furnace.limestone_line,石灰石 %s t/日
 works.furnace.top_gas,炉頂ガス %s m³/日（うち熱風炉で燃やす %s m³）
 works.furnace.slag_stiff,スラグが流れにくく、炉の働きが落ちています。石灰石の量を見直してください。
 works.furnace.heat_short,炉の熱が足りず、生産が落ちています。
-works.furnace.note_model,高炉は、反応が平衡に近づく上限と熱の収支から計算しています。炉の中の詳しい流れは計算していません。
-works.furnace.note_liquidus,スラグが流れるかどうかは、組成から液になる温度を補間して判定しています。粘りけは数えていません。
 works.furnace.slag_out_of_range,このスラグの組成は、判定に使う測定の範囲の外です。
 works.slag.dispose,スラグを処分する（%s 銀）
 works.result.slag_disposed,スラグを処分しました（%s 銀）。
@@ -2630,10 +2551,9 @@ works.item.slag,スラグ
 works.pig_iron.sell_dialog,銑鉄 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
 location_study.build_controls.iron_charcoal,製鉄（木炭）
 location_study.build_controls.iron_coke,製鉄（コークス）
-location_study.build_ui.notice_iron,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 銑鉄 1 t あたり
+location_study.build_ui.notice_iron,費用：銑鉄 1 t あたり
 location_study.iron.slag,スラグ %s t（銑鉄 1 t あたり）
 location_study.iron.unestimated,製鉄の費用は、鉱石と燃料を分析するまで見積もれません。
-location_study.iron.quartz_note,鉱石と石灰石は、調査で測った主な成分のほかを石英として計算しています。
 location_study.iron.capital,建設費
 works.detail.daily,1 日の費用 %s 銀（人件費・維持費・運搬）
 RUST_PLANET_CARGO_HEMATITE_ORE,鉱石
@@ -2660,7 +2580,7 @@ works.glass.glass,ガラス %s t/日
 works.glass.fuel_line,燃料 %s t/日（ガラス 1 t あたり %s t）
 works.glass.color,ガラスの色：%s
 works.glass.regenerative_button,蓄熱式の窯にする（建設費 %s 銀）
-works.glass.regenerative_confirm,蓄熱式の窯に改造します。建設費 %s 銀。よろしいですか？
+works.glass.regenerative_confirm,蓄熱式の窯に改造します。建設費 %s 銀。
 works.result.regenerative,蓄熱式の窯にしました（%s 銀）。
 works.lime.rate,1 日に焼く石灰石の量 %s t
 works.lime.quicklime,生石灰 %s t/日
@@ -2671,8 +2591,6 @@ works.reason.not_melting,この配合は溶けきりません。配合を見直�
 works.item.glass,ガラス
 works.item.quicklime,生石灰
 works.item.sand,砂
-works.kiln.note_heat,窯の燃料は熱の収支から出しています。窯の壁からの熱の逃げは史料の値を使った暫定です。
-works.lime.note_burn,窯の中で石灰石はすべて焼けるとしています（速さは数えていません）。
 works.glass.sell_dialog,ガラス %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
 works.lime.sell_dialog,生石灰 %s を %s の市場で売ります。代金の見込みは %s 銀（1 kg あたり %s 銀）。
 works.glass.grade,品位の係数 %s（色・粒・泡から）
@@ -2684,7 +2602,6 @@ works.superphosphate.output,過リン酸石灰 %s t/日
 works.superphosphate.acid,硫酸 %s t/日
 works.superphosphate.den,熟成中 %s t（%d 日後から倉庫へ）
 works.superphosphate.fluorine_gas,出るガス（フッ素の化合物） %s kg/日
-works.superphosphate.note_power,混ぜるときの動力は数えていません。
 works.superphosphate.note_fluorine,出るフッ素の化合物は大気へ出しています。
 works.reason.no_phosphate_rock,倉庫にリン鉱石がないため、止まっています。
 works.reason.no_bone_ash,倉庫に骨灰がないため、止まっています。
@@ -2701,7 +2618,6 @@ works.fertilizer.comp_n,窒素 %s %%
 works.fertilizer.comp_p2o5,リン酸 %s %%（%s）
 works.fertilizer.comp_k2o,カリ %s %%
 works.fertilizer.sell_unassayed,成分：まだ分析していません（値段は買い手が自分で量った成分で決まります）
-mine.note.sand_washing,砂は採掘所で洗って、粘土の細かい粒を除いています（暫定）。洗いの水は数えていません。
 regional_inventory.glass_market.incumbents_title,在来の生産者（ガラス）
 regional_inventory.lime_market.incumbents_title,在来の生産者（石灰）
 regional_inventory.fertilizer_market.title,肥料
@@ -2717,8 +2633,8 @@ regional_inventory.fertilizer_market.nutrient_k2o,カリ
 regional_inventory.fertilizer_market.note,肥料の値段は、窒素・リン酸・カリの量で決まります。土に足りない成分ほど高く売れます。
 location_study.build_controls.glass,ガラス
 location_study.build_controls.lime,石灰
-location_study.build_ui.notice_glass,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ ガラス 1 t あたり
-location_study.build_ui.notice_lime,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 生石灰 1 t あたり
+location_study.build_ui.notice_glass,費用：ガラス 1 t あたり
+location_study.build_ui.notice_lime,費用：生石灰 1 t あたり
 location_study.glass.kiln_crucible,窯：るつぼ窯
 location_study.glass.kiln_regenerative,窯：蓄熱式
 RUST_PLANET_CARGO_RIVER_SAND,砂
@@ -2791,11 +2707,6 @@ ceramics_panel.glass.refusal.anneal_range,この徐冷の温度と時間は、�
 ceramics_panel.glass.refusal.unsupported,この材料の成分は、ガラスの計算で扱えません。
 ceramics_panel.glass.refusal.not_a_melt,るつぼの中に溶けたガラスがありません。
 ceramics_panel.glass.refusal.occupied,るつぼが使用中です。
-ceramics_panel.glass.note.liquidus,溶けたかどうかは、ソーダ・石灰・ケイ酸の測定点の補間で判定しています。ほかの成分は 5% まで数えていません（暫定）。
-ceramics_panel.glass.note.stones,粒と泡の量は、暫定の計算です。
-ceramics_panel.glass.note.heat,熱は、炭酸塩の分解と出るガスの分だけを数えています。
-ceramics_panel.glass.note.crack,割れは急に冷ましたときだけ判定しています（膨張は数えていません）。
-ceramics_panel.glass.note.color,色は、鉄の量だけから決めています。
 ceramics_panel.glass.predict,予測するガラスの重さ %s g
 ceramics_panel.lime.calcine,焼く
 ceramics_panel.lime.covered,蓋をして
@@ -2866,11 +2777,7 @@ ceramics_panel.lime.refusal.not_specimen,強度を試せるのは試験体だけ
 ceramics_panel.lime.refusal.nothing_to_observe,観察するものがありません。
 ceramics_panel.lime.refusal.unsupported,この材料の成分は、石灰の計算で扱えません。
 ceramics_panel.lime.refusal.occupied,この器具は使用中です。
-ceramics_panel.lime.note.decomposition,分解は、炉の気体が運び出せる量を上限にしています。反応の速さは数えていません。
-ceramics_panel.lime.note.hydraulic,水で固まる成分の量は、暫定の配分です。
-ceramics_panel.lime.note.slaking,消化の温度は数えていません。乾燥はすぐ終わるとしています。
-ceramics_panel.lime.note.carbonation,空気で固まる速さは、Oliveira（2021）の測定から計算しています。
-ceramics_panel.lime.note.strength,強さは、Sabin（1896）と NBS（1926）の測定の範囲の中だけで出します。範囲の外は評価できません（ゼロではありません）。水で固まる石灰の強さは、まだ評価できません。
+ceramics_panel.lime.note.strength,強さは、測定のある範囲の中だけで出ます。
 ceramics_panel.lime.predict,予測する強さ %s MPa
 ceramics_panel.tab.porcelain,磁器
 ceramics_panel.name.kaolin,カオリン
@@ -2923,11 +2830,7 @@ ceramics_panel.porcelain.refusal.too_much_glaze,釉が多すぎて、素地か�
 ceramics_panel.porcelain.refusal.not_glazable,釉は、焼いた、釉のかかっていない素地にだけかけられます。
 ceramics_panel.porcelain.refusal.unsupported,この材料は素地に使えません。
 ceramics_panel.porcelain.refusal.occupied,容器が使われています。
-ceramics_panel.porcelain.note.liquid,長石が溶けてできるガラスの量は、暫定の設定から決めています。
-ceramics_panel.porcelain.note.absorption,吸水率は暫定の計算です。実測の磁器との照らし合わせは、順序と桁だけです。
-ceramics_panel.porcelain.note.glaze,釉は素地の表面を封じるだけで、膨張の差によるひび（貫入）は評価していません。
-ceramics_panel.porcelain.note.amount,釉の量は、焼いた素地の質量の 1〜12 % の範囲です。
-ceramics_panel.porcelain.note.heat,焼成の熱は評価せず、元素と質量の収支だけを数えています。
+ceramics_panel.porcelain.note.amount,釉の量は、焼いた素地の質量の 1〜12 % です。
 saved_text.ceramics.glass_melt,ガラスの溶融（{temperature} ℃、{minutes} 分）
 saved_text.ceramics.glass_form,成形（{temperature} ℃）
 saved_text.ceramics.glass_anneal,徐冷（{temperature} ℃、{minutes} 分）
@@ -2952,8 +2855,6 @@ works.kiln.heat_short,窯の熱が足りず、生産が落ちています。
 works.glass.regenerative_ok,改造する
 location_study.kiln.unestimated_glass,ガラスの費用は、砂・石灰石・燃料を分析するまで見積もれません。
 location_study.kiln.unestimated_lime,石灰の費用は、石灰石を分析するまで見積もれません。
-location_study.kiln.quartz_note,砂と石灰石は、調査で測った主な成分のほかを石英として計算しています。ソーダ灰は都市の基準の値段で数えています。
-location_study.kiln.quartz_note_lime,石灰石は、調査で測った主な成分のほかを石英として計算しています。
 location_study.build_details.glass_button,この場所にガラス工房を建てる
 location_study.build_details.lime_button,この場所に石灰窯を建てる
 fertilizer_panel.title,酸と肥料の実験
@@ -3046,10 +2947,6 @@ fertilizer_panel.refusal.reading_overflow,天秤の読みから求めたリン�
 fertilizer_panel.refusal.unsupported,この台では扱えない成分が含まれています。
 fertilizer_panel.refusal.occupied,すでに試料が入っている容器には移せません。
 fertilizer_panel.refusal.input,値を確かめてください。
-fertilizer_panel.note.hcl,塩酸の吸収は、水の量・冷やし方・接触の強さから計算しています。濃い塩酸の気液平衡は、利用条件の確かなデータがそろうまで上限で計算しています（暫定）。
-fertilizer_panel.note.superphosphate,過リン酸石灰の熟成は、出典の範囲の上限で計算しています。
-fertilizer_panel.note.ammonium_sulfate,硫安の結晶の出方は、溶けやすさの値から計算しています。
-fertilizer_panel.note.analysis,リンの量は、強熱した Mg₂P₂O₇ の重さから計算しています。
 fertilizer_panel.predict,予測する可給態の P₂O₅ %s %%
 saved_text.fertilizer.hcl_generate,塩化水素の発生（{temperature} ℃）
 saved_text.fertilizer.hcl_absorb,塩酸の吸収
@@ -3131,12 +3028,6 @@ soap_panel.refusal.time,この時間は扱える範囲の外です。
 soap_panel.refusal.unsupported,この材料の成分は、石けんの計算で扱えません。
 soap_panel.refusal.occupied,この器具は使用中です。
 soap_panel.refusal.unknown_method,この分析の方法は扱えません。
-soap_panel.note.saponify,けん化は、最後まで進んだ上限として計算しています。速さは数えていません。
-soap_panel.note.causticize,苛性化は平衡で計算しています（15〜100 ℃）。
-soap_panel.note.salt_out,塩析の分かれ方は暫定の計算です。
-soap_panel.note.hardness,硬水で沈む石けんの量は、化学量論の上限です。
-soap_panel.note.clark,Clark の石けん液は、Clark（1847）の表から検定しています。
-soap_panel.note.fats,油脂の組成は、USDA FoodData Central（CC0）の代表の食品から取っています。
 soap_panel.predict_sv,予測するけん化価 %s mg KOH/g
 soap_panel.instrument.burette,ビュレット
 soap_panel.instrument.titration_sample,試料
@@ -3172,7 +3063,6 @@ works.soap.mud_line,泥とかす %s t/仕込み
 works.soap.hardness_loss,水の硬さで失われる石けん %s kg/仕込み
 works.soap.next_end,次の仕込みの終わり：%d 日
 works.soap.in_batch,仕込みの途中です。
-works.soap.note_heat,熱の収支と釜の放熱は暫定です（反応熱は未評価）。
 works.soap.note_glycerin,廃液のグリセリンは回収せず、川へ出しています。
 works.soap.dispose,泥とかすを処分する（%s 銀）
 works.result.mud_disposed,泥とかすを処分しました（%s 銀）。
@@ -3203,10 +3093,9 @@ works.feed.notice_set,%s の買い付けを、毎日 %s t にしました。
 works.feed.notice_stopped,%s の買い付けを止めました。
 works.feed.notice_short,%s が足りず、今日は %s t だけ買いました。
 location_study.build_controls.soap,石けん
-location_study.build_ui.notice_soap,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 石けん 1 t あたり
+location_study.build_ui.notice_soap,費用：石けん 1 t あたり
 location_study.soap.unestimated_water,石けんの費用は、工場の地点の水を分析するまで見積もれません。
 location_study.soap.hardness_line,工場の水の硬さ %s mg/L
-location_study.soap.feedstock_note,獣脂とヤシ油は市場の値段、ソーダ灰は都市の基準の値段で数えています。
 location_study.build_details.soap_button,この場所に石けん工場を建てる
 regional_inventory.species.glycerol,グリセロール（C₃H₈O₃）
 elec_panel.title,電気の実験
@@ -3258,7 +3147,6 @@ elec_panel.input.current,電流 %s A
 elec_panel.wiring.series,直列
 elec_panel.wiring.parallel,並列
 elec_panel.source.supply,電源
-elec_panel.note.power_supply,電源は、決めた電流を流し続ける装置として計算しています。発電機と配線は、のちの研究で扱います。
 elec_panel.note.uncalibrated_meters,電圧計と電流計は、校正するまで少しずれた値を示します。
 elec_panel.reading.voltage,電圧 %s V
 elec_panel.reading.current,電流 %s A
@@ -3300,9 +3188,6 @@ elec_panel.refusal.current_limit,この電流は、器具の扱える範囲を�
 elec_panel.refusal.occupied_or_collector,この器具は使用中です。
 elec_panel.refusal.invalid_setting,設定を確かめてください。
 elec_panel.refusal.unknown_mode,この方法は扱えません。
-elec_panel.note.exchange_current,電極の反応の速さ（交換電流密度）は、出典が見つかるまでの暫定の値です。
-elec_panel.note.viscosity,濃い硫酸銅・硫酸亜鉛の液の粘りは近似です。
-elec_panel.note.heat_capacity,液と気体の熱容量は、温度の範囲で一定として計算しています。
 elec_panel.predict_emf,予測する起電力 %s V
 elec_panel.result_group,%s（第 %d 日）
 elec_panel.prepare_solvent,溶かす水
@@ -3324,11 +3209,10 @@ works.ovens.dispose_liquor,アンモニア水を処分する（%s 銀）
 works.result.disposed_tar,タールを処分しました（%s 銀）。
 works.result.disposed_liquor,アンモニア水を処分しました（%s 銀）。
 works.ovens.scrubber_button,ガスの洗浄塔を付ける（建設費 %s 銀）
-works.ovens.scrubber_confirm,ガスの洗浄塔を付けます。建設費 %s 銀。よろしいですか？
+works.ovens.scrubber_confirm,ガスの洗浄塔を付けます。建設費 %s 銀。
 works.ovens.scrubber_ok,付ける
 works.result.scrubber,ガスの洗浄塔を付けました（%s 銀）。
 works.ovens.scrubber_nh3,ガスから回収したアンモニア %s kg/日
-works.ovens.scrubber_note,洗浄塔の回収率は暫定の値です。
 works.name.ammonium_sulfate_works,硫安工場
 works.ammonium_sulfate.rate,1 日に処理するアンモニア水 %s t
 works.ammonium_sulfate.output,硫安 %s t/日
@@ -3339,13 +3223,12 @@ works.ammonium_sulfate.mother_liquor,飽和槽の母液 %s t
 works.ammonium_sulfate.effluent,川へ出す廃液 %s t/日
 works.ammonium_sulfate.quicklime,生石灰 %s t/日（固定のアンモニアを追い出す分）
 works.reason.no_ammonia_liquor,倉庫にアンモニア水がないため、止まっています。
-works.ammonium_sulfate.note_heat,アンモニアを追い出す蒸気の燃料は、熱の収支から出しています。
 works.item.ammonium_sulfate,肥料（硫安）
 works.item.hydrochloric_acid,塩酸
 RUST_PLANET_CARGO_AMMONIUM_SULFATE,肥料（硫安）
 RUST_PLANET_CARGO_HYDROCHLORIC_ACID,塩酸
 factory_operation.hcl_absorber.button,塩酸の吸収塔を付ける（建設費 %s 銀）
-factory_operation.hcl_absorber.confirm,塩酸の吸収塔を付けます。建設費 %s 銀。よろしいですか？
+factory_operation.hcl_absorber.confirm,塩酸の吸収塔を付けます。建設費 %s 銀。
 factory_operation.hcl_absorber.ok,付ける
 factory_operation.hcl_absorber.attached,塩酸の吸収塔を付けました（%s 銀）。
 factory_operation.hcl_absorber.water_rate,吸収塔の水 %s t/日
@@ -3353,17 +3236,14 @@ factory_operation.hcl_absorber.out_of_range,吸収塔の水は 0〜%s t/日 に�
 factory_operation.hcl_absorber.recovered,回収した塩酸 %s t/日（濃さ %s %%）
 factory_operation.hcl_absorber.emitted,大気へ出る塩化水素 %s kg/日（回収率 %s %%）
 factory_operation.hcl_absorber.emitted_unequipped,大気へ出る塩化水素 %s kg/日
-factory_operation.hcl_absorber.note,吸収塔の回収率は、水の量・冷やし方・接触の強さから計算しています。濃い塩酸の気液平衡は暫定です。
 location_study.build_controls.superphosphate,過リン酸石灰
 location_study.build_controls.ammonium_sulfate,硫安
-location_study.build_ui.notice_superphosphate,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 過リン酸石灰 1 t あたり
-location_study.build_ui.notice_ammonium_sulfate,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 硫安 1 t あたり
+location_study.build_ui.notice_superphosphate,費用：過リン酸石灰 1 t あたり
+location_study.build_ui.notice_ammonium_sulfate,費用：硫安 1 t あたり
 location_study.superphosphate.unestimated,過リン酸石灰の費用は、リン酸の原料を分析するまで見積もれません。
 location_study.ammonium_sulfate.unestimated_liquor,硫安の費用は、アンモニア水を分析するまで見積もれません。
 location_study.ammonium_sulfate.no_coke_ovens,この地域にコークス炉がないため、硫安の費用は見積もれません。
-location_study.superphosphate.note,リン鉱石と骨灰は市場の値段、硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
-location_study.ammonium_sulfate.note,硫酸は、この工場の 1 日の量を都市の市場で買ったときの平均の値段で数えています。
-location_study.fertilizer.pilot_scale_note,見積りは、試験工場の大きさ（1 日 %s t）で数えています。
+location_study.fertilizer.pilot_scale_note,1 日 %s t の大きさで見積もっています。
 location_study.build_details.superphosphate_button,この場所に過リン酸石灰工場を建てる
 location_study.build_details.ammonium_sulfate_button,この場所に硫安工場を建てる
 works.name.power_house,動力所
@@ -3410,14 +3290,13 @@ works.elec.reason.no_chamber,さらし粉の室がないため、通電を止め
 works.elec.replace_button,陽極を取り替える（%s 銀）
 works.elec.replaced,陽極を取り替えました（%s 銀）。
 works.chamber.attach_button,さらし粉の室を付ける（建設費 %s 銀）
-works.chamber.confirm,さらし粉の室を付けます。建設費 %s 銀。よろしいですか？
+works.chamber.confirm,さらし粉の室を付けます。建設費 %s 銀。
 works.chamber.ok,付ける
 works.chamber.attached,さらし粉の室を付けました（%s 銀）。
 works.chamber.floor,室の床 %s m²
 works.chamber.chlorine_line,室に吸わせた塩素 %s t/日
 works.chamber.quicklime_line,生石灰 %s t/日
 works.elec.note_hydrogen,水素は大気へ出しています。
-works.elec.note_voltage,槽の電圧は史料より低く出ます。
 works.soap.caustic_line,苛性ソーダ（倉庫から） %s t/仕込み
 works.soap.note_caustic,倉庫に苛性ソーダがあれば、ソーダ灰を苛性化する代わりに使います。
 works.soap.confirm_remove_loss,釜の中身と回収中の食塩は失われます。
@@ -3428,7 +3307,7 @@ location_study.build_controls.caustic_soda,苛性ソーダ（食塩の電気分�
 location_study.build_controls.power,動力
 location_study.build_controls.power_steam,蒸気
 location_study.build_controls.power_water,水車
-location_study.build_ui.notice_caustic,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 苛性ソーダ 1 t あたり
+location_study.build_ui.notice_caustic,費用：苛性ソーダ 1 t あたり
 location_study.caustic.note_history,史料の電力（苛性 1 t に 3.3〜3.8 MWh）で計算した場合も並べています。
 location_study.caustic.history_line,史料の電力の場合 %s〜%s 銀/t
 location_study.caustic.unestimated,苛性ソーダの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
@@ -3456,7 +3335,7 @@ RUST_PLANET_CARGO_CRUDE_ANTHRACENE,粗アントラセン（40 %）
 RUST_PLANET_CARGO_ALIZARIN_PASTE,アリザリンのペースト（20 %）
 works.market_item.glycerin,グリセリン
 works.glycerin.attach_button,グリセリンの回収を付ける（建設費 %s 銀）
-works.glycerin.confirm,グリセリンの回収を付けます。建設費 %s 銀。よろしいですか？
+works.glycerin.confirm,グリセリンの回収を付けます。建設費 %s 銀。
 works.glycerin.ok,付ける
 works.glycerin.attached,グリセリンの回収を付けました（%s 銀）。
 works.glycerin.crude_line,粗グリセリン %s kg/仕込み（純分 %s %%）
@@ -3533,11 +3412,7 @@ organic_panel.refusal.strength_edge,比重の読みが表の端にあり、濃�
 organic_panel.refusal.nothing_to_see,この容器には見るものがありません。
 organic_panel.refusal.occupied,この器具は使用中です。
 organic_panel.refusal.input,入力を確かめてください。
-organic_panel.note.aggregate,タールの分留は、測ったことのあるタールの留分の量からの集約です（多くの成分の平衡は計算していません）。
-organic_panel.note.measured_cuts,タールの区切りは、測ったことのある温度だけ選べます。
-organic_panel.note.tar_heat,タールの比熱と蒸発熱は暫定の値です。
-organic_panel.note.vle,エタノールと水の平衡は、Rayleigh（1902）の測定の間をつないで計算しています。
-organic_panel.note.column_stages,分留塔の段数は暫定の値です。
+organic_panel.note.measured_cuts,区切りの温度は、測定のある値から選びます。
 organic_panel.predict_stages,予測する理論段 %s 段
 research_notebook.prediction_dialog.theoretical_stages,段数 / 段
 notebook_graph.units.theoretical_stages,段
@@ -3583,7 +3458,6 @@ salt_panel.input.current,電流 %s A
 salt_panel.input.hours,時間 %s 時間
 salt_panel.input.temperature,温度 %d ℃
 salt_panel.vent_hydrogen,水素は外へ出す
-salt_panel.note.partition,仕切りは素焼きの板です。計算は工場のセメントの隔膜の値を使っています。
 salt_panel.analyse_gas,ガスを調べる
 salt_panel.titrate,陰極の側の液を滴定する
 salt_panel.absorb,塩素を消石灰に吸わせる
@@ -3649,9 +3523,6 @@ salt_panel.refusal.sample_measure,試料の量が分析の範囲の外です。
 salt_panel.refusal.sludge_in_sample,試料に泥が混じっていて分析できません。
 salt_panel.refusal.time,時間が扱える範囲の外です。
 salt_panel.refusal.unsolved,計算が収まりませんでした。条件を変えてください。
-salt_panel.note.kinetics,電極の反応の速さは暫定の値です。
-salt_panel.note.conductivity,濃い液の伝導度は International Critical Tables（1929）の表から、活量は Pitzer の式から計算しています。
-salt_panel.note.voltage,槽の電圧は史料より低く出ます（母線・気泡・接点の抵抗を数えていません）。
 salt_panel.predict_efficiency,予測する電流効率 %s %%
 saved_text.salt.electrolysis,食塩の電気分解（{anode}の陽極）
 saved_text.salt.gas,ガスの分析
@@ -3775,7 +3646,7 @@ dyeing_panel.statement.fast_to_boiling_alkali,煮たアルカリに強い
 dyeing_panel.statement.none,史料に記述なし
 dyeing_panel.statement.other_conditions,史料の条件と違うため、記述はありません。
 dyeing_panel.result.fastness,%s：%s（%s）
-dyeing_panel.note.test_result,試験の結果は史料の記述です。この実験で測った値ではありません。
+dyeing_panel.note.test_result,試験の結果は史料の記述です。
 dyeing_panel.reference.title,参照の色（論文の条件）
 dyeing_panel.reference.lab,L* %s　a* %s　b* %s
 dyeing_panel.reference.lch,L* %s　C* %s　h %s
@@ -3820,9 +3691,6 @@ dyeing_panel.refusal.tested,試験に使った布は、ほかの工程に使え�
 dyeing_panel.refusal.occupied,この器具は使用中です。
 dyeing_panel.refusal.nothing_to_see,見るものがありません。
 dyeing_panel.refusal.input,入力を確かめてください。
-dyeing_panel.note.historical,布の色と堅牢度は史料の記述です。
-dyeing_panel.note.reference,参照の色は、論文の条件で測った値です（この実験の値ではありません）。
-dyeing_panel.note.uptake,色素が布に付く割合は暫定の値です。
 saved_text.dyeing.dye,染色（{fibre}・{mordant}・{dyestuff}）
 saved_text.dyeing.test,堅牢度の試験（{tests}）
 saved_text.dyeing.rationale_dye,染色
@@ -3933,10 +3801,7 @@ hp_panel.refusal.sample_measure,試料の量が分析の範囲の外です。
 hp_panel.refusal.acid_measure,酸の量が範囲の外です。
 hp_panel.refusal.acid_short,受ける酸が足りません。
 hp_panel.refusal.ammonia_in_sample,試料にアンモニアが入っているため、この分析はできません。
-hp_panel.note.equilibrium,平衡は、理想気体に実在気体の補正（Peng–Robinson）をかけて計算しています。
-hp_panel.note.rate,反応の速さは、2 点で較正した暫定の式です。300 atm では実測より高めに出ます。
-hp_panel.note.residual,冷やした後のガスに残るアンモニアは、実測より多めに出ます。
-hp_panel.note.extrapolated,20〜300 atm の外の速さは外挿です。
+hp_panel.note.extrapolated,20〜300 atm の外では、速さの確かさが下がります。
 hp_panel.predict_ammonia,予測するアンモニア %s %%（出口のガス）
 hp_panel.tab.coal,石炭のガス
 hp_panel.op.generate,ガスをつくる
@@ -4001,8 +3866,6 @@ hp_panel.refusal.shift_overheats,この条件では触媒の層が熱くなり�
 hp_panel.refusal.copper_liquor_short,銅の液が足りません。
 hp_panel.refusal.carbon_monoxide,CO が 0.02 % を超えるガスでの合成は、測定がないため扱えません。
 hp_panel.note.coal_toxic,水性ガスと発生炉ガスの CO は有毒で、燃えやすいです。
-hp_panel.note.coal_generator,炉のガスの組成は史料の値に固定しています（炉の平衡は計算していません）。
-hp_panel.note.coal_poison,触媒の被毒の強さは、水の測定からの類推（暫定）で、史料の記述より敏感です。
 hp_panel.predict_monoxide,予測する CO %s %%
 saved_text.hp.synthesis,アンモニアの合成（{pressure} atm・{temperature} ℃）
 saved_text.hp.titrate,アンモニアの滴定
@@ -4068,7 +3931,7 @@ pet.pit.bed,%s：東 %s km・南 %s km
 pet.pit.build,採掘場を建てる
 pet.pit.quote,採掘場の建設 %s 銀、%d 人（1 日 %s 銀）
 pet.pit.output,掘った累計 %s t、置き場 %s t
-pet.confirm.remove,撤去します。タンクの油と置き場の岩は残り、建設費は戻りません。よろしいですか？
+pet.confirm.remove,撤去します。タンクの油と置き場の岩は残り、建設費は戻りません。
 pet.report.signs,油の兆しが見られる。
 pet.panel.note,地下の様子は、調査と試掘で分かったことだけを出しています。背斜の深さは推定です。
 pet.map.legend,∩ 背斜（推定）　≡ 露頭　⊙ 試掘の穴　⊕ 油井　▣ 採掘場（頁岩・燭炭）
@@ -4095,8 +3958,6 @@ works.ammonia.reason.no_power,動力所の直流がないため、止まって�
 works.ammonia.reason.catalyst,触媒を入れ替えてください。
 works.ammonia.replace_button,触媒を入れ替える（%s 銀）
 works.ammonia.replaced,触媒を入れ替えました（%s 銀）。
-works.ammonia.note_nitrogen,窒素は水素の一部を空気で燃やしてつくっています。
-works.ammonia.note_vessel,高圧の容器の寿命と点検の費用は暫定の値です。
 works.ammonia.source,水素の出どころ
 works.ammonia.source.electrolysis,食塩電解
 works.ammonia.source.coal,石炭の合成ガス
@@ -4113,7 +3974,7 @@ regional_inventory.ammonia_market.note_buyers,アンモニアの買い手は少�
 works.reason.no_liquid_ammonia,倉庫に液体アンモニアがないため、止まっています。
 regional_inventory.ammonia_makeup,アンモニアの補給（倉庫から %s kg・商人から %s kg）
 location_study.build_controls.ammonia_synthesis,アンモニア（合成）
-location_study.build_ui.notice_ammonia_synthesis,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アンモニア 1 t あたり
+location_study.build_ui.notice_ammonia_synthesis,費用：アンモニア 1 t あたり
 location_study.ammonia_synthesis.dc_line,直流 %s MWh（アンモニア 1 t あたり）
 location_study.ammonia_synthesis.unestimated,アンモニアの費用は、食塩と石炭（水車なら川）を調べるまで見積もれません。
 location_study.build_details.ammonia_synthesis_button,この場所にアンモニア合成工場を建てる
@@ -4126,7 +3987,6 @@ location_study.build_controls.dyestuff,染料（合成アリザリン）
 location_study.dyestuff.per_kg,アリザリン 1 kg あたり（色素）
 location_study.dyestuff.build,この場所にアリザリン工場を建てる
 location_study.dyestuff.unestimated,アリザリンの費用は、タールの出どころ（コークス炉）がないため見積もれません。
-location_study.dyestuff.note_crude,粗アントラセンは、タール蒸留所からの運賃を含めています。
 location_study.dyestuff.total,%s 銀/kg
 location_study.dyestuff.flow,"%s  %s kg/kg
   %.2f km・%s 銀/kg"
@@ -4205,8 +4065,7 @@ rubber_panel.refusal.sample_range,試料の量が範囲の外です。
 rubber_panel.refusal.same_container,同じ容器は選べません。
 rubber_panel.refusal.container_busy,この容器は使用中です。
 rubber_panel.refusal.mix_rubber,ゴムのかたまりは注ぎ足せません。先に切り分けてください。
-rubber_panel.note.cure,加硫は、史料（Weber 1902）に測定のある条件だけを選べます。
-rubber_panel.note.trial,膨れと伸びは観察の段階で、数値ではありません。
+rubber_panel.note.cure,加硫の条件は、測定のある組み合わせから選びます。
 rubber_panel.note.assay,結合硫黄の読みは、抽出に残るたんぱく質のぶん少なめに出ます。
 rubber_panel.predict_sulphur,予測する結合硫黄 %s %%
 saved_text.rubber.cure,加硫（{temperature} ℃・{minutes} 分）
@@ -4365,11 +4224,7 @@ petroleum_lab.refusal.amount,量が範囲の外です。
 petroleum_lab.refusal.bench,この実験台には送れません。
 petroleum_lab.note.flammable,ナフサと乾留のガスは、とても燃えやすいです。
 petroleum_lab.note.cuts,隣の区切りを 1 つの受け器にまとめると、混ざった留分になります。途中で止めた分は釜に残り、あとで続けられます。
-petroleum_lab.note.aggregate,蒸留は、史料の留分の表からの集約です（成分ごとの平衡は計算していません）。区切りは表の節だけ選べます。
-petroleum_lab.note.analogy,一部の油の酸の泥の割合と、燭炭の油の留分は、ほかの油の表からの類推（暫定）です。
-petroleum_lab.note.acid_limit,硫酸の濃さの下限（74 %）は暫定の値です（史料の酸は約 93 % だけです）。
-petroleum_lab.note.fire_test,燃焼点は、測定のある灯油だけ測れます（史料は °F）。
-petroleum_lab.note.retort,乾留は、史料の 1 通りのやり方（油の段 約 480 ℃、下の段 約 700 ℃、24 時間）だけです。
+petroleum_lab.note.fire_test,燃焼点を測れるのは灯油だけです。
 petroleum_lab.predict_fire,予測する燃焼点 %s ℃
 petroleum_lab.predict_gravity,予測する比重 %s
 saved_text.petroleum.distill,石油の蒸留
@@ -4406,7 +4261,6 @@ works.nitric.reason.gauze,網を入れ替えてください。
 works.nitric.replace_button,網を入れ替える（%s 銀）
 works.nitric.replaced,網を入れ替えました（%s 銀）。
 works.nitric.note_toxic,硝酸の煙と窒素の酸化物は有毒です。
-works.nitric.note_leak,工場の漏れの割合は暫定の値です。
 works.reason.no_nitre,倉庫に硝石がないため、止まっています。
 works.item.nitre,硝石
 works.item.nitric_acid,硝酸
@@ -4446,7 +4300,7 @@ works.rubber.description,輸入の生ゴムを洗って硫黄と練り、加硫�
 works.rubber.rate,1 日に使う生ゴム %s kg（洗う前）
 works.rubber.cure,加硫の条件
 works.rubber.cure_item,硫黄 %s 部・%d ℃・%d 分
-works.rubber.note_cures,加硫の条件は、史料に測定のある組み合わせだけ選べます。
+works.rubber.note_cures,加硫の条件は、測定のある組み合わせから選びます。
 works.rubber.off_standard_cure,この加硫の条件では加硫係数が 2〜4 の外になるため、規格外のゴムになります。
 works.rubber.crude_line,生ゴム %s kg/日（洗う前）
 works.rubber.sulphur_line,硫黄 %s kg/日
@@ -4460,9 +4314,6 @@ works.rubber.vulcanisation_line,結合硫黄 %s %%・加硫係数 %s
 works.rubber.materials_line,布と配合剤 %s 銀/日
 works.rubber.reason.no_crude_rubber,倉庫に生ゴムがないため、止まっています。
 works.rubber.reason.no_sulfur_road,硫黄を運ぶ道がないため、止まっています。
-works.rubber.note_fuel,燃料と処理量は、加硫の条件によらない値です（簡略化）。
-works.rubber.note_materials,布と配合剤は、費用だけを数えています。
-works.rubber.note_provisional,洗いの減りと、工場の人数・建設費は暫定の値です。
 works.item.crude_rubber,生ゴム（洗う前）
 works.item.skim_milk,脱脂乳
 works.item.rubber_goods,ゴム製品
@@ -4470,14 +4321,11 @@ works.item.ebonite,エボナイト
 works.item.off_standard_rubber,規格外のゴム
 works.feed.crude_rubber_row,生ゴム（洗う前）（港への到着 %s t/年まで）
 regional_inventory.rubber_goods_market.incumbents_title,在来の生産者（ゴム製品）
-regional_inventory.rubber_goods_market.note_incumbents,ゴム製品の在来の品は、革と油引きの布です。
 regional_inventory.ebonite_market.incumbents_title,在来の生産者（エボナイト）
-regional_inventory.ebonite_market.note_incumbents,エボナイトの在来の品は、角・骨・木の細工です。
 location_study.build_controls.rubber_goods,ゴム製品（ゴム工場）
 location_study.build_details.rubber_button,この場所にゴム工場を建てる
 location_study.rubber.per_t,ゴム製品 1 t あたり
 location_study.rubber.unestimated_port,ゴム製品の費用は、生ゴムの港からの道がないため見積もれません。
-location_study.rubber.note,生ゴムは港の地域から運び、重さでは石炭がいちばん多い原料です。
 location_study.rubber.unestimated_coal,ゴム製品の費用は、燃料の石炭を調べるまで見積もれません。
 works.refinery.source_tank,油井のタンク（%s）
 works.refinery.source_retort_oil,倉庫の乾留の粗油
@@ -4527,8 +4375,6 @@ works.retort.water_line,水 %s t/日
 works.retort.reason.no_rock,採掘場に岩がないため、止まっています。
 works.petroleum.note_fire,ナフサと灯油はとても燃えやすいです。
 works.petroleum.note_cracked_standard,分解した灯油の燃焼点は基準ちょうどなので、ナフサを混ぜると売れなくなります。
-works.petroleum.note_cracked_price,分解した灯油は、同じ値段で売れるものとして数えています（質の違いは数えていません）。
-works.petroleum.note_provisional,酸の泥から取り戻す酸の割合と、乾留工場の規模と費用は暫定の値です。
 works.item.lamp_oil,灯油
 works.item.paraffin_wax,パラフィン蝋
 works.item.naphtha,ナフサ
@@ -4585,11 +4431,7 @@ works.tar_distillery.reason.no_tar,倉庫にタールがないため、止まっ
 works.alizarin.reason.no_crude_anthracene,倉庫に粗アントラセンがないため、止まっています。
 works.alizarin.reason.no_reagent_funds,薬品を買う資金が足りないため、止まっています。
 works.alizarin.reason.no_reagent_road,商人の薬品を運ぶ道がないため、止まっています。
-works.tar_distillery.note_aggregate,タールの蒸留は、測ったことのあるタールの留分からの集約です。
-works.alizarin.note_recipe,配合と収率は史料の工場の値です。
-works.alizarin.note_prices,発煙硫酸と薬品の値段は暫定の値です。
 works.alizarin.note_toxic,重クロム酸塩とクロムの廃液は有毒です。
-works.dyestuff.note_provisional,工場の人数・建設費・熱・水は暫定の値です。
 works.error.tar_distillery_range,タールの量が扱える範囲の外です（0.1〜200 t/日）。
 works.error.alizarin_range,アリザリンの量が扱える範囲の外です（0.5〜200 kg/日）。
 works.error.no_alizarin_paste,倉庫にアリザリンのペーストがありません。
@@ -4603,17 +4445,16 @@ regional_inventory.lamp_oil_market.incumbents_title,在来の生産者（灯り�
 regional_inventory.paraffin_wax_market.incumbents_title,在来の生産者（パラフィン蝋）
 regional_inventory.naphtha_market.incumbents_title,在来の生産者（ナフサ）
 regional_inventory.lamp_oil_market.note_standard,灯りの油は、燃焼点が 43.3 ℃ 以上の灯油だけを買います。
-regional_inventory.lamp_oil_market.note_unmeasured,燃焼点の測定がない灯油は、ナフサの混じる割合で判定します（暫定）。
+regional_inventory.lamp_oil_market.note_unmeasured,燃焼点を測っていない灯油は、ナフサの割合で判定します。
 location_study.build_controls.petroleum_lamp_oil,灯りの油（製油所）
 location_study.build_controls.petroleum_lamp_oil_cracking,灯りの油（製油所・分解）
 location_study.build_controls.petroleum_shale_oil,乾留の粗油（頁岩）
-location_study.build_ui.notice_lamp_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 灯油 1 t あたり
-location_study.build_ui.notice_shale_oil,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗油 1 t あたり
-location_study.build_ui.notice_rubber,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ ゴム製品 1 t あたり
-location_study.build_ui.notice_nitric,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 硝酸 1 t あたり（純分）
-location_study.build_ui.notice_dyestuff,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アリザリン 1 kg あたり（色素）
+location_study.build_ui.notice_lamp_oil,費用：灯油 1 t あたり
+location_study.build_ui.notice_shale_oil,費用：粗油 1 t あたり
+location_study.build_ui.notice_rubber,費用：ゴム製品 1 t あたり
+location_study.build_ui.notice_nitric,費用：硝酸 1 t あたり（純分）
+location_study.build_ui.notice_dyestuff,費用：アリザリン 1 kg あたり（色素）
 location_study.petroleum.per_t_lamp_oil,灯油 1 t あたり
-location_study.petroleum.note_other_regions,ほかの地域の原油は、地域の間の運賃を含めています。
 location_study.petroleum.transit_days,ほかの地域から運ぶ日数 %d 日
 location_study.petroleum.per_t_shale_oil,粗油 1 t あたり
 location_study.build_details.refinery_button,この場所に製油所を建てる
@@ -4701,9 +4542,7 @@ nitric_panel.refusal.sample_measure,試料の量が範囲の外です。
 nitric_panel.refusal.not_nitric_acid,硝酸を選んでください。
 nitric_panel.refusal.sample_too_small,浮ばかりで測るには、液が 100 mL 以上要ります。注いで溜めてください。
 nitric_panel.note.toxic,硝酸の煙と窒素の酸化物は有毒です。
-nitric_panel.note.retort,レトルトの 2 段目の進み方と硝酸の分解は暫定の値です。
 nitric_panel.note.gauze,網の温度は熱の収支から決まります。
-nitric_panel.note.ict,硝酸の分圧と比重は ICT（1928）の表から計算しています。
 nitric_panel.predict,予測する硝酸 %s %%
 saved_text.nitric.retort,硝酸の蒸留（{temperature} ℃）
 saved_text.nitric.oxidation,アンモニアの酸化
@@ -4742,15 +4581,13 @@ works.safety.no,なし
 works.safety.lightning_button,避雷針を付ける（%s 銀）
 works.safety.mound_button,土堤を築く（%s 銀）
 works.safety.bund_button,防油堤を築く（%s 銀）
-works.safety.confirm,%s。費用は %s 銀です。よろしいですか。
+works.safety.confirm,%s。費用は %s 銀です。
 works.safety.action_lightning,避雷針を付けます
 works.safety.action_mound,土堤を築きます
 works.safety.action_bund,防油堤を築きます
 works.safety.result_lightning,避雷針を付けました（%s 銀）。
 works.safety.result_mound,土堤を築きました（%s 銀）。
 works.safety.result_bund,防油堤を築きました（%s 銀）。
-works.powder_magazine.note_trade,火薬の製造や配合は扱いません。市販の火薬を買って保管する仕組みです。
-works.powder_magazine.note_probability,事故の起こる確率はゲーム上の設定値で、現実の予測ではありません。
 works.item.black_powder,黒色火薬
 works.item.dynamite,ダイナマイト
 works.feed.black_powder_row,黒色火薬（都市の商人から買う）
@@ -4815,7 +4652,6 @@ works.item.oxygen,酸素
 works.item.ethylene_fraction,エチレン留分
 location_study.build_controls.ammonia_coke_oven,アンモニア（コークス炉ガス）
 location_study.ammonia_coke_oven.unestimated,アンモニアの費用は、同じ地点のコークス炉がないため見積もれません。
-location_study.ammonia_coke_oven.note_separation_power,空気の分離の動力は、動力所の燃料で数えています。
 works.ammonia.reason.no_coke_oven_gas,コークス炉ガスがないため、止まっています。
 hp_panel.tab.air,空気の分離
 hp_panel.tab.coke,コークス炉ガス
@@ -4896,8 +4732,6 @@ hp_panel.refusal.hydrogen_sulfide,ガスに硫化水素が残っているため�
 hp_panel.refusal.ammonia_left,ガスにアンモニアが残っているため、低温で分けられません。
 hp_panel.note.air_cold,液体の空気と酸素はとても冷たく、油と触れると燃えやすくなります。
 hp_panel.note.coke_toxic,コークス炉ガスの一酸化炭素は有毒で、燃えやすいです。
-hp_panel.note.coke_equilibrium,水素と窒素・メタン・一酸化炭素の平衡は、測定がないため暫定の計算です。
-hp_panel.note.air_provisional,熱の漏れと複塔の下塔の圧力は、史料の読み方による暫定の値です。
 hp_panel.predict_oxygen,予測する酸素の純度 %s %%
 hp_panel.predict_nitrogen,予測する窒素の純度 %s %%
 hp_panel.predict_hydrogen,予測する水素の純度 %s %%
@@ -4989,7 +4823,6 @@ resin_panel.refusal.short,材料が足りません。
 resin_panel.refusal.input,入力を確かめてください。
 resin_panel.note.toxic,フェノールとホルムアルデヒドは有毒です。
 resin_panel.note.density,木粉を入れない樹脂の比重は、史料に測定がありません。
-resin_panel.note.conifer,針葉樹の乾留の収率は、史料からの推算（暫定）です。
 resin_panel.note.casein,カゼインの硬化には、ホルマリンに長く浸す必要があります。
 resin_panel.method.distill,木の乾留
 resin_panel.method.oxidize,メタノールの酸化
@@ -5074,9 +4907,7 @@ works.item.phenol,フェノール
 works.item.phenolic_resin,熱硬化性樹脂の製品
 works.item.casein_plastic,カゼイン樹脂の製品
 regional_inventory.phenolic_resin_market.incumbents_title,在来の生産者（熱硬化性樹脂の製品）
-regional_inventory.phenolic_resin_market.note_incumbents,在来の品は、角・磁器・硬いゴムの細工です。
 regional_inventory.casein_plastic_market.incumbents_title,在来の生産者（カゼイン樹脂の製品）
-regional_inventory.casein_plastic_market.note_incumbents,在来の品は、角・貝・骨の細工です。
 regional_inventory.milk.title,乳の注文
 regional_inventory.milk.order,1 日の注文 %s kg
 regional_inventory.milk.price,値段 %s 銀/kg
@@ -5105,9 +4936,9 @@ location_study.resin.unestimated_wood,メタノールの費用は、木を調べ
 location_study.resin.unestimated_tar,フェノールの費用は、同じ地域にタール蒸留所がないため見積もれません。
 location_study.resin.unestimated_formalin,カゼイン樹脂の費用は、同じ地域にホルマリン工場がないため見積もれません。
 location_study.resin.unestimated_milk,カゼイン樹脂の費用は、乳の供給がないため見積もれません。
-location_study.build_ui.notice_resin_methanol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ メタノール 1 t あたり
-location_study.build_ui.notice_resin_phenol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ フェノール 1 t あたり
-location_study.build_ui.notice_resin_casein,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ カゼイン樹脂 1 t あたり
+location_study.build_ui.notice_resin_methanol,費用：メタノール 1 t あたり
+location_study.build_ui.notice_resin_phenol,費用：フェノール 1 t あたり
+location_study.build_ui.notice_resin_casein,費用：カゼイン樹脂 1 t あたり
 ferm_panel.title,発酵と糖の実験
 ferm_panel.name.grain,穂実
 ferm_panel.name.malt,芽出し穂実
@@ -5292,11 +5123,8 @@ works.item.pressed_yeast,圧搾した醸し菌
 works.item.chalk,チョーク
 regional_inventory.crop.title,作物の注文
 regional_inventory.ethanol_market.incumbents_title,在来の生産者（エタノール）
-regional_inventory.ethanol_market.note_incumbents,在来の品は、従来の蒸留酒から引く酒気です。
 regional_inventory.acetic_acid_market.incumbents_title,在来の生産者（酢酸）
-regional_inventory.acetic_acid_market.note_incumbents,在来の品は、木酢酸と醸造酢です。
 regional_inventory.pressed_yeast_market.incumbents_title,在来の生産者（圧搾した醸し菌）
-regional_inventory.pressed_yeast_market.note_incumbents,在来の品は、醸造所から分けてもらう種菌です。
 planet.notice.incident_distillery,第 %d 日：%s の蒸留所で火災（%s）。
 location_study.build_controls.ferm_ethanol,エタノール（蒸留所）
 location_study.build_controls.ferm_acetic,酢酸（発酵）
@@ -5306,8 +5134,8 @@ location_study.ferm.per_t_ethanol,エタノール 1 t あたり
 location_study.ferm.per_t_acetic,酢酸 1 t あたり
 location_study.ferm.unestimated_ethanol,エタノールの費用は、作物の供給がないため見積もれません。
 location_study.ferm.unestimated_acetic,酢酸の費用は、同じ地域に蒸留所がないため見積もれません。
-location_study.build_ui.notice_ferm_ethanol,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ エタノール 1 t あたり
-location_study.build_ui.notice_ferm_acetic,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 酢酸 1 t あたり
+location_study.build_ui.notice_ferm_ethanol,費用：エタノール 1 t あたり
+location_study.build_ui.notice_ferm_acetic,費用：酢酸 1 t あたり
 polymer_panel.tab.cellulose,再生セルロース
 rayon_panel.op.cook_sulfite,亜硫酸で蒸解する
 rayon_panel.op.cook_soda,ソーダで蒸解する
@@ -5447,7 +5275,6 @@ works.cellulose.row.electric,電力 %s kWh/日
 works.cellulose.row.recovery,銅の回収 %s %%・アンモニアの回収 %s %%
 works.cellulose.note_cs2,二硫化炭素は燃えやすく（引火点 −30 ℃、100 ℃ で自然に燃える）、蒸気は空気より重く、神経に毒です。
 works.cellulose.note_cupra,銅とアンモニアの回収は、回収の槽と洗いの温度で決まります。
-works.cellulose.note_provisional,工場の人数・建設費・熱・水・商人の薬品代は暫定の値です。
 works.item.unbleached_pulp,未晒しのパルプ
 works.item.dissolving_pulp,溶解用のパルプ
 works.item.carbon_disulfide,二硫化炭素
@@ -5456,9 +5283,7 @@ works.item.cellophane,セロハン
 works.market_item.rayon_fiber,再生セルロースの繊維
 works.market_item.cellophane,セロハン
 regional_inventory.rayon_fiber_market.incumbents_title,在来の生産者（再生セルロースの繊維）
-regional_inventory.rayon_fiber_market.note_incumbents,在来の品は、在来のつやのある植物の糸と、在来の光沢のある長い糸です。
 regional_inventory.cellophane_market.incumbents_title,在来の生産者（セロハン）
-regional_inventory.cellophane_market.note_incumbents,在来の品は、在来の蠟引きの紙と包みの膜です。
 planet.notice.incident_cs2_works,第 %d 日：%s の二硫化炭素工場で事故（%s）。
 planet.notice.incident_radioactive_spill,第 %d 日：%s のウラン・トリウムの工場で、放射性の液がこぼれました（%s）。
 planet.notice.incident_radioactive_dust,第 %d 日：%s のウラン・トリウムの工場で、放射性の粉じんが舞いました（%s）。
@@ -5475,7 +5300,7 @@ location_study.build_controls.cellulose_cuprammonium_plain,レーヨン（銅ア
 location_study.build_controls.cellulose_cuprammonium_vats,レーヨン（銅アンモニア・回収の槽）
 location_study.build_details.cellulose_button_viscose,この場所にビスコース工場を建てる
 location_study.build_details.cellulose_button_cuprammonium,この場所に銅アンモニア工場を建てる
-location_study.build_ui.notice_cellulose,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ レーヨン 1 t あたり
+location_study.build_ui.notice_cellulose,費用：レーヨン 1 t あたり
 location_study.cellulose.per_t,レーヨン 1 t あたり
 location_study.cellulose.unestimated_wood,レーヨンの費用は、木を調べるまで見積もれません。
 location_study.cellulose.unestimated_coal,レーヨンの費用は、燃料の石炭を調べるまで見積もれません。
@@ -5499,8 +5324,6 @@ metallurgy_panel.lead.blocked_b,PbS + PbSO₄ → 2Pb + 2SO₂ は進みませ�
 metallurgy_panel.lead.unknown_pressure,？
 metallurgy_panel.lead.recovery,鉛の回収 %s %%（分析した値から）
 metallurgy_panel.lead.silver_unknown,粗鉛の銀はまだ調べていません（灰吹き試金で調べます）。
-metallurgy_panel.lead.note_heat,炉の熱と反応の速さは計算していません。時間が足りれば平衡まで進むとして計算しています。
-metallurgy_panel.lead.note_source,平衡の圧は、Schenck と Rassbach（1907〜08）の測定によります。
 metallurgy_panel.lead.safety,鉛の蒸気と粉じん、SO₂ は体に害があります。
 metallurgy_panel.lead_assay.title,鉛の分析
 metallurgy_panel.lead_assay.description,試料を酸に溶かし、硫酸を加えて鉛を硫酸鉛として沈め、ろ過して乾かし、量ります。
@@ -5521,10 +5344,9 @@ metallurgy_panel.pattinson.description,銀を含む鉛をゆっくり冷やす�
 metallurgy_panel.pattinson.start,溶かすときの温度 %d ℃
 metallurgy_panel.pattinson.pot,冷やす先の温度 %d ℃
 metallurgy_panel.pattinson.button,冷やして結晶をすくう
-metallurgy_panel.pattinson.note_limit,銀が鉛の 2.25 % に達すると、銀と鉛がいっしょに固まるので、それより濃くはできません（Percy（1870）の記録）。
+metallurgy_panel.pattinson.note_limit,銀が鉛の 2.25 % に達すると、銀と鉛がいっしょに固まるので、それより濃くはできません。
 metallurgy_panel.pattinson.note_liquor,結晶は溶けた鉛を少し抱えたまま取り出されるので、分け方は完全ではありません。
 metallurgy_panel.silver.note_vanished,リサージや炉床に移った銀は、還元してから灰吹きすると調べられます。
-metallurgy_panel.silver.note_heat,炉の熱と、揮発で失われる銀は計算していません。
 metallurgy_panel.silver.safety,鉛の蒸気と粉じん、リサージは体に害があります。
 metallurgy_panel.record.lead_furnace,鉛の反射炉
 metallurgy_panel.record.lead_assay,鉛の分析
@@ -5574,9 +5396,7 @@ works.lead.so2,SO₂ %s kg/日（大気へ）
 works.lead.coal,石炭 %s t/日
 works.lead.coke,コークス %s t/日
 works.lead.note_silver,粗鉛の銀は、灰吹き試金で調べるまで分かりません。
-works.lead.note_heat_reverberatory,炉の熱は計算していません。燃料は操業の記録の比で使います。
-works.lead.note_heat_blast,炉の熱は計算していません。燃料は操業の記録の比で使います。
-works.lead.note_slag,スラグの範囲は、19 世紀の鉛の溶鉱炉の操業の記録によります。範囲の外の組成は計算せず、製錬しません。
+works.lead.note_slag,スラグの組成が範囲の外だと、製錬できません。
 works.reason.no_iron_flux,倉庫に鉄の融剤がないため、止まっています。
 works.reason.flux_not_analysed,鉱石か融剤の成分を分析していないため、融剤の比を計算できません。冶金の実験で分析してください。
 works.reason.flux_out_of_reach,この鉄の融剤では、どの比でもスラグを溶鉱炉で流せる組成にできません。珪酸の少ない鉄の融剤（焼鉱など）を使ってください。
@@ -5591,13 +5411,10 @@ location_study.build_controls.lead_reverberatory,鉛（反射炉）
 location_study.build_controls.lead_blast_furnace,鉛（溶鉱炉）
 location_study.build_details.lead_button_reverberatory,この場所に鉛の反射炉を建てる
 location_study.build_details.lead_button_blast,この場所に鉛の溶鉱炉を建てる
-location_study.build_ui.notice_lead_works,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 鉛 1 t あたり（粗鉛の鉛）
+location_study.build_ui.notice_lead_works,費用：鉛 1 t あたり（粗鉛の鉛）
 location_study.lead.per_t,鉛 1 t あたり（粗鉛の鉛）
 location_study.lead.unestimated_slag,この地点の鉄の融剤では、スラグを流せる組成にできません。
 location_study.lead.unestimated_analysis,鉛の費用は、鉱石と融剤を分析するまで見積もれません。
-location_study.lead_reverberatory.note,石炭は市場の値段で数えています。粗鉛の銀の代金は入れていません。
-location_study.lead_blast_furnace.note,鉄の融剤・石灰石・コークスは、分析した成分から計算した比で数えています。粗鉛の銀の代金は入れていません。
-location_study.lead_blast_furnace.cinder_price_note,焼鉱は、自分の硫酸の工場から運ぶとして、鉄鉱石の値段を鉄の量で換算しています。
 location_study.lead_blast_furnace.cinder_supply_short,自分の硫酸の工場から出る焼鉱が、この工場の 1 日の量に足りません。
 elec_panel.tab.copper,銅
 elec_panel.copper.wet.title,浸出と置換の槽
@@ -5622,8 +5439,7 @@ elec_panel.copper.wet.solid_copper,銅 %s %%
 elec_panel.copper.wet.solid_iron,鉄 %s %%
 elec_panel.copper.wet.solid_chlorine,塩素 %s %%
 elec_panel.copper.wet.solid_silicon,ケイ素 %s %%
-elec_panel.copper.wet.stopped,液が模型の範囲を外れたので、途中で止めました。
-elec_panel.copper.wet.note_heat,アタカマイトが溶けるときの熱は計算していません（熱化学のデータがありません）。
+elec_panel.copper.wet.stopped,液の濃さが計算できる範囲を外れたので、途中で止めました。
 elec_panel.copper.wet.look_colorless_liquid,無色の液
 elec_panel.copper.wet.look_oily_liquid,油のような無色の液
 elec_panel.copper.wet.look_blue_liquid,青い液
@@ -5661,8 +5477,7 @@ elec_panel.copper.fire.surface,湯の面
 elec_panel.copper.fire.surface_bright,明るい
 elec_panel.copper.fire.surface_dull,鈍い
 elec_panel.copper.fire.surface_crusted,殻がかかっている
-elec_panel.copper.fire.note_surface,湯の面の見え方は手がかりです。原因は分析で確かめます。
-elec_panel.copper.fire.note_heat,酸化物のうち、生成の熱のデータがあるもの（Cu₂O・FeO）だけ熱を計算しています。
+elec_panel.copper.fire.note_surface,湯の面の見え方を手がかりに、分析で原因を確かめます。
 elec_panel.copper.fire.copper,銅 %s %%
 elec_panel.copper.fire.iron,鉄 %s %%
 elec_panel.copper.fire.nickel,ニッケル %s %%
@@ -5770,8 +5585,6 @@ metallurgy_panel.cu.matte.button,反射炉で溶かす
 metallurgy_panel.cu.converter.title,転炉で吹く
 metallurgy_panel.cu.converter.description,溶けたマットに珪砂を加えて空気を吹き込み、鉄をスラグに、硫黄を SO₂ にして、粗銅を得ます。
 metallurgy_panel.cu.converter.button,転炉で吹く
-metallurgy_panel.cu.note_heat,炉の熱は、データの範囲の中だけ計算しています。
-metallurgy_panel.cu.note_converter,転炉の第二段のスラグは計算していません。
 metallurgy_panel.cu.note_silver,粗銅の銀は、分析するまで分かりません。
 metallurgy_panel.cu.name.ore,黄銅鉱（CuFeS₂）
 metallurgy_panel.cu.name.ore_deposit,黄銅鉱の鉱石（鉱床から）
@@ -5858,8 +5671,7 @@ works.copper.gas.sent,硫酸の工場へ送りました
 works.copper.gas.too_lean,SO₂ が薄いので送れません（%s %%、4 %% 以上が要ります）
 works.copper.gas.no_chamber,同じ場所に硫酸の工場がありません
 works.copper.gas.reverberatory,反射炉のガスは薄いので、大気へ出しています
-works.copper.note_smelter_gas,硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです（Lunge（1903）の記録）。
-works.copper.note_heat,炉の熱は計算していません。燃料は操業の記録の比で使います。
+works.copper.note_smelter_gas,硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです。
 works.copper.note_slime,陽極の泥の銀と金は、取り出さずに泥のまま売ります。
 works.copper.reason.no_anode_copper,倉庫に陽極銅がないため、止まっています。
 works.copper.reason.power_short,直流が足りないため、精製を減らしています。
@@ -5897,15 +5709,12 @@ location_study.build_controls.copper_dry,粗銅（乾式）
 location_study.build_details.copper_button_wet,この場所に湿式銅工場を建てる
 location_study.build_details.copper_button_electrolytic,この場所に電解精錬所を建てる
 location_study.build_details.copper_button_dry,この場所に銅の製錬所を建てる
-location_study.build_ui.notice_copper_wet,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ セメント銅 1 t あたり
-location_study.build_ui.notice_copper_electrolytic,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 精製した銅 1 t あたり
-location_study.build_ui.notice_copper_dry,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 粗銅 1 t あたり
+location_study.build_ui.notice_copper_wet,費用：セメント銅 1 t あたり
+location_study.build_ui.notice_copper_electrolytic,費用：精製した銅 1 t あたり
+location_study.build_ui.notice_copper_dry,費用：粗銅 1 t あたり
 location_study.copper.per_t_wet,セメント銅 1 t あたり
 location_study.copper.per_t_electrolytic,精製した銅 1 t あたり
 location_study.copper.per_t_dry,粗銅 1 t あたり
-location_study.wet_copper.note,硫酸と鉄くずは、都市の市場で買ったときの値段で数えています。
-location_study.copper_refinery.note,粗銅は都市から買い入れるとして数えています。電気の費用は総額の小さな割合です。
-location_study.dry_copper.note,鉄の融剤・石灰石・珪砂・石炭は、分析した成分から計算した比で数えています。焼鉱は自分の硫酸の工場から運ぶとして、鉄鉱石の値段を鉄の量で換算しています。
 location_study.dry_copper.cinder_supply_short,自分の硫酸の工場から出る焼鉱が、この工場の 1 日の量に足りません。
 location_study.copper.unestimated_slag,この地点の鉄の融剤では、スラグを流せる組成にできません。
 location_study.copper.unestimated_analysis,銅の費用は、鉱石と融剤を分析するまで見積もれません。
@@ -5951,7 +5760,6 @@ works.silver.reason.no_acid,倉庫に硫酸がないため、泥を煮られま�
 works.silver.reason.no_slime,倉庫に陽極の泥がありません。
 works.silver.reason.limit,銀が 2.25 % に達したので、これ以上の段は進めません。
 works.silver.note_poor_lead,Pattinson の段を重ねても、貧鉛には銀が少し残ります。
-works.silver.note_litharge_price,リサージの値段は、1833 年の製錬所の書簡の、鉛との値段の比によります。
 works.silver.note_slime,泥を硫酸で煮ると、銅は胆礬として倉庫に、ヒ素は液として捨てられます。
 works.silver.error.settings,設定が範囲の外です。値を見直してください。
 works.silver.error.no_silver_bullion,倉庫に銀地金がありません。
@@ -5959,16 +5767,14 @@ works.silver.error.no_litharge,倉庫にリサージがありません。
 works.silver.error.no_poor_lead,倉庫に貧鉛がありません。
 works.market_item.litharge,リサージ
 regional_inventory.litharge_market.incumbents_title,リサージ
-regional_inventory.litharge_market.note_buyers,陶工・ガラス職人・絵具の職人が買います。
 regional_inventory.mint_sale.heading,造幣局に売る
-regional_inventory.mint_sale.note,造幣局は銀を通貨の平価（1 銀＝純銀 0.1392 g）で買います。1 日に買う量には上限があり、超えた分は買いません。
+regional_inventory.mint_sale.note,造幣局は 1 銀＝純銀 0.1392 g で買います。1 日に買う量には上限があります。
 regional_inventory.mint_sale.room,今日の残り %s kg
 regional_inventory.mint_sale.status,銀地金 %s kg を造幣局に売り、%s 銀を受け取りました（今日の残り %s kg）。
 location_study.build_controls.silver_bullion,銀地金
 location_study.build_details.silver_button,この場所に銀の精錬所を建てる
-location_study.build_ui.notice_silver,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 銀地金 1 kg あたり
+location_study.build_ui.notice_silver,費用：銀地金 1 kg あたり
 location_study.silver_bullion.per_kg,銀地金 1 kg あたり
-location_study.silver_bullion.note,粗鉛は市の鉛の値段で数えています。泥の処理と造幣局の上限は入れていません。
 location_study.silver_bullion.not_assayed,粗鉛の含銀量を分析するまで見積もれません。
 location_study.silver_bullion.no_coal,石炭を調べていないため、見積もれません。
 location_study.silver_bullion.break_even,損益分岐の含銀量 %s g/t（これより銀の多い粗鉛なら、銀の精錬で利益が出ます）
@@ -5981,7 +5787,6 @@ ferm2_panel.operations,操作と試験
 ferm2_panel.description.pharma,すでにある薬品から、規格に合う医薬の化学品を合成し、精製して試験します。値打ちは純度で決まります。
 ferm2_panel.description.food,作物の糖液から精製した砂糖をつくり、重曹の規格を試験します。
 ferm2_panel.note.spec,規格は米国薬局方 第 9 版（1916）によります。
-ferm2_panel.note.no_effect,薬が体にどう効くかは扱いません。純度と規格だけを試験します。
 ferm2_panel.note.vapours,エーテルとクロロホルムの蒸気は燃えやすいか体に害があります。
 ferm2_panel.lot_line,%s　%s kg
 ferm2_panel.op.carboxylate,フェノールの塩に二酸化炭素を圧入する
@@ -6295,13 +6100,7 @@ regional_inventory.acetanilide_market.incumbents_title,在来の生産者（ア�
 regional_inventory.ether_market.incumbents_title,在来の生産者（エーテル）
 regional_inventory.chloroform_market.incumbents_title,在来の生産者（クロロホルム）
 regional_inventory.granulated_sugar_market.incumbents_title,在来の生産者（精製糖）
-regional_inventory.salicylic_acid_market.note_buyers,薬の製造所と染め物屋が買います。
-regional_inventory.aspirin_market.note_buyers,薬種商と錠剤の製造所が買います。
-regional_inventory.acetanilide_market.note_buyers,薬種商と染料の中間品の製造所が買います。
-regional_inventory.ether_market.note_buyers,病院と研究室の納入業者が買います。
-regional_inventory.chloroform_market.note_buyers,病院と研究室の納入業者が買います。
-regional_inventory.granulated_sugar_market.note_buyers,砂糖の精製所と菓子屋が買います。
-regional_inventory.pharma_market.note_spec,医薬は規格に合うものだけが売れます。値段は 1919〜1920 年の米国の値から換算した推定です。
+regional_inventory.pharma_market.note_spec,規格に合うものだけが売れます。
 regional_inventory.granulated_sugar_market.off_spec,規格に合わないので、粗糖の値段（%s 倍）で売りました。
 location_study.build_controls.ferm_salicylic,サリチル酸
 location_study.build_controls.ferm_sugar,精製糖
@@ -6311,8 +6110,8 @@ location_study.ferm.per_t_salicylic,サリチル酸 1 t あたり
 location_study.ferm.per_t_sugar,精製糖 1 t あたり
 location_study.ferm.unestimated_salicylic,フェノールの工場がないため、見積もれません。
 location_study.ferm.unestimated_sugar,糖液をつくる前処理所がないため、見積もれません。
-location_study.build_ui.notice_ferm_salicylic,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ サリチル酸 1 t あたり
-location_study.build_ui.notice_ferm_sugar,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 精製糖 1 t あたり
+location_study.build_ui.notice_ferm_salicylic,費用：サリチル酸 1 t あたり
+location_study.build_ui.notice_ferm_sugar,費用：精製糖 1 t あたり
 adv_panel.tab.lead_acid,鉛蓄電池
 adv_panel.tab.dry_cell,乾電池
 adv_panel.tab.nickel_iron,ニッケル・鉄電池
@@ -6496,12 +6295,9 @@ adv_panel.warning.chlorosilane,この液は空気中の水分と反応して、�
 adv_panel.note.hydrometer,比重計の読みは、そのときの液の温度での値です。比べるときは温度をそろえてください（1 ℃ 上がるごとに、およそ 0.0006 小さく読めます）。
 adv_panel.note.reflectometer,反射計は、透った光の割合と、はね返った光の割合を続けて読みます。
 adv_panel.note.curve,段階の板を重ねて光に当てた紙から、光の量と濃さの関係を描きます。γ が大きいほど、明暗の差が強く出ます。
-adv_panel.note.recovery_rate,回復の速さは、1908 年ごろの測定に合わせた暫定の値です。
-adv_panel.note.nickel_emf,起電力は史料の 1.33 V を使っています。1910 年ごろの測定では、充電の直後は 1.45〜1.52 V を示します。
 adv_panel.note.dry_plate,苦汁から臭素を取り、臭化カリにします。ゼラチンの中で臭化銀の粒をつくって熟成させ、ガラス板に塗ると、塩化銀の紙よりずっと感じやすい乾板ができます（Maddox 1871、Bennett 1878）。
 adv_panel.note.gelatin,ゼラチンは、当面は商人から買います。
 adv_panel.note.ripening,熟成が進むと、粒が育って透かした色が変わります。
-adv_panel.note.dry_plate_speed,乾板の感度は、塩化銀の紙と同じ模型から計算しています。史料にある差（150〜2000 倍）より小さく出ます。
 adv_panel.refusal.roast_temperature,この温度では焙焼できません（範囲 %s〜%s ℃）。
 adv_panel.refusal.over_roasted,硫黄が残っていないので、マットに集められません。
 adv_panel.refusal.no_matte,吹くマットがありません。
@@ -6600,7 +6396,7 @@ chem_panel.title,化学の実験
 adv_panel.refusal.unsupported,この試料の成分は、この実験では扱えません。
 location_study.build_controls.silicon_metal,金属ケイ素
 location_study.build_details.silicon_button,この場所にケイ素の電気炉を建てる
-location_study.build_ui.notice_silicon,△ 価格と費用は、20 世紀初めの史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 金属ケイ素 1 t あたり
+location_study.build_ui.notice_silicon,費用：金属ケイ素 1 t あたり
 location_study.silicon.note,電気炉は電気を多く使うので、燃料や水車の安い場所が有利です。
 location_study.silicon.unestimated,金属ケイ素の費用は、石炭（水車なら川）を調べるまで見積もれません。
 works.name.accumulator_works,蓄電池工場
@@ -6795,7 +6591,7 @@ nuc_panel.exposure.duration,時間
 nuc_panel.exposure.rate,線量率 %s mSv/時
 nuc_panel.exposure.year,直近 1 年の合計 %s mSv
 nuc_panel.exposure.over,限度を超えています
-nuc_panel.exposure.note,年 20 mSv の限度は、このゲームで決めた設定です（今の多くの国の職業被ばくの目安に合わせています）。当時の研究所や工場には、まだこうした決まりはありませんでした。
+nuc_panel.exposure.note,1 年の限度は 20 mSv です。
 nuc_panel.exposure.experimenter,実験の担当者
 nuc_panel.exposure.bench,実験台
 nuc_panel.sample.solid,沈殿 %d
@@ -6870,7 +6666,6 @@ works.nuc.safety.distance,作業の距離 %s m
 works.nuc.safety.roster,作業者の名簿 %d 人
 works.nuc.safeguard.drip_tray,受け皿
 works.nuc.safeguard.dust_enclosure,粉じんの囲い
-works.nuc.safety.note,遮へいの係数は Hubbell 1969 による。散乱で増える分は、簡単な式で見積もった暫定の値です。
 works.nuc.floor.title,床の汚染
 works.nuc.floor.clean,汚染を片づける
 works.nuc.record.mass,量 %s kg
@@ -6898,13 +6693,12 @@ works.nuc.buyer.thorium_nitrate,ガスマントルの製造所
 works.nuc.buyer.rare_earth_oxalate,ガスマントルと合金の製造所
 works.nuc.buyer.radium_chloride,夜光塗料の製造所と研究所
 works.al.market_note,アルミナ・氷晶石・フッ化アルミニウム・炭素の陽極は、同じ地域の工場の在庫を先に使い、足りない分を商人から買います。
-regional_inventory.market.price_era,値段は、1782〜94 年ごろの英国の相場をもとに、銀の量で換算した目安です（1 ポンド＝800 銀）。史料のない品は、原料と手間から見積もった値です。
 incident_log.type.radioactive_spill,放射性の液のこぼれ
 incident_log.type.radioactive_dust,放射性の粉じん
 incident_log.type.chlorosilane_leak,塩化ケイ素の漏れ
 incident_log.type.fluoride_leak,フッ化水素の漏れ
-location_study.build_ui.notice_nuc,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ 原料 1 t あたり
-location_study.build_ui.notice_aluminium,△ 価格と費用は、19 世紀の史料から換算した推定です ／ 比較のための計算で、地域の状態は変えません ／ アルミニウム 1 t あたり
+location_study.build_ui.notice_nuc,費用：原料 1 t あたり
+location_study.build_ui.notice_aluminium,費用：アルミニウム 1 t あたり
 location_study.nuc.cost.reagents,薬品
 location_study.nuc.cost.transport_feed,原料の運賃
 location_study.nuc.cost.transport_reagents,薬品の運賃
@@ -6969,7 +6763,6 @@ adv_panel.warning.cuprous_hydrogen,水素は空気と混ざると爆発します
 adv_panel.warning.cuprous_vapour,刺激の強い蒸気が出ます。換気してください。
 adv_panel.warning.cuprous_lye,皮膚や目を傷めます。
 adv_panel.warning.cuprous_furnace,高温です。
-adv_panel.note.cuprous,整流などの電気の性質は、出典がそろうまで扱いません。
 adv_panel.refusal.copper_no_oxide,磨き落とす黒い皮がありません。
 adv_panel.refusal.copper_nothing_to_filter,ろ過する沈殿がありません。
 saved_text.adv.copper_plate_oxidation,銅板の酸化
@@ -7556,7 +7349,7 @@ works.porcelain.grade_name.vitreous,ほとんど吸水しない
 works.porcelain.grade_name.semivitreous,やや吸水する
 works.porcelain.grade_name.nonvitreous,よく吸水する
 works.porcelain.grade_name.bloated,焼き過ぎで膨れた
-works.porcelain.note_firing,カオリンは商人から買います。窯の中で素地の融けた分が気孔をふさぎ、吸水率が下がるとしています。融ける熱と窯道具を温める熱は数えていません。
+works.porcelain.note_firing,カオリンは商人から買います。
 works.porcelain.grade,品位の係数 %s（吸水率の等級から）
 works.reason.no_feldspar_ore,倉庫にペグマタイトの鉱石がないため、止まっています。
 works.reason.no_kaolin,商人からカオリンを買えないため、止まっています。
@@ -7586,7 +7379,7 @@ tutorial.group.market,市場と特別発注
 tutorial.group.screen,画面と操作
 tutorial.first_camera.title,地図の見方
 tutorial.first_camera.welcome.title,CHEMIFACTA へようこそ
-tutorial.first_camera.welcome.body,あなたは、この地域に新しくできた研究所の運営を任されました。物質を調べて製法を見つけ、工場と物流で地域を発展させていきます。まず、地図の動かし方から始めましょう。
+tutorial.first_camera.welcome.body,あなたは、この地域の研究所を任されました。物質を調べて製法を見つけ、工場と物流で地域を発展させます。まず、地図の動かし方からです。
 tutorial.first_camera.move.title,カメラを動かす
 tutorial.first_camera.move.body,3D の地図の上で操作します。[b]左ドラッグ[/b]か [b]WASD[/b] で移動、[b]右ドラッグ[/b]か [b]Q・E[/b] で回転、[b]ホイール[/b]で拡大と縮小です。
 tutorial.first_camera.move.task1,地図を動かす
@@ -7652,14 +7445,14 @@ tutorial.first_orders.title,特別発注
 tutorial.first_orders.open.title,発注を開く
 tutorial.first_orders.open.body,上の帯の [b]発注[/b] を押してください。
 tutorial.first_orders.about.title,特別発注とは
-tutorial.first_orders.about.body,都市や商人が、物質を [b]品質・量・期限[/b] つきで求めてきます。受けるかどうかは自由です。納めれば資金や評判が得られます。作り方は決まっていません。自分で見つけた方法で応えてください。
+tutorial.first_orders.about.body,都市や商人が、物質を [b]品質・量・期限[/b] つきで求めてきます。納めると資金や評判が得られます。受けなくても進められます。
 tutorial.first_planet.title,惑星を見る
 tutorial.first_planet.open.title,惑星の地図を開く
 tutorial.first_planet.open.body,上の帯の [b]惑星[/b] を押してください。
 tutorial.first_planet.regions.title,ほかの地域
 tutorial.first_planet.regions.body,地域ごとに、地質・気候・資源・都市が違います。ほかの地域へは、[b]大事業[/b] でフェーズを進めると調査隊を送れるようになります。
 tutorial.first_planet.end.title,はじめの手順はここまで
-tutorial.first_planet.end.body,ここからは、自由に研究と工業を進めてください。画面を初めて開いたときには、その画面の使い方が出ます。上の帯の [b]？[/b] から、いつでも読み返せます。
+tutorial.first_planet.end.body,画面を初めて開くと、その画面の使い方が出ます。上の帯の [b]？[/b] から、いつでも読み返せます。
 tutorial.region.title,地域（3D）
 tutorial.region.point.title,地点を調べる
 tutorial.region.point.body,地図の地点を押すと、右の欄でその場所の [b]試料の採取[/b] や調査を頼めます。
@@ -7735,7 +7528,7 @@ tutorial.orders.title,特別発注
 tutorial.orders.list.title,発注の一覧
 tutorial.orders.list.body,募集中の発注が並びます。
 tutorial.orders.accept.title,受注する
-tutorial.orders.accept.body,条件と期限を確かめて受けます。受けなくても構いません。
+tutorial.orders.accept.body,条件と期限を確かめて受けます。
 tutorial.orders.submit.title,納める
 tutorial.orders.submit.body,条件を満たす物ができたら、ここから納めます。
 tutorial.ledger.title,帳簿
@@ -7849,7 +7642,7 @@ tutorial.exp_pharma.select.body,容器の試料と、行う操作を選びます
 tutorial.exp_pharma.run.title,実行する
 tutorial.exp_pharma.run.body,操作の [b]実行する[/b] を押します。
 tutorial.exp_pharma.read.title,試験する
-tutorial.exp_pharma.read.body,試験を選んで [b]試験する[/b]。純度や成分を確かめます。薬としての効き目は扱いません。
+tutorial.exp_pharma.read.body,試験を選んで [b]試験する[/b]。純度や成分を確かめます。
 tutorial.exp_food.title,食品の実験
 tutorial.exp_food.select.title,選ぶ
 tutorial.exp_food.select.body,容器の試料と、行う操作を選びます。
@@ -8013,279 +7806,279 @@ great_work.facility.coal_mine,炭鉱
 mine.output.auto_issue,置き場の鉱石は、掘った日のうちに倉庫へ払い出します。
 routes.route.salt_open_pan.name,平釜の煮詰め
 routes.route.salt_open_pan.era,地球の歴史：古代から
-routes.route.salt_open_pan.summary,鹹水（塩分を多く含む水）や海水を浅い平釜で加熱し、水を飛ばして食塩の結晶を取り出します。雨や日差しに左右されず、一年を通して塩を作れます。
+routes.route.salt_open_pan.summary,鹹水（塩分を多く含む水）や海水を平釜で煮詰め、食塩の結晶を取り出します。
 routes.route.salt_open_pan.source,Open-pan salt making（https://en.wikipedia.org/wiki/Open-pan_salt_making）、Salt（https://en.wikipedia.org/wiki/Salt）
 routes.route.salt_open_pan.good_site,濃い鹹水と燃料が近い所
 routes.route.salt_open_pan.bad_site,燃料が遠い所
 routes.route.salt_solar_pond.name,天日の池と平釜
 routes.route.salt_solar_pond.era,地球の歴史：古代から
-routes.route.salt_solar_pond.summary,浅い池に鹹水や海水を張って日光と風で濃くし、仕上げを平釜で煮詰めて食塩を取り出します。自然の力で水を減らせるため、燃料の消費を大きく抑えられます。
+routes.route.salt_solar_pond.summary,鹹水や海水を浅い池で日光と風にさらして濃くし、平釜で煮詰めて仕上げます。
 routes.route.salt_solar_pond.source,Salt evaporation pond（https://en.wikipedia.org/wiki/Salt_evaporation_pond）、Open-pan salt making（https://en.wikipedia.org/wiki/Open-pan_salt_making）
 routes.route.salt_solar_pond.good_site,乾いて日差しの強い海辺
 routes.route.salt_solar_pond.bad_site,雨の多い所・狭い土地
 routes.route.salt_purified.name,鹹水を清めてから煮詰める
-routes.route.salt_purified.summary,煮詰める前の鹹水にソーダ灰や消石灰を加え、カルシウムやマグネシウムの塩を沈殿させて除いてから食塩にします。苦みや釜の汚れのもとを減らし、きれいな塩を得られます。
+routes.route.salt_purified.summary,鹹水にソーダ灰や消石灰を加えてカルシウムとマグネシウムを沈め、除いてから煮詰めます。
 routes.route.salt_purified.good_site,石灰石とソーダ灰が届く鹹水の産地
 routes.route.salt_purified.bad_site,ソーダ灰が手に入らない所
 routes.route.preserve_salted.name,塩漬け
 routes.route.preserve_salted.era,地球の歴史：古代から
-routes.route.preserve_salted.summary,肉や作物に食塩をまぶすか濃い塩水に漬け、水分を抜いて傷みにくくします。熱や複雑な装置を使わずに、長期の蓄えや遠方への輸送に耐える保存食を作れます。
+routes.route.preserve_salted.summary,肉や作物に食塩をまぶすか濃い塩水に漬け、水分を抜いて傷みにくくします。
 routes.route.preserve_salted.source,Salting (food)（https://en.wikipedia.org/wiki/Salting_%28food%29）
 routes.route.preserve_salted.good_site,塩が安く手に入る町のそば
 routes.route.preserve_salted.bad_site,塩が遠い所
 routes.route.preserve_pickled.name,酢漬け
 routes.route.preserve_pickled.era,地球の歴史：古代から
-routes.route.preserve_pickled.summary,作物や肉を酢に漬け込み、酸の働きで腐敗の進みを抑えます。食塩を大量に使わずに保存食を作れるため、塩より酢を手に入れやすい環境で選べます。
+routes.route.preserve_pickled.summary,作物や肉を酢に漬け、酸で傷みにくくします。
 routes.route.preserve_pickled.source,Pickling（https://en.wikipedia.org/wiki/Pickling）
 routes.route.preserve_pickled.good_site,酢の工場がある町のそば
 routes.route.preserve_pickled.bad_site,酢が手に入らない所
 routes.route.lime_kiln.name,石灰窯で焼く
 routes.route.lime_kiln.era,地球の歴史：古代から
-routes.route.lime_kiln.summary,石灰石を窯で強く焼き、二酸化炭素を追い出して生石灰に変えます。建築の漆喰から化学工場のアルカリ源まで、多くの工程の土台になる基礎の材料です。
+routes.route.lime_kiln.summary,石灰石を窯で強く焼き、二酸化炭素を追い出して生石灰にします。
 routes.route.lime_kiln.source,Lime kiln（https://en.wikipedia.org/wiki/Lime_kiln）
 routes.route.lime_kiln.good_site,石灰石の産地で燃料が近い所
 routes.route.lime_kiln.bad_site,石灰石が遠い所（石は重い）
 routes.route.charcoal_kiln.name,炭焼き
 routes.route.charcoal_kiln.era,地球の歴史：古代から
-routes.route.charcoal_kiln.summary,伐り出した薪を窯に詰め、空気を絞って蒸し焼きにし、水分と揮発分（熱で気体になって逃げる成分）を追い出して木炭を作ります。木そのものの一部を燃やして熱を得るため、別の燃料が要りません。
+routes.route.charcoal_kiln.summary,薪を窯に詰め、空気を絞って蒸し焼きにします。熱は薪の一部を燃やして得ます。
 routes.route.charcoal_kiln.source,Charcoal（https://en.wikipedia.org/wiki/Charcoal）
 routes.route.charcoal_kiln.good_site,広い森のそば
 routes.route.charcoal_kiln.bad_site,森の少ない所
 routes.route.charcoal_retort.name,木材の乾留
 routes.route.charcoal_retort.era,地球の歴史：19 世紀から
-routes.route.charcoal_retort.summary,空気を断った密閉の釜で薪を熱して分解（乾留）し、木炭とともにメタノール・酢酸・木タールを回収します。出る可燃性のガスも燃料に回し、木材を余さず活かせます。
+routes.route.charcoal_retort.summary,薪を密閉した釜で熱して分解（乾留）し、木炭とメタノール・酢酸・木タールを取ります。
 routes.route.charcoal_retort.source,Charcoal（https://en.wikipedia.org/wiki/Charcoal）、Destructive distillation（https://en.wikipedia.org/wiki/Destructive_distillation）、Pyroligneous acid（https://en.wikipedia.org/wiki/Pyroligneous_acid）
 routes.route.charcoal_retort.good_site,森と炭鉱の両方に近い所
 routes.route.charcoal_retort.bad_site,副産物の使い道がない所
 routes.route.starch_grating.name,すりおろしと沈殿
-routes.route.starch_grating.summary,丸芋を細かくすりおろし、水で洗い流して重いデンプンの粒を底に沈め、乾かして粉にします。化学反応を使わず、水と乾燥だけで保存のきくデンプンを取り出せます。
+routes.route.starch_grating.summary,丸芋をすりおろして水で洗い、底に沈んだデンプンを乾かします。
 routes.route.starch_grating.source,Starch production（https://en.wikipedia.org/wiki/Starch_production）、Potato starch（https://en.wikipedia.org/wiki/Potato_starch）
 routes.route.starch_grating.good_site,水と石炭が近く丸芋が届く所
 routes.route.starch_grating.bad_site,水の乏しい所
 routes.route.glue_liming.name,石灰漬けと煮出し
 routes.route.glue_liming.era,地球の歴史：古代から（工場生産は 1700 年ごろから）
-routes.route.glue_liming.summary,獣皮のくずや骨を石灰で処理して余分な脂や鉱物を除き、湯で煮出して取り出した液を煮詰めて膠にします。動物の組織に含まれるコラーゲンを水でほぐす伝統の製法です。
+routes.route.glue_liming.summary,獣皮のくずや骨を石灰で処理して脂や鉱物を除き、湯で煮出した液を煮詰めます。
 routes.route.glue_liming.source,Animal glue（https://en.wikipedia.org/wiki/Animal_glue）
 routes.route.glue_liming.good_site,皮や骨が届き水と石炭が近い所
 routes.route.glue_liming.bad_site,水の乏しい所
 routes.route.glass_pot.name,ソーダ石灰ガラス・るつぼ窯
 routes.route.glass_pot.era,地球の歴史：古代から
-routes.route.glass_pot.summary,川砂にソーダ灰と石灰石を混ぜ、窯の中のるつぼ（耐熱の器）で溶かして透明なガラスに成形し、ゆっくり冷やします。ソーダ灰と石灰が砂の溶ける温度を下げ、加工しやすいガラスにします。
+routes.route.glass_pot.summary,川砂にソーダ灰と石灰石を混ぜ、るつぼで溶かして形を作り、ゆっくり冷やします。ソーダ灰が砂の溶ける温度を下げます。
 routes.route.glass_pot.source,Soda–lime glass（https://en.wikipedia.org/wiki/Soda%E2%80%93lime_glass）、History of glass（https://en.wikipedia.org/wiki/History_of_glass）
 routes.route.glass_pot.good_site,川砂か石灰石と燃料が近い所
 routes.route.glass_pot.bad_site,鉄分の多い砂しかない所
 routes.route.glass_regenerative.name,蓄熱式の窯（地球ではジーメンス式蓄熱窯）
 routes.route.glass_regenerative.era,地球の歴史：1850 年代後半から
-routes.route.glass_regenerative.summary,窯から出る熱い排ガスをれんがの室に通して熱を蓄え、送り込む空気と燃料ガスを予熱してからガラスを溶かします。同じ量のガラスを少ない燃料で連続して焼き上げられます。
+routes.route.glass_regenerative.summary,排ガスの熱をれんがの室に蓄え、空気と燃料ガスを予熱してからガラスを溶かします。
 routes.route.glass_regenerative.source,Open-hearth furnace（https://en.wikipedia.org/wiki/Open-hearth_furnace）、Carl Wilhelm Siemens（https://en.wikipedia.org/wiki/Carl_Wilhelm_Siemens）、Friedrich Siemens（https://de.wikipedia.org/wiki/Friedrich_Siemens）
 routes.route.glass_regenerative.good_site,ガラスを大量に作る所
 routes.route.glass_regenerative.bad_site,少しだけ作る所
 routes.route.soda_leblanc.name,硫酸塩法（地球ではルブラン法）
 routes.route.soda_leblanc.era,地球の歴史：1791 年から
-routes.route.soda_leblanc.summary,食塩に硫酸を加えて芒硝（硫酸ナトリウム）と塩化水素を作り、芒硝を石灰石と石炭で焼いて浸出（水で溶かし出す工程）してソーダ灰にします。塩と鉱物から人工的に大量のソーダ灰を生んだ、地球で最初の工業製法です。
+routes.route.soda_leblanc.summary,食塩に硫酸を加えて芒硝と塩化水素にし、芒硝を石灰石・石炭と焼いて、水で溶かし出します。
 routes.route.soda_leblanc.source,Leblanc process（https://en.wikipedia.org/wiki/Leblanc_process）
 routes.route.soda_leblanc.good_site,塩・石灰石・石炭・硫黄がそろう所
 routes.route.soda_leblanc.bad_site,町や畑のすぐそば（塩化水素）
 routes.route.soda_solvay.name,アンモニア法（地球ではソルベー法）
 routes.route.soda_solvay.era,地球の歴史：1861 年から
-routes.route.soda_solvay.summary,鹹水にアンモニアと二酸化炭素を吹き込んで重曹を沈め、焼いてソーダ灰にします。残った液に生石灰を加えてアンモニアを追い出し、繰り返し使う循環の工程です。
+routes.route.soda_solvay.summary,鹹水にアンモニアと二酸化炭素を吹き込んで重曹を沈め、焼いてソーダ灰にします。残った液に石灰を加え、アンモニアを取り戻してまた使います。
 routes.route.soda_solvay.source,Solvay process（https://en.wikipedia.org/wiki/Solvay_process）
 routes.route.soda_solvay.good_site,濃い鹹水・石灰石・石炭が近い所
 routes.route.soda_solvay.bad_site,町が水を取る川の上手
 routes.route.iron_charcoal.name,木炭高炉
 routes.route.iron_charcoal.era,地球の歴史：古代から（各地への普及は中世から）
-routes.route.iron_charcoal.summary,赤鉄鉱と石灰石と木炭を高炉に重ねて入れ、空気を送って燃やしながら鉄鉱石を還元（酸素を奪う反応）して銑鉄を取り出します。木炭の灰や硫黄が少ないため、素直な鉄を得やすい製法です。
+routes.route.iron_charcoal.summary,赤鉄鉱・石灰石・木炭を高炉に重ねて入れ、空気を送って鉄鉱石を還元（酸素を奪う反応）します。
 routes.route.iron_charcoal.source,Blast furnace（https://en.wikipedia.org/wiki/Blast_furnace）
 routes.route.iron_charcoal.good_site,鉄鉱石と広い森が近い所
 routes.route.iron_charcoal.bad_site,森の少ない所
 routes.route.iron_coke.name,コークス高炉（地球ではダービーのコークス高炉）
 routes.route.iron_coke.era,地球の歴史：1709 年から
-routes.route.iron_coke.summary,石炭を蒸し焼きにした硬いコークスを木炭の代わりに使い、高炉で赤鉄鉱から銑鉄を溶かし出します。森林の広さに縛られず、炭田の近くで大きな高炉を動かせるようになります。
+routes.route.iron_coke.summary,木炭の代わりにコークスを使い、高炉で赤鉄鉱を還元します。
 routes.route.iron_coke.source,Blast furnace（https://en.wikipedia.org/wiki/Blast_furnace）、Abraham Darby I（https://en.wikipedia.org/wiki/Abraham_Darby_I）
 routes.route.iron_coke.good_site,鉄鉱石・炭田・石灰石が近い所
 routes.route.iron_coke.bad_site,炭田から遠い所
 routes.route.iron_hot_blast.name,熱風の高炉（地球ではニールソンの熱風高炉）
 routes.route.iron_hot_blast.era,地球の歴史：1828 年から
-routes.route.iron_hot_blast.summary,高炉へ吹き込む空気をあらかじめ熱風炉で温めてから送り込み、炉内の燃焼と還元を強めます。冷たい空気を吹く高炉に比べ、同じ銑鉄を作るのに要る燃料を大きく減らせます。
+routes.route.iron_hot_blast.summary,高炉へ送る空気を熱風炉で温めます。同じ銑鉄を作る燃料が減ります。
 routes.route.iron_hot_blast.source,Hot blast（https://en.wikipedia.org/wiki/Hot_blast）、Blast furnace（https://en.wikipedia.org/wiki/Blast_furnace）
 routes.route.iron_hot_blast.good_site,高炉を大きく回す所
 routes.route.iron_hot_blast.bad_site,小さな高炉だけの所
 routes.route.coke_byproduct.name,副産物を回収するコークス炉
 routes.route.coke_byproduct.era,地球の歴史：19 世紀から
-routes.route.coke_byproduct.summary,石炭を空気の入らない室で焼き、揮発分を追い出して硬いコークスを作ります。同時に出るガス・コールタール・アンモニア水を逃さず集め、炉の燃料や化学原料に活かします。
+routes.route.coke_byproduct.summary,石炭を空気の入らない室で焼いてコークスにし、出るガス・タール・アンモニア水を集めます。
 routes.route.coke_byproduct.source,Coke (fuel)（https://en.wikipedia.org/wiki/Coke_%28fuel%29）、Coal tar（https://en.wikipedia.org/wiki/Coal_tar）
 routes.route.coke_byproduct.good_site,コークスに向く石炭の産地
 routes.route.coke_byproduct.bad_site,町のすぐそば（煙と臭い）
 routes.route.soap_boiling.name,苛性化と塩析の煮込み
 routes.route.soap_boiling.era,地球の歴史：古代から（化学的な仕組みの解明は 1823 年）
-routes.route.soap_boiling.summary,ソーダ灰を消石灰で苛性化（炭酸塩を強いアルカリに変える操作）した液に油脂を加えて煮込み、食塩で塩析（塩を加えて石けんを分ける操作）して固形の石けんを取り出します。食塩電解の苛性ソーダがあれば苛性化を省けます。
+routes.route.soap_boiling.summary,ソーダ灰を消石灰で苛性化（強いアルカリに変える操作）した液で油脂を煮て、食塩を加えて石けんを分けます。苛性ソーダがあれば苛性化を省けます。
 routes.route.soap_boiling.source,Soap（https://en.wikipedia.org/wiki/Soap）、Saponification（https://en.wikipedia.org/wiki/Saponification）、Sodium hydroxide（https://en.wikipedia.org/wiki/Sodium_hydroxide）、Michel Eugène Chevreul（https://en.wikipedia.org/wiki/Michel_Eug%C3%A8ne_Chevreul）
 routes.route.soap_boiling.good_site,軟らかい水があり油脂が届く所
 routes.route.soap_boiling.bad_site,硬い水しかない所
 routes.route.superphosphate_sulfuric.name,硫酸でリン鉱を分解する（地球ではローズの過リン酸石灰法）
 routes.route.superphosphate_sulfuric.era,地球の歴史：1842 年から
-routes.route.superphosphate_sulfuric.summary,水に溶けにくいリン鉱石や骨灰を砕いて硫酸と混ぜ、寝かせて熟成させることで、作物が吸いやすいリン酸塩の肥料に変えます。鉛室の硫酸をそのまま使えるため、肥料工業の柱になります。
+routes.route.superphosphate_sulfuric.summary,リン鉱石や骨灰を砕いて硫酸と混ぜ、寝かせて、水に溶けやすいリン酸塩にします。
 routes.route.superphosphate_sulfuric.source,Superphosphate（https://en.wikipedia.org/wiki/Superphosphate）、History of fertilizer（https://en.wikipedia.org/wiki/History_of_fertilizer）
 routes.route.superphosphate_sulfuric.good_site,硫酸工場か港の近く
 routes.route.superphosphate_sulfuric.bad_site,硫酸が遠い所
 routes.route.amsulfate_gas_liquor.name,ガス液の蒸留と硫酸
 routes.route.amsulfate_gas_liquor.era,地球の歴史：19 世紀から
-routes.route.amsulfate_gas_liquor.summary,コークス炉の副産物としてたまるアンモニア水（ガス液）に石灰を加えてアンモニアを追い出し、硫酸に吸わせて硫安の結晶を作ります。石炭の副産物を無駄なく窒素肥料に変える製法です。
+routes.route.amsulfate_gas_liquor.summary,コークス炉のアンモニア水に石灰を加えてアンモニアを追い出し、硫酸に吸わせて結晶にします。
 routes.route.amsulfate_gas_liquor.source,Gasworks（https://en.wikipedia.org/wiki/Gasworks）、Ammonium sulfate（https://en.wikipedia.org/wiki/Ammonium_sulfate）
 routes.route.amsulfate_gas_liquor.good_site,コークス炉と硫酸工場の近く
 routes.route.amsulfate_gas_liquor.bad_site,コークス炉のない所
 routes.route.amsulfate_synthetic.name,合成アンモニアと硫酸
 routes.route.amsulfate_synthetic.era,地球の歴史：1913 年から
-routes.route.amsulfate_synthetic.summary,高圧合成で作った液体アンモニアを硫酸に直接反応させ、結晶にして硫安を取り出します。石炭の副産物に縛られず、必要なだけ大規模に窒素肥料を供給できます。
+routes.route.amsulfate_synthetic.summary,高圧で合成した液体アンモニアを硫酸と反応させ、結晶にします。
 routes.route.amsulfate_synthetic.source,Ammonium sulfate（https://en.wikipedia.org/wiki/Ammonium_sulfate）、Haber–Bosch process（https://en.wikipedia.org/wiki/Haber%E2%80%93Bosch_process）
 routes.route.amsulfate_synthetic.good_site,アンモニア工場と硫酸工場の近く
 routes.route.amsulfate_synthetic.bad_site,アンモニア工場が遠い所
 routes.route.bleach_electrolytic.name,食塩電解の塩素を消石灰に吸わせる
 routes.route.bleach_electrolytic.era,地球の歴史：1892 年から（さらし粉自体は 1799 年の特許から）
-routes.route.bleach_electrolytic.summary,食塩水に直流の電気を流して塩素・苛性ソーダ・水素を同時に作り、出た塩素を消石灰に吸わせて固体のさらし粉にします。気体の塩素を運びやすい粉に変え、漂白や衛生に広く使えます。
+routes.route.bleach_electrolytic.summary,食塩水に直流を流して塩素・苛性ソーダ・水素を作り、塩素を消石灰に吸わせます。
 routes.route.bleach_electrolytic.source,Chloralkali process（https://en.wikipedia.org/wiki/Chloralkali_process）、Calcium hypochlorite（https://en.wikipedia.org/wiki/Calcium_hypochlorite）、Charles Tennant（https://en.wikipedia.org/wiki/Charles_Tennant）
 routes.route.bleach_electrolytic.good_site,塩と石灰石があり動力が安い所
 routes.route.bleach_electrolytic.bad_site,動力の乏しい所
 routes.route.alizarin_anthracene.name,アントラセンから合成（地球ではグレーベ・リーバーマン法）
 routes.route.alizarin_anthracene.era,地球の歴史：1869 年から
-routes.route.alizarin_anthracene.summary,コールタールを分留（沸点の違いで分ける蒸留）して取り出した粗アントラセンを酸化し、硫酸と苛性ソーダで処理して赤い染料アリザリンを合成します。植物の栽培に頼らず、石炭から安定した染料を量産できます。
+routes.route.alizarin_anthracene.summary,コールタールから取った粗アントラセンを酸化し、硫酸と苛性ソーダで処理してアリザリンにします。
 routes.route.alizarin_anthracene.source,Alizarin（https://en.wikipedia.org/wiki/Alizarin）
 routes.route.alizarin_anthracene.good_site,コークス炉と酸・アルカリの工場の近く
 routes.route.alizarin_anthracene.bad_site,タールが遠い所
 routes.route.copper_smelt.name,乾式製錬と電解精錬
 routes.route.copper_smelt.era,地球の歴史：1865 年の特許・1870 年の工場から（電解精錬）
-routes.route.copper_smelt.summary,黄銅鉱を焙焼（空気中で焼く工程）して溶かし、粗銅にしてから火の精製で陽極（電流を流すプラス側の極）に鋳込み、電気分解で高純度の精製銅にします。電線に向く純粋な銅と、副産の貴金属の泥を同時に得られます。
+routes.route.copper_smelt.summary,黄銅鉱を焙焼（空気中で焼く工程）して溶かし、粗銅にします。火で精製して陽極に鋳込み、電気分解で精製します。
 routes.route.copper_smelt.source,Electrowinning（https://en.wikipedia.org/wiki/Electrowinning）、Copper extraction（https://en.wikipedia.org/wiki/Copper_extraction）
 routes.route.copper_smelt.good_site,銅鉱の産地
 routes.route.copper_smelt.bad_site,町のそば（亜硫酸ガス）
 routes.route.copper_leach.name,浸出・置換と電解精錬
 routes.route.copper_leach.era,地球の歴史：電解精錬は 1865 年の特許・1870 年の工場から
-routes.route.copper_leach.summary,酸化銅の鉱石を硫酸で溶かし出し、鉄を加えて置換（別の金属で析出させる操作）してセメント銅を取り、火の精製と電解精錬で仕上げます。高温の製錬炉なしで鉱石から銅を回収できます。
+routes.route.copper_leach.summary,酸化銅の鉱石を硫酸で溶かし、鉄を入れて銅を沈めます（セメント銅）。火の精製と電解精錬で仕上げます。
 routes.route.copper_leach.source,Cementation (metallurgy)（https://en.wikipedia.org/wiki/Cementation_%28metallurgy%29）、Electrowinning（https://en.wikipedia.org/wiki/Electrowinning）
 routes.route.copper_leach.good_site,酸化銅の鉱石と硫酸・鉄が届く所
 routes.route.copper_leach.bad_site,硫化鉱しかない所
 routes.route.copper_bought.name,買った粗銅を電解精錬
 routes.route.copper_bought.era,地球の歴史：1865 年の特許・1870 年の工場から
-routes.route.copper_bought.summary,商人から粗銅を買い入れ、電解精錬所で電気分解して精製銅に仕上げます。鉱山や乾式製錬所を建てずに、電線や機械に使える純粋な銅を素早く確保できます。
+routes.route.copper_bought.summary,商人から買った粗銅を、電解精錬所で精製します。
 routes.route.copper_bought.source,Electrowinning（https://en.wikipedia.org/wiki/Electrowinning）
 routes.route.copper_bought.good_site,動力が安く取引に便利な所
 routes.route.copper_bought.bad_site,商人から遠い所
 routes.route.lead_reverb.name,反射炉の焙焼反応法
 routes.route.lead_reverb.era,地球の歴史：17 世紀後半から（1678 年ごろ）
-routes.route.lead_reverb.summary,方鉛鉱を反射炉で一部だけ酸化させ、残った硫化鉛と反応させて粗鉛を溶かし出します。コークス炉や鉄の融剤（溶けやすくする混ぜ物）がなくても、石炭だけで鉛を取り出せます。
+routes.route.lead_reverb.summary,方鉛鉱を反射炉で一部だけ酸化させ、残った硫化鉛と反応させて粗鉛を溶かし出します。
 routes.route.lead_reverb.source,Reverberatory furnace（https://en.wikipedia.org/wiki/Reverberatory_furnace）、Lead smelting（https://en.wikipedia.org/wiki/Lead_smelting）
 routes.route.lead_reverb.good_site,方鉛鉱と炭鉱が近い所
 routes.route.lead_reverb.bad_site,町のそば（鉛の煙）
 routes.route.lead_blast.name,鉛の溶鉱炉
 routes.route.lead_blast.era,地球の歴史：16 世紀以前から
-routes.route.lead_blast.summary,方鉛鉱に鉄の融剤・石灰石・コークスを混ぜて溶鉱炉で連続して還元し、粗鉛を取り出します。品位のばらつく鉱石でも安定して大量の粗鉛を得やすい製法です。
+routes.route.lead_blast.summary,方鉛鉱に鉄の融剤（溶けやすくする混ぜ物）・石灰石・コークスを混ぜ、溶鉱炉で還元します。
 routes.route.lead_blast.source,Lead smelting（https://en.wikipedia.org/wiki/Lead_smelting）
 routes.route.lead_blast.good_site,方鉛鉱・鉄鉱石・石炭・石灰石がそろう所
 routes.route.lead_blast.bad_site,コークス炉のない所
 routes.route.ammonia_haber_electrolysis.name,合成法・電解の水素（地球ではハーバー・ボッシュ法）
 routes.route.ammonia_haber_electrolysis.era,地球の歴史：1913 年から
-routes.route.ammonia_haber_electrolysis.summary,食塩電解の副産物として出る水素と空気から得た窒素を精製し、高い圧力と触媒（反応を速める物質）のもとで反応させて液体アンモニアを作ります。不純物の少ない水素を活かせる清潔な道筋です。
+routes.route.ammonia_haber_electrolysis.summary,食塩電解の水素と空気の窒素を精製し、高い圧力と触媒のもとで反応させます。
 routes.route.ammonia_haber_electrolysis.source,Haber–Bosch process（https://en.wikipedia.org/wiki/Haber%E2%80%93Bosch_process）、Chloralkali process（https://en.wikipedia.org/wiki/Chloralkali_process）
 routes.route.ammonia_haber_electrolysis.good_site,食塩電解の工場のそば
 routes.route.ammonia_haber_electrolysis.bad_site,電力の乏しい所
 routes.route.ammonia_haber_coal.name,合成法・石炭のガス（地球ではハーバー・ボッシュ法）
 routes.route.ammonia_haber_coal.era,地球の歴史：1913 年から
-routes.route.ammonia_haber_coal.summary,赤熱したコークスに水蒸気と空気を通して水素と窒素を含むガスを作り、不純物を丁寧に洗ってから高圧で合成して液体アンモニアにします。電解工場に頼らず、石炭から大規模にアンモニアを量産できます。
+routes.route.ammonia_haber_coal.summary,赤熱したコークスに水蒸気と空気を通して水素と窒素のガスを作り、洗ってから高圧で合成します。
 routes.route.ammonia_haber_coal.source,Haber–Bosch process（https://en.wikipedia.org/wiki/Haber%E2%80%93Bosch_process）、Water gas（https://en.wikipedia.org/wiki/Water_gas）
 routes.route.ammonia_haber_coal.good_site,石炭と水の多い炭田
 routes.route.ammonia_haber_coal.bad_site,石炭が遠い所
 routes.route.nitric_retort.name,硝石と硫酸のレトルト（地球ではグラウバー法）
 routes.route.nitric_retort.era,地球の歴史：17 世紀から
-routes.route.nitric_retort.summary,ソーダ硝石と硫酸をレトルト（密閉した加熱蒸留器）で熱し、出た蒸気を冷やして硝酸を集めます。高圧のアンモニア合成を持たなくても、鉱物の硝石から直接に濃い硝酸を得られます。
+routes.route.nitric_retort.summary,ソーダ硝石と硫酸をレトルト（密閉した加熱蒸留器）で熱し、出た蒸気を冷やして集めます。
 routes.route.nitric_retort.source,Nitric acid（https://en.wikipedia.org/wiki/Nitric_acid）
 routes.route.nitric_retort.good_site,硫酸工場があり硝石が届く所
 routes.route.nitric_retort.bad_site,硝石が遠い所
 routes.route.nitric_ostwald.name,アンモニアの酸化（地球ではオストワルト法）
 routes.route.nitric_ostwald.era,地球の歴史：1902 年の特許から
-routes.route.nitric_ostwald.summary,アンモニアと空気を白金の触媒に通して酸化させ、できた窒素酸化物を水に吸わせて硝酸にします。硝石の鉱床や輸入に頼らず、空気とアンモニアから大規模に硝酸を供給できます。
+routes.route.nitric_ostwald.summary,アンモニアと空気を白金の触媒に通して酸化させ、できた窒素酸化物を水に吸わせます。
 routes.route.nitric_ostwald.source,Ostwald process（https://en.wikipedia.org/wiki/Ostwald_process）、History of fertilizer（https://en.wikipedia.org/wiki/History_of_fertilizer）、Ostwald-Verfahren（https://de.wikipedia.org/wiki/Ostwald-Verfahren）
 routes.route.nitric_ostwald.good_site,アンモニア工場と冷却水の近く
 routes.route.nitric_ostwald.bad_site,水の乏しい所
 routes.route.aluminium_hall.name,アルミナの精製と氷晶石の電解（地球ではバイヤー法とホール・エルー法）
 routes.route.aluminium_hall.era,地球の歴史：1886〜1888 年から
-routes.route.aluminium_hall.summary,ボーキサイトを苛性ソーダで溶かして純粋なアルミナを取り出し、溶かした氷晶石の浴に混ぜて炭素の陽極で電気分解し、金属アルミニウムを取り出します。高価だった軽金属を工業的に量産できるようにした製法です。
+routes.route.aluminium_hall.summary,ボーキサイトを苛性ソーダで溶かしてアルミナを取り出し、溶かした氷晶石の浴に溶かして、炭素の陽極で電気分解します。
 routes.route.aluminium_hall.source,Hall–Héroult process（https://en.wikipedia.org/wiki/Hall%E2%80%93H%C3%A9roult_process）、Bayer process（https://en.wikipedia.org/wiki/Bayer_process）、Carl Josef Bayer（https://en.wikipedia.org/wiki/Carl_Josef_Bayer）
 routes.route.aluminium_hall.good_site,電力がとても安い所
 routes.route.aluminium_hall.bad_site,電力の乏しい所
 routes.route.lamp_crude.name,原油の分留と洗浄
 routes.route.lamp_crude.era,地球の歴史：1850 年代から
-routes.route.lamp_crude.summary,油田から採った原油を蒸留して沸点ごとに分け、灯油にあたる成分を酸とアルカリで洗って臭いや煤のもとを除きます。灯油とともに、パラフィン蝋・ナフサ・重油も副産物として得られます。
+routes.route.lamp_crude.summary,原油を蒸留して沸点ごとに分け、灯油を酸とアルカリで洗います。
 routes.route.lamp_crude.source,Ignacy Łukasiewicz（https://en.wikipedia.org/wiki/Ignacy_%C5%81ukasiewicz）、Kerosene（https://en.wikipedia.org/wiki/Kerosene）
 routes.route.lamp_crude.good_site,油田のそばか原油が届く港
 routes.route.lamp_crude.bad_site,町のすぐそば（火災）
 routes.route.lamp_shale.name,頁岩・燭炭の乾留（地球ではヤングの乾留法）
 routes.route.lamp_shale.era,地球の歴史：1850 年の特許から
-routes.route.lamp_shale.summary,油分を含む油母頁岩や燭炭をレトルトで乾留して粗油を取り出し、製油所で分留と洗浄をして灯油にします。油田が見つからない地域でも、岩石から灯りの油とアンモニア水を得られます。
+routes.route.lamp_shale.summary,油母頁岩や燭炭を乾留して粗油を取り、製油所で分留して洗います。
 routes.route.lamp_shale.source,James Young (chemist)（https://en.wikipedia.org/wiki/James_Young_%28chemist%29）、Shale oil extraction（https://en.wikipedia.org/wiki/Shale_oil_extraction）
 routes.route.lamp_shale.good_site,油母頁岩の層がある所
 routes.route.lamp_shale.bad_site,焼きかすを置く土地のない所
 routes.route.rubber_vulcanize.name,硫黄で加硫する（地球ではグッドイヤーの加硫法）
 routes.route.rubber_vulcanize.era,地球の歴史：1844 年の特許から
-routes.route.rubber_vulcanize.summary,生ゴムに硫黄を練り込んで加熱し、加硫（硫黄と熱で分子どうしをつなぎ弾力を与える操作）をして丈夫なゴム製品にします。暑さでべたつかず寒さでも硬くなりにくい実用材料になります。
+routes.route.rubber_vulcanize.summary,生ゴムに硫黄を練り込んで熱し、弾力のあるゴムにします（加硫）。
 routes.route.rubber_vulcanize.source,Vulcanization（https://en.wikipedia.org/wiki/Vulcanization）、Charles Goodyear（https://en.wikipedia.org/wiki/Charles_Goodyear）
 routes.route.rubber_vulcanize.good_site,生ゴムが届く港の近く
 routes.route.rubber_vulcanize.bad_site,港から遠い内陸
 routes.route.resin_bakelite.name,タールのフェノールと木のホルマリン（地球ではベークライト法）
 routes.route.resin_bakelite.era,地球の歴史：1907 年の出願から（特許は 1909 年）
-routes.route.resin_bakelite.summary,コールタールの中油から抽出したフェノールと、木材乾留のメタノールを酸化したホルマリンを縮合（分子どうしをつなぐ反応）させ、加熱して熱硬化性樹脂（一度固まると熱で溶けない樹脂）にします。電気の絶縁や耐熱の部品に向く、地球で最初の完全合成樹脂です。
+routes.route.resin_bakelite.summary,タールの中油から取ったフェノールと、メタノールを酸化したホルマリンを反応させ、熱して固めます。
 routes.route.resin_bakelite.source,Bakelite（https://en.wikipedia.org/wiki/Bakelite）、Phenol（https://en.wikipedia.org/wiki/Phenol）
 routes.route.resin_bakelite.good_site,炭田と森の両方に近い所
 routes.route.resin_bakelite.bad_site,炭田か森が遠い所
 routes.route.resin_synthetic_phenol.name,合成フェノールを使う
-routes.route.resin_synthetic_phenol.summary,コールタールの軽油から得たベンゼンを硫酸とアルカリで処理してフェノールを合成し、ホルマリンと縮合させてフェノール樹脂を作ります。タールに少量しか含まれないフェノールを補い、量産を広げられます。
+routes.route.resin_synthetic_phenol.summary,タールの軽油のベンゼンを硫酸とアルカリで処理してフェノールを作り、ホルマリンと反応させます。
 routes.route.resin_synthetic_phenol.source,Benzenesulfonic acid（https://en.wikipedia.org/wiki/Benzenesulfonic_acid）、Bakelite（https://en.wikipedia.org/wiki/Bakelite）
 routes.route.resin_synthetic_phenol.good_site,タール蒸留所と酸・アルカリの工場の近く
 routes.route.resin_synthetic_phenol.bad_site,タールが遠い所
 routes.route.soda_plant_ash.name,海藻・塩生植物の灰（地球ではバリラ・ケルプ法）
 routes.route.soda_plant_ash.era,地球の歴史：19 世紀初めまで主流
-routes.route.soda_plant_ash.summary,海辺の海藻や塩地に育つ植物を乾かして焼き、その灰を水で浸出してソーダ灰を取り出します。硫酸塩法が生まれる前、ガラスや石けんを支えた天然由来のアルカリ源です。
+routes.route.soda_plant_ash.summary,海藻や塩地の植物を焼き、灰を水で溶かし出します。
 routes.route.soda_plant_ash.source,Barilla（https://en.wikipedia.org/wiki/Barilla）、Kelp（https://en.wikipedia.org/wiki/Kelp）、Leblanc process（https://en.wikipedia.org/wiki/Leblanc_process）
 routes.route.soda_plant_ash.good_site,海藻が打ち上がる海辺や塩地
 routes.route.soda_plant_ash.bad_site,内陸の乾いた土地
 routes.route.bleach_manganese.name,マンガン酸化物と塩酸から塩素を作る（地球ではシェーレ法・ウェルドン法）
 routes.route.bleach_manganese.era,地球の歴史：1774 年の発見から（マンガン回収のウェルドン法は 1866 年から）
-routes.route.bleach_manganese.summary,軟マンガン鉱（二酸化マンガン）に塩酸を反応させて塩素を取り出し、消石灰に吸わせてさらし粉を作ります。のちに石灰と空気でマンガンを回収して繰り返す改良が広まりました。
+routes.route.bleach_manganese.summary,軟マンガン鉱に塩酸を反応させて塩素を取り出し、消石灰に吸わせます。
 routes.route.bleach_manganese.source,Carl Wilhelm Scheele（https://en.wikipedia.org/wiki/Carl_Wilhelm_Scheele）、Weldon process（https://en.wikipedia.org/wiki/Weldon_process）
 routes.route.bleach_manganese.good_site,硫酸塩法のソーダ工場のそば
 routes.route.bleach_manganese.bad_site,マンガン鉱が遠い所
 routes.route.bleach_deacon.name,塩化水素を空気で酸化する（地球ではディーコン法）
 routes.route.bleach_deacon.era,地球の歴史：1874 年ごろから
-routes.route.bleach_deacon.summary,硫酸塩法で出る塩化水素ガスを空気と混ぜ、塩化銅の触媒に通して直接に塩素へ変えます。マンガン鉱を使わずに、厄介な排ガスをさらし粉の原料へ変えられる製法です。
+routes.route.bleach_deacon.summary,塩化水素を空気と混ぜて塩化銅の触媒に通し、塩素に変えます。
 routes.route.bleach_deacon.source,Deacon process（https://en.wikipedia.org/wiki/Deacon_process）
 routes.route.bleach_deacon.good_site,硫酸塩法のソーダ工場のそば
 routes.route.bleach_deacon.bad_site,塩化水素の出ない所
 routes.route.sulfuric_contact.name,触媒で酸化する硫酸（地球では接触法）
 routes.route.sulfuric_contact.era,地球の歴史：1831 年の特許から（工業的な普及は 19 世紀後半から）
-routes.route.sulfuric_contact.summary,硫黄を燃やした二酸化硫黄を白金や酸化バナジウムの触媒で三酸化硫黄に酸化し、硫酸に吸わせて濃い硫酸や発煙硫酸を作ります。鉛室法では届かない濃い酸を直接に得られます。
+routes.route.sulfuric_contact.summary,二酸化硫黄を白金や酸化バナジウムの触媒で三酸化硫黄にし、硫酸に吸わせます。鉛室法より濃い酸ができます。
 routes.route.sulfuric_contact.source,Contact process（https://en.wikipedia.org/wiki/Contact_process）
 routes.route.sulfuric_contact.good_site,硫黄源と濃い酸を使う工場の近く
 routes.route.sulfuric_contact.bad_site,不純物の多い硫化鉱しかない所
 routes.route.ammonia_cyanamide.name,炭化カルシウムに窒素を吸わせる（地球ではフランク・カロー法／石灰窒素法）
 routes.route.ammonia_cyanamide.era,地球の歴史：1895〜1899 年から
-routes.route.ammonia_cyanamide.summary,石灰と炭素を電気炉で焼いた炭化カルシウムに窒素ガスを吸わせて石灰窒素を作り、そのまま肥料にするか水蒸気で分解してアンモニアを得ます。地球で初めて空気の窒素を商業的に固定した製法です。
+routes.route.ammonia_cyanamide.summary,石灰と炭素を電気炉で焼いた炭化カルシウムに窒素を吸わせて石灰窒素にし、水蒸気で分解します。
 routes.route.ammonia_cyanamide.source,Frank–Caro process（https://en.wikipedia.org/wiki/Frank%E2%80%93Caro_process）
 routes.route.ammonia_cyanamide.good_site,電力が安く石灰石と石炭が近い所
 routes.route.ammonia_cyanamide.bad_site,電力の乏しい所
 routes.route.nitric_arc.name,電気の火花で空気を酸化する（地球ではビルケラン・アイデ法／電弧法）
 routes.route.nitric_arc.era,地球の歴史：1903 年から
-routes.route.nitric_arc.summary,磁場で広げた電弧（空気中に飛ばす強い電気の火花）に空気を通し、窒素と酸素を直接結び付けて水に吸わせ、硝酸を作ります。原料が空気と水だけで済む一方、極めて大きな電力に依存します。
+routes.route.nitric_arc.summary,電弧（強い電気の火花）に空気を通して窒素と酸素を結び付け、水に吸わせます。大きな電力が要ります。
 routes.route.nitric_arc.source,Birkeland–Eyde process（https://en.wikipedia.org/wiki/Birkeland%E2%80%93Eyde_process）、Nitric acid（https://en.wikipedia.org/wiki/Nitric_acid）
 routes.route.nitric_arc.good_site,大きな水力がある所
 routes.route.nitric_arc.bad_site,電力の乏しい所
 routes.route.aluminium_sodium.name,ナトリウムで還元する（地球ではドヴィル法）
 routes.route.aluminium_sodium.era,地球の歴史：1854 年の発表・1856 年の工場から
-routes.route.aluminium_sodium.summary,アルミナから作った塩化アルミニウムを金属ナトリウムで還元し、金属アルミニウムを取り出します。電解法が生まれる前、地球で初めて工業的にアルミニウムを生産した化学製法です。
+routes.route.aluminium_sodium.summary,アルミナから作った塩化アルミニウムを、金属ナトリウムで還元します。
 routes.route.aluminium_sodium.source,History of aluminium（https://en.wikipedia.org/wiki/History_of_aluminium）、Henri Étienne Sainte-Claire Deville（https://en.wikipedia.org/wiki/Henri_%C3%89tienne_Sainte-Claire_Deville）
 routes.route.aluminium_sodium.good_site,薬品と燃料が集まる工業地帯
 routes.route.aluminium_sodium.bad_site,たくさん作りたい所
 routes.route.alizarin_madder.name,茜の根から取り出す（天然の染料）
 routes.route.alizarin_madder.era,地球の歴史：古代から
-routes.route.alizarin_madder.summary,畑で育てた茜の根を掘り出して乾かし、砕いて染料として使います。合成アリザリンが生まれるまで、長いあいだ布を鮮やかな赤に染める代表的な源でした。
+routes.route.alizarin_madder.summary,茜の根を掘って乾かし、砕いて染料にします。
 routes.route.alizarin_madder.source,Rubia tinctorum（https://en.wikipedia.org/wiki/Rubia_tinctorum）、Alizarin（https://en.wikipedia.org/wiki/Alizarin）
 routes.route.alizarin_madder.good_site,栽培に向く広い農地
 routes.route.alizarin_madder.bad_site,畑の狭い所
@@ -8476,3 +8269,48 @@ loading.transport,道と輸送を整えています
 loading.save,記録を読み込んでいます
 loading.screen,画面を読み込んでいます
 loading.world,3D の表示を準備しています
+premises.title,計算の前提
+premises.close,閉じる
+premises.general.title,全体
+premises.general.1,物質の性質と反応は、実在の測定値と、それをつなぐ計算式から求めています。測定のない所は推定です。
+premises.general.2,惑星の地理・気候・資源・人口は、このゲームのために作った設定です。
+premises.general.3,値段は、18〜20 世紀初めの史料の値を銀の量に換算したものです。史料のない品は、原料と手間から見積もっています。
+premises.general.4,工場の人数・建設費・熱の漏れには、史料のない値を仮に決めたものがあります。
+premises.bench.title,実験台
+premises.bench.1,溶液は、すぐに平衡に達するものとして計算します。反応の熱は数えていません。
+premises.bench.2,平衡は 25 °C、熱は 15〜35 °C の範囲で計算します。
+premises.bench.3,分注の誤差と器具に残る液は数えていません。体積は溶媒の量からの近似です。
+premises.bench.4,ろ過で結晶に付く母液は 5 %、洗浄で入れ替わる割合は 98 % としています。
+premises.bench.5,指示薬と炎色反応は、試料を減らしません。
+premises.salt.title,塩とソーダ
+premises.salt.1,塩水の性質は Pitzer の式から求めています。
+premises.salt.2,施設の設備の係数は、実際の工場の値で確かめたものではありません。
+premises.salt.3,食塩電解の槽の電圧は、母線・気泡・接点の抵抗を数えないため、史料より低く出ます。
+premises.ceramics.title,窯業
+premises.ceramics.1,ガラスが溶けたかは、ソーダ・石灰・ケイ酸の測定値の間をつないで決めています。
+premises.ceramics.2,石灰の強さは Sabin（1896）と NBS（1926）、空気で固まる速さは Oliveira（2021）の測定によります。
+premises.ceramics.3,磁器のガラスの量と吸水率は推定です。
+premises.metals.title,金属
+premises.metals.1,炉は、反応が平衡まで進むときの上限と、熱の収支から計算します。炉の中の流れは計算していません。
+premises.metals.2,鉛・銅・銀の炉の燃料は、19 世紀の操業の記録の比で使います。
+premises.metals.3,鉛の反応の平衡は、Schenck と Rassbach（1907〜08）の測定によります。
+premises.organic.title,有機とタール・石油
+premises.organic.1,タールと原油の蒸留は、測定された留分の表から計算します。成分ごとの平衡は計算していません。
+premises.organic.2,アルコールと水の平衡は Rayleigh（1902）の測定によります。
+premises.organic.3,染料の配合と収率は史料の工場の値です。布の色と堅牢度は史料の記述です。
+premises.organic.4,ゴムの加硫は Weber（1902）の測定によります。
+premises.pressure.title,高圧と硝酸
+premises.pressure.1,アンモニアの平衡は、実在の気体の補正（Peng–Robinson）を入れて計算します。反応の速さは 2 点の測定に合わせた式で、300 atm では実測より高めです。
+premises.pressure.2,触媒の弱り方は、水での測定からの類推です。
+premises.pressure.3,硝酸の分圧と比重は International Critical Tables（1928）の表によります。
+premises.electric.title,電気
+premises.electric.1,電極の反応の速さは推定です。
+premises.electric.2,実験台の電源は、決めた電流をそのまま流すものとしています。
+premises.goods.title,肥料・油脂・医薬
+premises.goods.1,けん化と過リン酸石灰の熟成は、最後まで進んだときの上限です。
+premises.goods.2,油脂の組成は USDA FoodData Central の代表の食品の値です。
+premises.goods.3,医薬の規格は米国薬局方 第 9 版（1916）によります。体への効き目は扱いません。
+premises.safety.title,事故と放射線
+premises.safety.1,事故の起こる確率は、ゲームの設定です。
+premises.safety.2,遮へいの係数は Hubbell（1969）によります。散乱で増える分は推定です。
+premises.safety.3,1 年 20 mSv の限度は、今の多くの国の職業被ばくの目安に合わせた設定です。

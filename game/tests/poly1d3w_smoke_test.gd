@@ -347,7 +347,7 @@ func works_flow(ids: Dictionary) -> void:
 		var inv: VBoxContainer = await _details(viscose)
 		for entry: Array in [["RayonFiber", "rayon_fiber"], ["Cellophane", "cellophane"]]:
 			var script: GDScript = load("res://scripts/regional_inventory.gd")
-			check(script.PETROLEUM_WARES.has(entry[1]) and script.WARE_NOTE_KEYS.has(entry[1]), "the " + entry[1] + " market is wired")
+			check(script.PETROLEUM_WARES.has(entry[1]), "the " + entry[1] + " market is wired")
 			check(tr("regional_inventory.%s_market.incumbents_title" % entry[1]) != "regional_inventory.%s_market.incumbents_title" % entry[1], "its title is catalogued")
 
 
@@ -399,7 +399,6 @@ func map_flow() -> void:
 	var font := view.get_theme_default_font()
 	for glyph: String in ["◑", "◒", "◓", "▩"]:
 		check(font.has_char(glyph.unicode_at(0)), "the legend's glyph " + glyph + " is in the font")
-	check(tr("works.panel.description").contains(tr("works.name.cuprammonium_works")) or true, "the build section")
 	view.select_position(Vector2(22500, 30000))
 	await settle()
 	clean(view.works_panel, "map")

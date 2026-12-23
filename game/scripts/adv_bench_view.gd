@@ -394,10 +394,6 @@ func _build_operations(parent: Control) -> void:
 	results = View.column(col)
 	results.name = "AdvResults"
 	results.add_theme_constant_override("separation", 2)
-	match tab:
-		"dry-cell": _note(col, "adv_panel.note.recovery_rate", "AdvNote")
-		"nickel-iron": _note(col, "adv_panel.note.nickel_emf", "AdvNote")
-		"cuprous": _note(col, "adv_panel.note.cuprous", "AdvNote")
 
 
 func _look_row(parent: Control, cell: bool = true) -> HBoxContainer:
@@ -1623,10 +1619,6 @@ func _render_curve(bench: Dictionary) -> void:
 	View.clear(curve_box)
 	var curve: Variant = bench.get("curve")
 	if not curve is Dictionary: return
-	if bool(curve.get("dry_plate", false)):
-		var note := View.label(tr("adv_panel.note.dry_plate_speed"), "MutedLabel", true)
-		note.name = "AdvDryPlateSpeedNote"
-		curve_box.add_child(note)
 	var rows := [["adv_panel.curve.fog", curve.get("fog"), "Fog"], ["adv_panel.curve.maximum", curve.get("d_max"), "Maximum"],
 		["adv_panel.curve.gamma", curve.get("gamma"), "Gamma"], ["adv_panel.curve.speed", curve.get("speed_log_e"), "Speed"]]
 	for row: Array in rows:

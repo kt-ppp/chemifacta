@@ -31,9 +31,6 @@ use crate::{RegionNumber, Result, World};
 
 /// The comparison's plant size: ore a day (the build form's default) [暫定].
 pub const COPPER_ORE_GRAMS_PER_DAY: u64 = 10_000_000;
-/// The note printed with the comparison: a text key; the coordinator's
-/// wording is in `game/text/ja.csv`.
-pub const NOTE: &str = "location_study.wet_copper.note";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CopperSource {
@@ -74,7 +71,6 @@ pub struct CopperSite {
 pub struct CopperComparison {
     /// No surveyed atacamite in the shown region, or no pig iron market.
     pub unestimated: bool,
-    pub note: &'static str,
     /// Cheapest first, then by site; the sites without an estimate last.
     pub sites: Vec<CopperSite>,
 }
@@ -227,10 +223,6 @@ impl World {
             (None, Some(_)) => std::cmp::Ordering::Greater,
             (None, None) => a.site.cmp(&b.site),
         });
-        Ok(CopperComparison {
-            unestimated,
-            note: NOTE,
-            sites,
-        })
+        Ok(CopperComparison { unestimated, sites })
     }
 }

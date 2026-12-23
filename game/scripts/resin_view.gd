@@ -460,7 +460,6 @@ func _build_operations(parent: Control) -> void:
 	var sample: Array = limits.get("sample_g", [2.0, 2000.0])
 
 	var distill := _operation(operations, "distill")
-	_note(distill, "resin_panel.note.conifer", "ResinNoteConifer")
 	choices["distill"] = _dropdown(View.row(distill), "ResinDistillSource")
 	grams["distill"] = _grams_row(distill, "ResinDistillGrams", float(charge[0]), float(charge[1]), 1.0, 500.0)
 	temperatures["distill"] = _temperature_choice(distill, "ResinDistillTemperature", "distill_temperatures_c", 400.0)

@@ -222,7 +222,7 @@ func _run() -> void:
 	check(observed.get("ok", false), "Bench flame observation")
 	check(bench._observation_text({"vessel": "unknown-a", "kind": {"FlameColor": {"color": "Yellow"}}}).contains(str(TranslationServer.translate("lab_bench.color_names.yellow"))), "Flame uses color words")
 	check(T.has_all(bench._observation_text({"vessel": "unknown-a", "kind": "FlameMasked"}), "lab_bench.observation_text.text_11"), "Masking does not reveal hidden species")
-	check(T.has_all(bench._notice_text("RetainedMotherLiquorApproximation"), "lab_bench.notice_text.retained_mother_liquor_approximation"), "Wet filter warning localized")
+	check(bench._notice_text("RetainedMotherLiquorApproximation") == "", "TXT6 the removed notice kinds say nothing")
 	await frames()
 	await _check_measurement_layout(bench)
 	# Let the automatic end scroll settle before expanding a tall first entry.

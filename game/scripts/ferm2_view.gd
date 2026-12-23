@@ -422,7 +422,7 @@ func _build_samples(parent: Control) -> void:
 
 
 func _note_keys() -> Array:
-	var keys := ["ferm2_panel.note.spec", "ferm2_panel.note.no_effect"]
+	var keys := ["ferm2_panel.note.spec"]
 	if mode == "pharma": keys.append("ferm2_panel.note.vapours")
 	return keys
 

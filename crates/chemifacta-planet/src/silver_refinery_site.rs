@@ -30,8 +30,6 @@ use crate::{
 
 /// The comparison's plant size: raw lead a day, g [暫定].
 pub const SILVER_GRAMS_PER_DAY: u64 = 10_000_000;
-/// The note printed with the comparison: a text key (the wording is the coordinator's).
-pub const SILVER_NOTE: &str = "location_study.silver_bullion.note";
 /// Why no silver is credited: the lead has not been assayed (text key; the wording is TODO).
 pub const SILVER_NOT_ASSAYED: &str = "location_study.silver_bullion.not_assayed";
 
@@ -67,7 +65,6 @@ pub struct SilverComparison {
     /// No surveyed coal to burn.
     pub unestimated: bool,
     pub assayed: bool,
-    pub note: &'static str,
     /// Cheapest first, then by site; the sites without an estimate last.
     pub sites: Vec<SilverSite>,
 }
@@ -110,7 +107,6 @@ impl World {
             return Ok(SilverComparison {
                 unestimated: true,
                 assayed,
-                note: SILVER_NOTE,
                 sites: points
                     .into_iter()
                     .map(|(site, position)| SilverSite {
@@ -277,7 +273,6 @@ impl World {
         Ok(SilverComparison {
             unestimated: sites.iter().all(|s| s.estimate.is_none()),
             assayed,
-            note: SILVER_NOTE,
             sites,
         })
     }

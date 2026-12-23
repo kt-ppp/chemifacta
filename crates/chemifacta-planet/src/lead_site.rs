@@ -60,10 +60,6 @@ use crate::{PlanetError, RegionNumber, Result, World};
 
 /// The comparison's plant size: galena ore a day [暫定].
 pub const LEAD_ORE_GRAMS_PER_DAY: u64 = 10_000_000;
-/// The notes printed with the comparisons: text keys; the coordinator's
-/// wording is TODO (MET3a-3).
-pub const NOTE_REVERBERATORY: &str = "location_study.lead_reverberatory.note";
-pub const NOTE_BLAST_FURNACE: &str = "location_study.lead_blast_furnace.note";
 /// MET3a-2.1: why a blast furnace site has no estimate (text keys; the
 /// coordinator's wording is TODO): no ratio of the iron ore and the limestone
 /// within reach of the site brings the slag into the printed ranges (入れられない),
@@ -72,7 +68,6 @@ pub const NOTE_BLAST_FURNACE: &str = "location_study.lead_blast_furnace.note";
 /// (text keys; the coordinator's wording is TODO): the cinder's price is the
 /// iron ore's by its iron [provisional]; the chamber's cinder is less than the
 /// comparison plant would charge.
-pub const NOTE_CINDER_PRICE: &str = "location_study.lead_blast_furnace.cinder_price_note";
 pub const NOTE_CINDER_SUPPLY_SHORT: &str = "location_study.lead_blast_furnace.cinder_supply_short";
 pub const REASON_FLUX_OUT_OF_REACH: &str = "location_study.lead_blast_furnace.flux_out_of_reach";
 pub const REASON_FLUX_NOT_ANALYSED: &str = "location_study.lead_blast_furnace.flux_not_analysed";
@@ -89,12 +84,6 @@ impl LeadWorks {
         match self {
             Self::Reverberatory => WorksKind::LeadReverberatoryWorks,
             Self::BlastFurnace => WorksKind::LeadBlastFurnaceWorks,
-        }
-    }
-    fn note(self) -> &'static str {
-        match self {
-            Self::Reverberatory => NOTE_REVERBERATORY,
-            Self::BlastFurnace => NOTE_BLAST_FURNACE,
         }
     }
 }
@@ -169,7 +158,6 @@ pub struct LeadComparison {
     /// No surveyed galena in the shown region (or, for the blast furnace, no
     /// surveyed iron ore, limestone or carbonized coal).
     pub unestimated: bool,
-    pub note: &'static str,
     /// Cheapest first, then by site; the sites without an estimate last.
     pub sites: Vec<LeadSite>,
 }
@@ -627,7 +615,7 @@ impl World {
                             notes: match c.iron {
                                 IronChoice::Ore(_) => Vec::new(),
                                 IronChoice::Cinder(i) => {
-                                    let mut notes = vec![NOTE_CINDER_PRICE];
+                                    let mut notes = Vec::new();
                                     if cinders[i].source.kg_per_day < iron_day {
                                         notes.push(NOTE_CINDER_SUPPLY_SHORT);
                                     }
@@ -752,7 +740,6 @@ impl World {
         Ok(LeadComparison {
             works,
             unestimated,
-            note: works.note(),
             sites,
         })
     }

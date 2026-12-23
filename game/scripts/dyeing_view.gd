@@ -99,7 +99,6 @@ const GRADES := {
 	"staining_cotton": "dyeing_panel.grade.staining_cotton",
 	"staining_wool": "dyeing_panel.grade.staining_wool",
 }
-const NOTES := ["dyeing_panel.note.historical", "dyeing_panel.note.reference", "dyeing_panel.note.uptake"]
 const SHOWN_BATCHES := 3
 
 var session: RefCounted
@@ -377,10 +376,6 @@ func _build_operations(parent: Control) -> void:
 	results = View.column(col)
 	results.name = "DyeResults"
 	results.add_theme_constant_override("separation", 2)
-	for index in NOTES.size():
-		var note := View.label(tr(NOTES[index]), "MutedLabel", true)
-		note.name = "DyeNote_%d" % (index + 1)
-		col.add_child(note)
 
 
 # --- materials and containers -------------------------------------------------

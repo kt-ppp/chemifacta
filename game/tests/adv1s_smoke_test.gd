@@ -361,7 +361,6 @@ func dry_plate_flow() -> void:
 		press(view, "Adv_ph_density")
 	if not await work(view, "the dry plate", 8): return
 	check(view.find_child("AdvCurveGamma", true, false) != null, "ADV1S the plate's curve")
-	check(view.find_child("AdvDryPlateSpeedNote", true, false) != null, "ADV1S the plate's speed note")
 	check(met1c_text(view.container_list).contains(tr("adv_panel.name.oxalate_developer")), "ADV1S the developer is named")
 	var methods: Array = view._own_records().map(func(record: Dictionary): return str(record.metadata.method))
 	var saved: GDScript = load("res://scripts/saved_text.gd")
@@ -391,7 +390,6 @@ func cuprous_flow() -> void:
 	if view == null: return
 	for warning in ["adv_panel.warning.cuprous_furnace", "adv_panel.warning.cuprous_lye", "adv_panel.warning.cuprous_vapour", "adv_panel.warning.cuprous_hydrogen"]:
 		check(met1c_text(view).contains(tr(warning)), "ADV1S the copper warning " + warning)
-	check(met1c_text(view).contains(tr("adv_panel.note.cuprous")), "ADV1S no electrical properties")
 	var supplies := met1c_text(view.container_list)
 	for key in ["adv_panel.name.copper_plate", "adv_panel.name.vitriol_liquor", "adv_panel.name.rochelle_liquor", "works.item.caustic_liquor",
 			"adv_panel.name.invert_sugar", "adv_panel.name.dilute_sulfuric", "adv_panel.name.hydrochloric", "fertilizer_panel.name.ammonia_liquor", "elec_panel.name.water"]:

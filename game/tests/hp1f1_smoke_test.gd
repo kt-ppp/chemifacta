@@ -303,9 +303,8 @@ func coal_works() -> void:
 		_starts(inv, str(row[0]) % works_id, str(row[1]))
 	check(inv.find_child("WorksNh3Hydrogen_%d" % works_id, true, false) == null, "no electrolytic hydrogen row")
 	check(_text_of(inv, "WorksNh3Source_%d" % works_id).contains(tr("works.ammonia.source.coal")), "the works' source line")
-	check(_text_of(inv, "WorksNote_%d" % works_id) == tr("works.ammonia.note_vessel"), "only the vessel note")
-	check(inv.find_child("WorksNote_%d_1" % works_id, true, false) == null, "no nitrogen note")
-	await show_rows(inv, "WorksNh3Output_%d" % works_id, "WorksNote_%d" % works_id)
+	check(inv.find_child("WorksNote_%d" % works_id, true, false) == null, "no notes under the ammonia works")
+	await show_rows(inv, "WorksNh3Output_%d" % works_id, "WorksNh3Source_%d" % works_id)
 	clean(inv, "coal works details")
 	await shot("hp1f1-works.png")
 

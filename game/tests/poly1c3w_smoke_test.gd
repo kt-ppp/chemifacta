@@ -411,9 +411,8 @@ func works_flow(ids: Dictionary) -> void:
 	# The markets and a sale.
 	for entry: Array in [["PhenolicResin", "phenolic_resin"], ["CaseinPlastic", "casein_plastic"]]:
 		check(_text_of(inv, entry[0] + "IncumbentsTitle") == tr("regional_inventory.%s_market.incumbents_title" % entry[1]), "the %s market" % entry[1])
-		check(_text_of(inv, entry[0] + "MarketNote_own_incumbents") == tr("regional_inventory.%s_market.note_incumbents" % entry[1]), "its incumbents")
 		check(inv.find_child("WarehouseSell_" + entry[1], true, false) != null, entry[1] + " sells")
-	await show_rows(inv, "PhenolicResinIncumbentsTitle", "CaseinPlasticMarketNote_own_incumbents")
+	await show_rows(inv, "PhenolicResinIncumbentsTitle", "CaseinPlasticIncumbentsTitle")
 	clean(inv, "the resin markets")
 	await shot("poly1c3-market.png")
 	var sell := inv.find_child("WarehouseSell_phenolic_resin", true, false) as Button
@@ -467,7 +466,6 @@ func map_flow() -> void:
 	var font := view.get_theme_default_font()
 	for glyph: String in ["◇", "◉", "▨", "⊗", "▥", "⊘"]:
 		check(font.has_char(glyph.unicode_at(0)), "the legend's glyph " + glyph + " is in the font")
-	check(tr("works.panel.description").contains(tr("works.name.casein_plastic_works")), "the build section names them")
 	view.select_position(Vector2(23750, 30000))
 	await settle()
 	clean(view.works_panel, "map")

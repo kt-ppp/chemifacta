@@ -142,7 +142,7 @@ func hp22_verify(view: Control, what: String) -> void:
 func air_bench(panel: Control) -> void:
 	var view := await hp22_tab(panel, "air", "TabHpAir", "hp_panel.tab.air", "AirSeparationView")
 	if view == null: return
-	for entry: Array in [["HpFlammableNote", "hp_panel.note.flammable"], ["AirColdNote", "hp_panel.note.air_cold"], ["HpNote_1", "hp_panel.note.air_provisional"]]:
+	for entry: Array in [["HpFlammableNote", "hp_panel.note.flammable"], ["AirColdNote", "hp_panel.note.air_cold"]]:
 		var note: Label = view.find_child(entry[0], true, false)
 		check(note != null and note.text == tr(entry[1]) and note.is_visible_in_tree() and note.theme_type_variation == &"MutedLabel", "HP1f-2.2 note " + str(entry[1]))
 	hp22_buttons(view, [["AirLiquefy", "hp_panel.op.air_liquefy"], ["AirBoilOff", "hp_panel.op.air_boil_off"], ["AirPlant", "hp_panel.op.air_plant"], ["AirAnalyse", "hp_panel.op.analyse"]])
@@ -255,7 +255,7 @@ func air_bench(panel: Control) -> void:
 func coke_bench(panel: Control) -> void:
 	var view := await hp22_tab(panel, "coke", "TabHpCoke", "hp_panel.tab.coke", "CokeOvenView")
 	if view == null: return
-	for entry: Array in [["HpFlammableNote", "hp_panel.note.flammable"], ["CokeToxicNote", "hp_panel.note.coke_toxic"], ["HpNote_1", "hp_panel.note.coke_equilibrium"]]:
+	for entry: Array in [["HpFlammableNote", "hp_panel.note.flammable"], ["CokeToxicNote", "hp_panel.note.coke_toxic"]]:
 		var note: Label = view.find_child(entry[0], true, false)
 		check(note != null and note.text == tr(entry[1]) and note.is_visible_in_tree() and note.theme_type_variation == &"MutedLabel", "HP1f-2.2 note " + str(entry[1]))
 	hp22_buttons(view, [["CokeWaterWash", "hp_panel.op.coke_water_wash"], ["CokeAmmoniaWash", "hp_panel.op.coke_ammonia_wash"], ["HpDry", "hp_panel.op.dry"], ["CokeSeparate", "hp_panel.op.coke_separate"], ["CokeAnalyse", "hp_panel.op.analyse"], ["CokeTrace", "hp_panel.op.coal_trace"]])

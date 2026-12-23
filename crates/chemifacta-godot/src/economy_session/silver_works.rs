@@ -66,7 +66,7 @@ fn stage_view(c: &SilverComparison) -> Value {
             v
         })
         .collect();
-    json!({"sites": sites, "note": c.note, "unestimated": c.unestimated || !c.assayed})
+    json!({"sites": sites, "unestimated": c.unestimated || !c.assayed})
 }
 
 #[godot_api(secondary)]

@@ -254,7 +254,6 @@ fn the_reverberatory_comparison_prices_each_surveyed_galena_source() {
         .compare_lead_sites(HILLS, LeadWorks::Reverberatory)
         .unwrap();
     assert!(!c.unestimated && c.works == LeadWorks::Reverberatory);
-    assert_eq!(c.note, NOTE_REVERBERATORY);
     let mut last = f64::NEG_INFINITY;
     let mut priced = 0;
     for site in &c.sites {
@@ -305,7 +304,6 @@ fn the_blast_furnace_comparison_needs_a_carbonized_coal() {
         .compare_lead_sites(HILLS, LeadWorks::BlastFurnace)
         .unwrap();
     assert!(c.unestimated, "no coal has been carbonized");
-    assert_eq!(c.note, NOTE_BLAST_FURNACE);
     assert!(c.sites.iter().all(|s| s.estimate.is_none()));
 }
 
@@ -772,7 +770,6 @@ fn the_comparison_offers_the_cinder_of_the_players_own_lead_chamber() {
         assert!(e.costs.contains_key("raw:cinder") && e.costs.contains_key("transport:cinder"));
         assert!(!e.costs.contains_key("raw:iron_ore"));
         assert!(e.costs["raw:cinder"] > 0.0, "the cinder is priced");
-        assert!(e.notes.contains(&NOTE_CINDER_PRICE));
         let sum: f64 = e.costs.values().sum();
         assert!((sum - e.total_cost_per_t).abs() < 1e-6 * sum.max(1.0));
         some_haul |= e.costs["transport:cinder"] > 0.0;
