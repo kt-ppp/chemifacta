@@ -36,6 +36,7 @@ pub mod high_temperature;
 pub mod kiln;
 pub mod ledger;
 pub mod lime;
+pub mod material_sources;
 pub mod metallurgy;
 pub mod mixture;
 pub mod nitric;

@@ -926,15 +926,41 @@ advance = "next"
 
 [[tutorial.step]]
 kind = "bubble"
-title = "tutorial.great_works.choose.title"
-body = "tutorial.great_works.choose.body"
-target = "GreatWork_p1_salt_store/GreatWorkPick|GreatWorkCards"
-advance = "next"
-press = "GreatWorkPick"
-
-[[tutorial.step]]
-kind = "bubble"
 title = "tutorial.great_works.next.title"
 body = "tutorial.great_works.next.body"
 target = "GreatWorkNextPhase"
 advance = "next"
+
+# PH3i 3.3: the great work is chosen (not pressed on any button), then the routes
+# screen opens at its first good; the last three steps are on that screen.
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.great_works.choose.title"
+body = "tutorial.great_works.choose.body"
+target = "GreatWork_p1_salt_store/GreatWorkPick|GreatWorkCards"
+advance = "check:great_work_chosen"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.great_works.flow.title"
+body = "tutorial.great_works.flow.body"
+target = "RouteBand_*"
+advance = "next"
+screen = "routes"
+open_screen = "routes"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.great_works.material.title"
+body = "tutorial.great_works.material.body"
+target = "RouteInputs"
+advance = "check:routes_material_page"
+screen = "routes"
+
+[[tutorial.step]]
+kind = "bubble"
+title = "tutorial.great_works.route.title"
+body = "tutorial.great_works.route.body"
+target = "RoutesBack|RouteSelect_*"
+advance = "check:routes_route_chosen"
+screen = "routes"

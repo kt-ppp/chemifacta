@@ -7,7 +7,7 @@ const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Words = preload("res://scripts/great_works_text.gd")
 const Card = preload("res://scripts/great_work_card.gd")
-const Routes = preload("res://scripts/routes_panel.gd")
+const Routes = preload("res://scripts/routes_screen.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
 const TEAL := Color("3BC4B0")
 const GREEN := Color("7CDB5A")
@@ -237,7 +237,7 @@ func _link_routes(row: Control, item: String) -> void:
 	row.gui_input.connect(func(event: InputEvent):
 		var press := event as InputEventMouseButton
 		if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
-			Routes.open(self, item))
+			Routes.open_at(self, item))
 
 
 func _render_next(current: int) -> void:

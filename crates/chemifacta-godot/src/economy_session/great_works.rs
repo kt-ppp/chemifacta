@@ -4,6 +4,9 @@
 use super::*;
 use crate::notebook_session::NotebookSession;
 use crate::planet_view::{Refusal, refusal};
+use chemifacta_core::material_sources::{
+    FUEL_PAGE, FUELS, MaterialSources, Source, derive, material_pages, sources_of,
+};
 use chemifacta_core::routes::{
     Card, CardItem, RouteBook, RouteStep, StepProgress, band_keys, card_amount,
 };
@@ -165,6 +168,18 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
     let home = selected
         .and_then(|key| data.work(key))
         .map_or(chemifacta_planet::HOME_REGION, |w| w.region);
+    // PH3i: the ways to get a good, the raw materials and the fuel.
+    let written = MaterialSources::bundled();
+    let derived = derive(book);
+    let price = merchant_price_per_t(planet, home);
+    let ways = |item: &str, own: bool| -> Vec<Value> {
+        sources_of(book, written, &derived, item)
+            .into_iter()
+            // A good's own page already shows the facility that makes it.
+            .filter(|source| !(own && matches!(source, Source::Make { .. })))
+            .map(|source| source_value(planet, home, item, &source, price))
+            .collect()
+    };
     let mut listed = Vec::new();
     for (index, (item, work)) in goods.iter().enumerate() {
         let mut routes = Vec::new();
@@ -246,10 +261,68 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
         }
         listed.push(
             json!({"item": item, "work": work, "great_work": index < great_goods,
-            "routes": routes}),
+            "group": if index < great_goods { "great" } else { "other" },
+            "routes": routes, "sources": ways(item, true)}),
         );
     }
+    let goods_keys: Vec<&str> = goods.iter().map(|(item, _)| *item).collect();
+    for item in material_pages(book) {
+        if goods_keys.contains(&item.as_str()) {
+            continue;
+        }
+        listed.push(json!({"item": item, "work": null, "great_work": false,
+            "group": "material", "routes": [], "sources": ways(&item, false)}));
+    }
+    listed.push(json!({"item": FUEL_PAGE, "work": null, "great_work": false,
+        "group": "material", "routes": [], "sources": [], "fuels": FUELS}));
     Ok(json!({"ok": true, "goods": listed}))
+}
+
+/// What the city's merchant asks for a tonne of sulfuric acid now (null: not sold).
+fn merchant_price_per_t(planet: &World, region: RegionNumber) -> Option<f64> {
+    let book = planet.merchant_prices(region).ok()?.market?;
+    let lot = book
+        .quote(chemifacta_economy::MerchantChemical::SulfuricAcid, 0.0)
+        .ok()?;
+    lot.silver_per_kg
+        .is_finite()
+        .then_some(lot.silver_per_kg * 1000.0)
+}
+
+/// The code of the merchant's price the works read for a good they buy
+/// themselves (PH3i.1). Goods whose price comes from another table (the resin
+/// works' own, the alizarin works') are said without a price.
+fn auto_price_code(item: &str, works: &str) -> Option<&'static str> {
+    match (item, works) {
+        ("caustic_soda", "alumina_works") => Some("sodium_hydroxide"),
+        ("hydrochloric_acid", "glue_works") => Some("hydrochloric_acid"),
+        ("fluorspar", "fluoride_works") => Some("fluorspar"),
+        ("aluminium_fluoride", "aluminium_works") => Some("aluminium_fluoride"),
+        _ => None,
+    }
+}
+
+/// A way to get a good as the screen words it (`price` is the merchant's now
+/// for sulfuric acid).
+fn source_value(
+    planet: &World,
+    home: RegionNumber,
+    item: &str,
+    source: &Source,
+    price: Option<f64>,
+) -> Value {
+    match source {
+        Source::Buy { chemical } => {
+            json!({"kind": "buy", "chemical": chemical, "price_per_t": price, "by": "works"})
+        }
+        Source::Auto { works } => {
+            let per_t = auto_price_code(item, works)
+                .and_then(|code| planet.works_merchant_price_per_kg(home, code))
+                .map(|per_kg| per_kg * 1000.0);
+            json!({"kind": "auto", "works": works, "price_per_t": per_t})
+        }
+        other => serde_json::to_value(other).unwrap_or(Value::Null),
+    }
 }
 
 /// The phase, the chosen work and every great work with its progress.
@@ -513,7 +586,18 @@ mod tests {
         assert!(goods.len() > 20);
         let mut rows = 0;
         for good in goods {
-            only(good, &["item", "work", "great_work", "routes"]);
+            only(
+                good,
+                &[
+                    "item",
+                    "work",
+                    "great_work",
+                    "group",
+                    "routes",
+                    "sources",
+                    "fuels",
+                ],
+            );
             for route in good["routes"].as_array().unwrap() {
                 only(
                     route,

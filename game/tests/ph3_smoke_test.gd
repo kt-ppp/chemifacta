@@ -77,13 +77,14 @@ func card_step() -> Dictionary:
 
 
 func panel() -> Node:
-	var found := current_scene.find_child("ToolPanelLayer", false, false)
-	return null if found == null else found.find_child("RoutesPanel", true, false)
+	return current_scene.find_child("RoutesPanel", true, false)
 
 
 func close_panel() -> void:
-	if panel() != null:
-		await press("CloseRoutesPanel", panel())
+	# PH3i: the screen is its own; 「戻る」 comes back to where it was opened from.
+	if panel() != null and find("RoutesReturn") != null:
+		await press("RoutesReturn")
+		await frames(20)
 
 
 func run() -> void:
@@ -98,6 +99,8 @@ func run() -> void:
 	await record_an_experiment()
 	await the_other_ways_in()
 	await an_experiment_screen()
+	await the_pages_of_materials()
+	await no_page_is_empty()
 
 	if failed:
 		printerr("PH3 FAIL: %d checks" % checks)
@@ -124,7 +127,7 @@ func choose_a_route() -> void:
 	check(text(CHIP, screen).contains(tr("routes.state.untried")), "untried: " + text(CHIP, screen))
 	check(int(find(CHIP, screen).get("reached")) == 0, "no circle filled")
 	check(text("RoutesRecipeNote", screen) == tr("routes.recipe.note"), "the note on the numbers")
-	check(text("RoutesNote", screen) == tr("routes.screen.note"), "the note")
+	check(find("RoutesNote", screen) == null and find("RoutesReturn") != null, "no note; a way back to the card's screen")
 	bands_and_records(screen)
 	await shot("ph3-routes.png")
 	await details(screen)
@@ -160,7 +163,7 @@ func bands_and_records(screen: Node) -> void:
 	check(find("SlotAmount", pond) == null, "names only")
 	check(text("RouteSite_salt_open_pan_good", screen) == tr("routes.route.salt_open_pan.good_site"), "where it suits")
 	check(text("RouteSite_salt_open_pan_bad", screen) == tr("routes.route.salt_open_pan.bad_site"), "and does not")
-	check(text("RouteNoRecord_salt_open_pan", screen) == tr("routes.records.empty"), "nothing recorded yet")
+	check(find("RouteNoRecord_salt_open_pan", screen) == null, "nothing is said of a missing record")
 	check(find("RouteTable_salt_open_pan", screen) == null and find("RouteRecord_salt_open_pan_salt_evaporate", screen) == null, "no table")
 	check(find("RouteBand_salt_purified_1", screen) != null, "two facilities, two bands")
 
@@ -216,9 +219,9 @@ func record_an_experiment() -> void:
 
 ## The notebook's button and a good's row on 「大事業」.
 func the_other_ways_in() -> void:
-	await press("OpenRoutes")
+	await press("SandboxNav_routes")
 	var screen := panel()
-	if not check(screen != null, "the routes screen opens from the notebook"):
+	if not check(screen != null and find("RoutesReturn") == null, "the routes screen opens from the top bar, with no way back"):
 		return
 	await press("RoutesGood_sulfuric_acid", screen)
 	screen = panel()
@@ -288,6 +291,80 @@ func the_other_ways_in() -> void:
 	await frames()
 	screen = panel()
 	check(screen != null and find("Route_preserve_salted", screen) != null, "the row opens its good")
+
+
+func click_row(node: Node) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	node.gui_input.emit(click)
+	await frames(10)
+
+
+## PH3i: a row of a diagram opens that good's page, 「戻る」 comes back, the
+## fuel page lists the fuels; a page without routes lists the ways to get it.
+func the_pages_of_materials() -> void:
+	change_scene_to_file("res://scenes/routes.tscn")
+	await frames(30)
+	await press("RoutesGood_quicklime")
+	check(find("RoutesBack") == null, "the first page has no way back")
+	await click_row(find("RouteSlot_limestone", find("RouteBand_lime_kiln_0")))
+	var screen := panel()
+	check(find("RoutesPageTitle", screen) != null and text("RoutesPageTitle", screen) == tr("great_work.resource.limestone"), "the limestone page: " + text("RoutesPageTitle", screen))
+	check(find("RoutesSource_mine_0", screen) != null, "a way to dig it")
+	check(text("RoutesBack", screen) == tr("routes.history") % tr("great_work.item.quicklime"), "the way back names the good: " + text("RoutesBack", screen))
+	await shot("ph3i-limestone.png")
+	await press("RoutesBack", screen)
+	check(find("Route_lime_kiln", panel()) != null and find("RoutesBack") == null, "back on quicklime, no more way back")
+	await click_row(find("RouteSlot_coal", find("RouteBand_lime_kiln_0")))
+	check(find("RoutesFuel_coal") != null and find("RoutesFuel_charcoal") != null and find("RoutesFuel_wood") != null, "the fuel page lists the three fuels")
+	await shot("ph3i-fuel.png")
+	await press("RoutesFuel_coal")
+	check(find("RoutesSource_mine_0", panel()) != null, "coal can be dug")
+	check(tutorial_checks(panel()), "the history kept: the material page counts for the tutorial")
+	# A good that has routes and is also a by-product shows both.
+	await press("RoutesGood_salt")
+	check(find("Route_salt_open_pan", panel()) != null, "salt: its routes")
+	await shot("ph3i-routes.png")
+
+
+## PH3i.1: every material in the list has a way to get it, and each kind of way
+## reads as the design says; a material of a route not built yet is not listed
+## and its row in a diagram is not pressable.
+func no_page_is_empty() -> void:
+	var screen := panel()
+	var entries: Array = screen.data.get("goods", [])
+	var materials := 0
+	for entry: Dictionary in entries:
+		if str(entry.group) != "material" or str(entry.item) == "fuel":
+			continue
+		materials += 1
+		check(not (entry.sources as Array).is_empty(), "%s: a way in the data" % entry.item)
+		check(screen.good_name(str(entry.item)) != str(entry.item), "%s has a name, not its code" % entry.item)
+	check(materials >= 30, "the list has its materials: %d" % materials)
+	for gone: String in ["sodium_metal", "seaweed", "halophyte", "madder_root", "catalyst", "copper_catalyst", "chlorine", "hydrogen_chloride"]:
+		check(screen._entry(gone).is_empty(), "%s is not a page: its routes need a facility not built" % gone)
+	check(not screen._entry("manganese_ore").is_empty(), "the manganese ore can be dug: it keeps its page")
+	var kinds := {"brine": "pump", "caustic_soda": "auto", "hydrochloric_acid": "recover", "tuber": "order",
+		"tallow": "feed", "ammonia_gas": "inside", "crude_oil": "well", "oil_shale": "rock"}
+	for code: String in kinds:
+		screen.show_good(code)
+		await frames(2)
+		var found := false
+		for node: Node in screen.find_children("RoutesSource_*", "", true, false):
+			found = found or String(node.name).begins_with("RoutesSource_%s_" % kinds[code])
+		check(found, "%s: a %s row" % [code, kinds[code]])
+	screen.show_good("brine")
+	await frames(2)
+	check(text("RoutesSourceText", screen).contains(tr("RUST_INDUSTRY_ROUTE_SALTWORKS")), "brine: the saltworks pumps it: " + text("RoutesSourceText", screen))
+	await shot("ph3i1-brine.png")
+	for code: String in ["caustic_soda", "hydrochloric_acid", "tuber", "crude_oil"]:
+		screen.show_good(code)
+		await shot("ph3i1-%s.png" % code.replace("_", "-"))
+
+
+func tutorial_checks(screen: Node) -> bool:
+	return screen.tutorial_check("routes_material_page")
 
 
 ## A step's chip opens its experiment screen.

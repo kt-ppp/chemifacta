@@ -151,6 +151,11 @@ scene = ["orders"]
 openers = ["SandboxNav_orders"]
 
 [[screen]]
+id = "routes"
+scene = ["routes"]
+openers = ["SandboxNav_routes"]
+
+[[screen]]
 id = "great_works"
 scene = ["great_works"]
 openers = ["SandboxNav_great_works"]

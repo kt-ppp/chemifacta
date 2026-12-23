@@ -5,14 +5,18 @@ extends PanelContainer
 ## (what a facility takes and makes in a day, the width of a stream being its
 ## weight), where it suits and does not, the player's own records and, folded
 ## away, its story and sources. It unlocks nothing.
+## PH3i (docs/design/ph3i-materials-and-tut3.md): a screen of its own
+## (`routes_screen.gd`); a row of a diagram opens the page of that good, and the
+## pages of materials and of the fuel say where to get them.
 
 const View = preload("res://scripts/research_notebook.gd")
 const Words = preload("res://scripts/great_works_text.gd")
 const Texts = preload("res://scripts/routes_text.gd")
 const InstrumentTheme = preload("res://themes/instrument.tres")
-const Overlay = preload("res://scripts/overlay_panel.gd")
 const Flow = preload("res://scripts/mass_flow.gd")
 const Progress = preload("res://scripts/route_progress.gd")
+const Bar = preload("res://scripts/sandbox_bar.gd")
+const WorksPanel = preload("res://scripts/works_panel.gd")
 const LEFT := 240.0
 const RECORD_KELVIN := 273.15
 const INK := Color("E4EAF1")
@@ -26,23 +30,22 @@ const STATES := ["untried", "bench", "pilot", "factory"]
 static var pending_experiment: Dictionary = {}
 
 var item := ""
+## The good the screen was opened at (the tutorial's 「最初の品」).
+var home_item := ""
+## The goods seen before the page in view, the last the one to go back to.
+var history: Array = []
 var data: Dictionary = {}
 var _search: LineEdit
+## PH3i.1: the devices a way names.
+const DEVICES := {"hcl_absorber": "routes.device.hcl_absorber"}
+
 var _goods: VBoxContainer
+var _goods_scroll: ScrollContainer
 var _routes: VBoxContainer
 var _scroll: ScrollContainer
 var _error: Label
 ## The routes whose 「くわしく」 is open.
 var _opened: Dictionary = {}
-
-
-static func open(parent: Node, item_code: String = "") -> Control:
-	var panel := new()
-	panel.theme = InstrumentTheme
-	panel.name = "RoutesPanel"
-	panel.item = item_code
-	Overlay.mount(parent, panel)
-	return panel
 
 
 func _ready() -> void:
@@ -53,13 +56,6 @@ func _ready() -> void:
 func _build_screen() -> void:
 	var shell := View.column(self)
 	shell.add_theme_constant_override("separation", 8)
-	var header := View.row(shell)
-	_plain(header, tr("routes.screen.title"), "PanelTitle")
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(spacer)
-	var close := View.button(header, tr("recovery_panel.ready.button"), _close)
-	close.name = "CloseRoutesPanel"
 	_error = _text(shell, "", "WarningLabel")
 	_error.name = "RoutesError"
 	_error.visible = false
@@ -72,10 +68,12 @@ func _build_screen() -> void:
 	var left_box := View.column(left)
 	_search = LineEdit.new()
 	_search.name = "RoutesSearch"
+	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_text: String): _render_goods())
 	left_box.add_child(_search)
-	var goods_scroll := View.scrollbox(left_box)
-	_goods = View.column(goods_scroll)
+	_search.placeholder_text = tr("routes.search")
+	_goods_scroll = View.scrollbox(left_box)
+	_goods = View.column(_goods_scroll)
 	_goods.name = "RoutesGoods"
 	_scroll = View.scrollbox(body)
 	_scroll.name = "RoutesScroll"
@@ -83,16 +81,10 @@ func _build_screen() -> void:
 	_routes = View.column(_scroll)
 	_routes.name = "RoutesCards"
 	_routes.add_theme_constant_override("separation", 12)
-	var note := _text(shell, tr("routes.screen.note"), "MutedLabel")
-	note.name = "RoutesNote"
 	var source := get_node_or_null("/root/SandboxWorkspace")
 	if source != null:
 		source.changed.connect(refresh)
 	refresh()
-
-
-func _close() -> void:
-	get_parent().queue_free()
 
 
 func _read() -> Dictionary:
@@ -112,8 +104,22 @@ func refresh() -> void:
 	data = _read()
 	if _entry(item).is_empty() and not data.get("goods", []).is_empty():
 		item = str(data.goods[0].item)
+	if home_item.is_empty():
+		home_item = item
 	_render_goods()
 	_render_routes()
+
+
+## TUT3: what the tutorial asks of this screen.
+func tutorial_check(check_name: String) -> bool:
+	match check_name:
+		"routes_material_page":
+			# A page opened from a row of a diagram (a way back is kept).
+			return not history.is_empty()
+		"routes_route_chosen":
+			var routes: Array = _entry(home_item).get("routes", [])
+			return routes.any(func(route: Dictionary) -> bool: return bool(route.chosen))
+	return false
 
 
 func _entry(code: String) -> Dictionary:
@@ -124,14 +130,46 @@ func _entry(code: String) -> Dictionary:
 
 
 static func good_name(code: String) -> String:
+	if code == FUEL_PAGE:
+		return TranslationServer.translate("routes.recipe.fuel")
 	return Words.item_name(code) if Words.ITEMS.has(code) else Texts.material(code)
 
 
+## The left list: a fresh start at `code`, no way back.
 func show_good(code: String) -> void:
+	history.clear()
+	_show(code)
+
+
+## A row of a diagram (or 「製法を見る」): the page of `code`, the one in view
+## kept to go back to.
+func open_page(code: String) -> void:
+	if code == item or _entry(code).is_empty():
+		return
+	history.append(item)
+	if history.size() > 40:
+		history.remove_at(0)
+	_show(code)
+
+
+## 「← 石灰石」: the page seen before.
+func go_back() -> void:
+	if history.is_empty():
+		return
+	_show(str(history.pop_back()))
+
+
+func _show(code: String) -> void:
 	item = code
 	_scroll.scroll_vertical = 0
 	_render_goods()
 	_render_routes()
+
+
+## The group a good is listed under: its great work's good, another, or a
+## raw material or the fuel.
+static func group_of(entry: Dictionary) -> String:
+	return str(entry.get("group", "great" if bool(entry.get("great_work", false)) else "other"))
 
 
 func _render_goods() -> void:
@@ -142,12 +180,14 @@ func _render_goods() -> void:
 func _render_goods_rows() -> void:
 	View.clear(_goods)
 	var wanted := _search.text.strip_edges()
-	for great: bool in [true, false]:
+	var titles := {"great": tr("routes.screen.group_great"), "other": tr("routes.screen.group_other"),
+		"material": tr("routes.screen.group_materials")}
+	for group: String in ["great", "other", "material"]:
 		var rows: Array = data.get("goods", []).filter(func(entry):
-			return bool(entry.great_work) == great and (wanted.is_empty() or good_name(str(entry.item)).contains(wanted)))
+			return group_of(entry) == group and (wanted.is_empty() or good_name(str(entry.item)).contains(wanted)))
 		if rows.is_empty():
 			continue
-		_plain(_goods, tr("routes.screen.group_great" if great else "routes.screen.group_other"), "MutedLabel")
+		_plain(_goods, titles[group], "MutedLabel")
 		for entry: Dictionary in rows:
 			var code := str(entry.item)
 			var button := View.button(_goods, good_name(code), show_good.bind(code))
@@ -155,6 +195,19 @@ func _render_goods_rows() -> void:
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			button.toggle_mode = true
 			button.set_pressed_no_signal(code == item)
+			if code == item:
+				# The good in view stays in view of the list.
+				_reveal.call_deferred(button)
+
+
+## The list starts at its top and scrolls only when the good's button is out of its view.
+func _reveal(button: Control) -> void:
+	if not is_instance_valid(button) or not button.is_inside_tree():
+		return
+	_goods_scroll.scroll_vertical = 0
+	var view := _goods_scroll.get_global_rect()
+	if button.get_global_rect().end.y > view.end.y:
+		_goods_scroll.ensure_control_visible(button)
 
 
 func _render_routes() -> void:
@@ -164,12 +217,143 @@ func _render_routes() -> void:
 
 func _render_routes_rows() -> void:
 	View.clear(_routes)
-	var routes: Array = _entry(item).get("routes", [])
-	if not routes.is_empty():
+	var entry := _entry(item)
+	var routes: Array = entry.get("routes", [])
+	if not history.is_empty():
+		# 「← 石灰石」: the good seen before.
+		var back := View.button(_routes, tr("routes.history") % good_name(str(history[-1])), go_back)
+		back.name = "RoutesBack"
+		back.flat = true
+		back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	if routes.is_empty():
+		var title := _label(_routes, good_name(item), 18, INK)
+		title.name = "RoutesPageTitle"
+	else:
 		var note := _label(_routes, tr("routes.recipe.note"), 12, NOTE, true)
 		note.name = "RoutesRecipeNote"
 	for route: Dictionary in routes:
-		_render_route(route, _entry(item))
+		_render_route(route, entry)
+	_render_sources(entry, not routes.is_empty())
+
+
+## 「ほかの手に入れ方」: a row for each way to get the good in view (docs/design/
+## ph3i-materials-and-tut3.md 2.3). A good with routes shows them under its
+## routes with a heading; a good without shows only its name and the rows.
+func _render_sources(entry: Dictionary, has_routes: bool) -> void:
+	if str(entry.get("item", "")) == FUEL_PAGE:
+		_render_fuels(entry)
+		return
+	var sources: Array = entry.get("sources", [])
+	if sources.is_empty():
+		return
+	if has_routes:
+		var heading := _label(_routes, tr("routes.source.other"), 14, INK)
+		heading.name = "RoutesSourceHeading"
+	var box := View.column(_routes)
+	box.name = "RoutesSources"
+	box.add_theme_constant_override("separation", 6)
+	for index in sources.size():
+		_render_source(box, sources[index], index, str(entry.item))
+
+
+## The fuel page: the fuels the build forms offer, each opening its page.
+func _render_fuels(entry: Dictionary) -> void:
+	var box := View.column(_routes)
+	box.name = "RoutesFuels"
+	box.add_theme_constant_override("separation", 4)
+	for code: Variant in entry.get("fuels", []):
+		var button := View.button(box, WorksPanel.kiln_fuel_name(str(code)), open_page.bind(str(code)))
+		button.name = "RoutesFuel_" + str(code)
+		button.flat = true
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+
+## One row: the kind (84 px), the sentence, the button.
+func _render_source(parent: Control, source: Dictionary, index: int, good: String) -> void:
+	var kind := str(source.kind)
+	var row := View.row(parent)
+	row.name = "RoutesSource_%s_%d" % [kind, index]
+	row.add_theme_constant_override("separation", 8)
+	var kinds := {"mine": tr("routes.source.kind.mine"), "gather": tr("routes.source.kind.gather"),
+		"make": tr("routes.source.kind.make"), "byproduct": tr("routes.source.kind.byproduct"),
+		"buy": tr("routes.source.kind.buy"), "water": tr("routes.source.kind.water"),
+		"order": tr("routes.source.kind.order"), "feed": tr("routes.source.kind.feed"),
+		"auto": tr("routes.source.kind.auto"), "inside": tr("routes.source.kind.inside"),
+		"pump": tr("routes.source.kind.pump"), "well": tr("routes.source.kind.well"),
+		"rock": tr("routes.source.kind.rock"), "recover": tr("routes.source.kind.recover")}
+	var head := _label(row, kinds.get(kind, kind), 12, NOTE)
+	head.custom_minimum_size.x = 84
+	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sentence := _text(row, _source_sentence(source, good), "", 13)
+	sentence.add_theme_color_override("font_color", INK)
+	sentence.name = "RoutesSourceText"
+	sentence.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	match kind:
+		"mine", "gather", "pump", "well", "rock", "recover":
+			_source_button(row, tr("routes.source.find"), find_on_map.bind(""))
+		"order":
+			_source_button(row, tr("routes.source.order_button"), find_on_map.bind(""))
+		"feed":
+			_source_button(row, tr("routes.source.feed_button"), find_on_map.bind(""))
+		"make":
+			_source_button(row, tr("routes.source.build"), find_on_map.bind(str(source.works)))
+		"byproduct":
+			_source_button(row, tr("routes.screen.open"), open_page.bind(str(source.of)))
+
+
+func _source_button(row: Control, text: String, action: Callable) -> void:
+	var button := View.button(row, text, action)
+	button.name = "RoutesSourceButton"
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _source_sentence(source: Dictionary, good: String) -> String:
+	match str(source.kind):
+		"mine":
+			return tr("routes.source.mine") % [tr("mine.panel.heading"), good_name(good)]
+		"gather":
+			var camp := tr("routes.source.gather") % Words.facility_name(str(source.works))
+			return tr("routes.source.gather_forest") % camp if str(source.get("place", "")) == "forest" else camp
+		"make":
+			return tr("routes.source.make") % [Words.facility_name(str(source.works)), good_name(str(source.from))]
+		"byproduct":
+			if str(source.get("works", "")).is_empty():
+				return tr("routes.source.byproduct_no_works") % good_name(str(source.of))
+			return tr("routes.source.byproduct") % [Words.facility_name(str(source.works)), good_name(str(source.of))]
+		"order":
+			return tr("routes.source.order")
+		"feed":
+			return tr("routes.source.feed")
+		"auto":
+			if source.get("price_per_t") == null:
+				return tr("routes.source.auto") % Words.facility_name(str(source.works))
+			return tr("routes.source.auto_priced") % [Words.facility_name(str(source.works)), Bar.grouped(str(roundi(float(source.price_per_t))))]
+		"inside":
+			return tr("routes.source.inside") % [Words.facility_name(str(source.works)), good_name(str(source.from))]
+		"pump":
+			return tr("routes.source.pump") % Words.facility_name(str(source.works))
+		"well":
+			return tr("routes.source.well")
+		"rock":
+			return tr("routes.source.rock") % good_name(good)
+		"recover":
+			return tr("routes.source.recover") % [Words.facility_name(str(source.works)), tr(DEVICES.get(str(source.device), "routes.device.hcl_absorber"))]
+		"buy":
+			if source.get("price_per_t") == null:
+				return tr("routes.source.buy_works_unpriced")
+			return tr("routes.source.buy_works") % Bar.grouped(str(roundi(float(source.price_per_t))))
+		"water":
+			return tr("routes.source.water")
+	return ""
+
+
+## 「地図で探す」「地図で建てる」: the map in 「資源の調査」, at the works' form when
+## one is named.
+func find_on_map(works: String) -> void:
+	RegionWorkspace.pending_works = {"kind": works}
+	get_tree().change_scene_to_file("res://scenes/region_map.tscn")
 
 
 ## A label with the text put in after it is added (PERF4 6).
@@ -293,6 +477,7 @@ func _render_band(parent: Control, route: Dictionary, entry: Dictionary, index: 
 		flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stack.add_child(flow)
 		flow.setup(_flow_model(band, cards[alt], scale, stage))
+		flow.row_pressed.connect(open_page)
 
 
 ## The weight (t) whose stream is the widest in the diagrams of one stage: the
@@ -323,6 +508,8 @@ func _flow_model(band: Dictionary, card: Dictionary, scale: float, stage: String
 
 
 const REDUCTANTS := ["coke", "charcoal"]
+## The page of the fuel (the item code the data gives it).
+const FUEL_PAGE := "fuel"
 const KINDS := {"inputs": "raw", "fuel": "fuel", "targets": "target", "byproducts": "byproduct"}
 
 
@@ -343,9 +530,13 @@ func _flow_row(entry_item: Dictionary, part: String) -> Dictionary:
 	if not called.is_empty():
 		tip = tr("routes.recipe.fuel_default") % good_name(code)
 	var amount: Variant = entry_item.amount
+	# PH3i: a press opens the page of the good (a generic 燃料 the page of the
+	# fuel), where the game has one.
+	var go := FUEL_PAGE if not called.is_empty() else code
 	return {"key": code, "side": "in" if part in ["inputs", "fuel"] else "out", "kind": KINDS[part],
 		"name": full.get_slice("（", 0) if full.length() > 8 else full, "tip": tip,
-		"amount": amount, "weight": "" if amount == null else _weight(float(amount))}
+		"amount": amount, "weight": "" if amount == null else _weight(float(amount)),
+		"link": go != item and not _entry(go).is_empty(), "go": go}
 
 
 ## 「1.8 t」. A weight under 0.01 t keeps its own digits (「0.002 t」), not 「0 t」.
@@ -382,11 +573,9 @@ func _render_site(parent: Control, key: String, side: String, tag_key: String) -
 func _render_records(parent: Control, route: Dictionary) -> void:
 	var recorded: bool = (route.rows as Array).any(func(row):
 		return row.get("record") != null or bool(row.get("factory", false)))
-	if not recorded:
-		var empty := _text(parent, tr("routes.records.empty"), "MutedLabel")
-		empty.name = "RouteNoRecord_" + str(route.key)
-		return
-	_render_table(parent, route)
+	# PH3i: nothing is said when there is no record.
+	if recorded:
+		_render_table(parent, route)
 
 
 ## 「くわしく」, closed until pressed: the story, the reactions and the source.
@@ -505,12 +694,6 @@ func select(work: String, code: String, route: String) -> void:
 func open_record(id: int) -> void:
 	var research := get_node_or_null("/root/NotebookWorkspace")
 	research.focus_record = id
-	var scene := get_tree().current_scene
-	if scene != null and scene.scene_file_path.ends_with("research_notebook.tscn"):
-		research.focus_record = 0
-		scene.call("select_record", id)
-		_close()
-		return
 	get_tree().change_scene_to_file("res://scenes/research_notebook.tscn")
 
 
@@ -540,11 +723,6 @@ func _show_on_map(facility: Dictionary) -> void:
 
 func _open_experiment(screen: String, tab: String) -> void:
 	pending_experiment = {"screen": screen, "tab": tab}
-	var scene := get_tree().current_scene
-	if scene != null and scene.scene_file_path.ends_with("lab_bench.tscn"):
-		_close()
-		open_pending.call_deferred(scene)
-		return
 	get_tree().change_scene_to_file("res://scenes/lab_bench.tscn")
 
 

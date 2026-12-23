@@ -340,6 +340,15 @@ func _lab_steps() -> void:
 
 	await _press("Reagent_unknown-a")
 	_bubble_step("first_experiment", 1, "ObserveButton", "observe")
+	# TUT3: observing the empty beaker is not what the text asks for.
+	current_scene.select_vessel("beaker")
+	await _frames()
+	await _press("ObserveButton")
+	await _frames(8)
+	_at("first_experiment", 1, "observing a beaker does not go on")
+	current_scene.clear_draft()
+	current_scene.select_vessel("unknown-a")
+	await _frames()
 	await _press("ObserveButton")
 	_bubble_step("first_experiment", 2, "ResearchRequest", "request")
 	await _press("ResearchRequest")
@@ -368,12 +377,36 @@ func _records_and_split() -> void:
 	await _press("SandboxNav_lab_bench")
 	await _frames(20)
 	_bubble_step("first_split", 0, "SourceVessel", "source")
+	# TUT3: another vessel as the source leaves the step; a sample's moves it on.
+	await _pick("SourceVessel", "water")
+	_at("first_split", 0, "a reagent is not a sample")
+	await _pick("SourceVessel", "beaker")
+	_at("first_split", 0, "a beaker is not a sample")
 	await _pick("SourceVessel", "unknown-a")
 	_bubble_step("first_split", 1, "DestinationVessel", "destination")
 	await _capture("tut1b-split.png")
+	await _pick("DestinationVessel", "unknown-a")
+	_at("first_split", 1, "the sample is not an empty beaker")
+	await _pick("DestinationVessel", "waste")
+	_at("first_split", 1, "the waste is not an empty beaker")
+	# A source changed in the next steps sends it back.
 	await _pick("DestinationVessel", "beaker")
 	_bubble_step("first_split", 2, "TransferButton", "transfer")
+	await _pick("SourceVessel", "water")
+	await _frames(20)
+	_at("first_split", 0, "a changed source goes back to choosing it")
+	await _pick("SourceVessel", "unknown-a")
+	_at("first_split", 1, "the sample again")
+	await _pick("DestinationVessel", "beaker")
+	_bubble_step("first_split", 2, "TransferButton", "transfer")
+	await _pick("DestinationVessel", "test-a")
+	await _frames(20)
+	_at("first_split", 1, "a changed destination goes back to choosing it")
+	await _pick("DestinationVessel", "beaker")
+	_bubble_step("first_split", 2, "TransferButton", "transfer")
+	# A transfer that is not in the draft (nothing to move) does not go on.
 	await _press("TransferButton")
+	check(current_scene.draft.size() > 0, "the transfer is in the draft")
 	_bubble_step("first_split", 3, "ResearchRequest", "split request")
 	await _press("ResearchRequest")
 	await _frames(20)
@@ -415,7 +448,17 @@ func _build_step() -> void:
 	await _frames(20)
 	_bubble_step("first_build", 1, "WorksKind", "choose the logging camp")
 	await _capture("tut1b-build.png")
+	# TUT3: another works does not move it on; the logging camp does.
+	await _pick("WorksKind", "charcoal_kiln")
+	_at("first_build", 1, "a charcoal kiln is not the logging camp")
+	await _pick("WorksKind", "logging_camp")
+	_bubble_step("first_build", 2, "WorksBuild", "build")
+	# A kind changed while building goes back to choosing it.
+	await _pick("WorksKind", "charcoal_kiln")
+	await _frames(20)
+	_at("first_build", 1, "a changed kind goes back")
 	await _act("WorksKind")
+	await _pick("WorksKind", "logging_camp")
 	_bubble_step("first_build", 2, "WorksBuild", "build")
 	var funds: int = sandbox.state().funds
 	await _press("WorksBuild")
@@ -533,6 +576,57 @@ func _play(id: String) -> void:
 	check(tutorial.done.has(id), "finished " + id)
 
 
+## PH3i 3.3: the phases, the next phase, choosing a great work, then the routes
+## screen opens at its first good: the diagram, a material's page, the route.
+func _great_works_tutorial() -> void:
+	var id := "great_works"
+	if not check(tutorial.active_id == id, "screen tutorial great_works, at " + tutorial.active_id):
+		return
+	var steps: Array = tutorial.definition(id).steps
+	check(steps.size() == 6, "six steps")
+	_bubble_step(id, 0, str(steps[0].target), "phases")
+	await _press("TutorialNext", _overlay().bubble)
+	_bubble_step(id, 1, str(steps[1].target), "next phase")
+	await _press("TutorialNext", _overlay().bubble)
+	_bubble_step(id, 2, str(steps[2].target), "choose")
+	await _frames(20)
+	_at(id, 2, "still choosing")
+	await _press("GreatWorkPick", _find("GreatWork_p1_salt_store"))
+	await _frames(40)
+	check(current_scene.scene_file_path.ends_with("routes.tscn"), "the routes screen opens by itself")
+	_bubble_step(id, 3, "RouteBand_*", "the diagram")
+	check(_find("RoutesReturn") == null, "opened by the tutorial: no way back")
+	await _press("TutorialNext", _overlay().bubble)
+	_bubble_step(id, 4, "RouteInputs", "a material")
+	# PH3i.1: one frame around all that goes in; the balloon stays clear of it.
+	var inputs := tutorial.resolve(current_scene, "RouteInputs") as Control
+	if check(inputs != null, "the frame of the materials"):
+		var frame := inputs.get_global_rect()
+		var all_in := true
+		for holder: Node in inputs.get_parent().get_children():
+			if String(holder.name).begins_with("RouteSlot_") and (holder as Control).position.x < 10.0:
+				all_in = all_in and frame.encloses((holder as Control).get_global_rect())
+		check(all_in, "every material row is inside the frame")
+		check(not _overlay().bubble.get_global_rect().intersects(frame), "the balloon does not cover the materials")
+	var row := tutorial.resolve(current_scene, "RouteSlot_*") as Control
+	if check(row != null, "a row of the diagram"):
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		row.gui_input.emit(click)
+		await _frames(20)
+	_bubble_step(id, 5, "RoutesBack|RouteSelect_*", "choose the route")
+	_framed("RoutesBack", true, "the way back is framed on a material's page")
+	await _press("RoutesBack")
+	await _frames(20)
+	_framed("RouteSelect_*", true, "the button of the route")
+	var select := tutorial.resolve(current_scene, "RouteSelect_*") as BaseButton
+	if check(select != null, "a route to choose"):
+		await _press(str(select.name))
+	await _frames(20)
+	check(tutorial.done.has(id), "finished " + id)
+
+
 func _screen_tutorials() -> void:
 	# The planet is on screen, its tutorial not seen yet.
 	await _frames(20)
@@ -589,7 +683,7 @@ func _screen_tutorials() -> void:
 
 	await _press("SandboxNav_great_works")
 	await _frames(20)
-	await _play("great_works")
+	await _great_works_tutorial()
 
 	await _press("SandboxNav_orders")
 	await _frames(20)

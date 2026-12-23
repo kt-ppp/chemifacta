@@ -7,7 +7,7 @@ extends PanelContainer
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Words = preload("res://scripts/great_works_text.gd")
-const Routes = preload("res://scripts/routes_panel.gd")
+const Routes = preload("res://scripts/routes_screen.gd")
 const Texts = preload("res://scripts/routes_text.gd")
 const Overlay = preload("res://scripts/tutorial_overlay.gd")
 const PlanetScreen = preload("res://scripts/planet.gd")
@@ -238,7 +238,7 @@ func _build_chosen(work: Dictionary) -> void:
 			_show = View.button(_body, tr("great_work.guide.show"), show_on_map)
 			_show.name = "GreatWorkShow"
 		var about := str(guidance.step.item)
-		var routes := View.button(_body, tr("routes.screen.open"), func(): Routes.open(get_tree().current_scene, about))
+		var routes := View.button(_body, tr("routes.screen.open"), func(): Routes.open_at(self, about))
 		routes.name = "GreatWorkRoutes"
 	# PH1g: a good to sell while the money runs low.
 	if guidance.get("surplus") != null:

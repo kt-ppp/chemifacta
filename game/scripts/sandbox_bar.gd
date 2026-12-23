@@ -6,6 +6,7 @@ static var NAVIGATION: Array:
 			[str(TranslationServer.translate("sandbox_bar.navigation.planet")), "planet"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text")), "region"], [str(TranslationServer.translate("sandbox_bar.navigation.text_2")), "region_map"], [str(TranslationServer.translate("sandbox_bar.navigation.text_3")), "location_study"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text_4")), "facility"], [str(TranslationServer.translate("sandbox_bar.navigation.text_5")), "lab_bench"], [str(TranslationServer.translate("sandbox_bar.navigation.text_6")), "research_notebook"],
+			[str(TranslationServer.translate("sandbox_bar.navigation.routes")), "routes"],
 			[str(TranslationServer.translate("great_work.nav")), "great_works"],
 			[str(TranslationServer.translate("sandbox_bar.navigation.text_7")), "orders"], [str(TranslationServer.translate("sandbox_bar.navigation.text_8")), "ledger"], [str(TranslationServer.translate("sandbox_bar.navigation.text_9")), "title"],
 		]
@@ -188,7 +189,8 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(spacer)
 	var navigation := HBoxContainer.new()
-	navigation.add_theme_constant_override("separation", 4)
+	# PH3i: 2 px (was 4) keeps the bar within 1280 px with 「製法」 added.
+	navigation.add_theme_constant_override("separation", 2)
 	line.add_child(navigation)
 	# W3: the region the regional screens show, left of 「惑星」.
 	var shown := Label.new()

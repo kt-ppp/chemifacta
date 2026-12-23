@@ -140,7 +140,6 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	button(header, tr("routes.screen.title"), func(): load("res://scripts/routes_panel.gd").open(self)).name = "OpenRoutes"
 	button(header, tr("research_notebook.build_ui.text"), func(): load("res://scripts/recovery_panel.gd").open(self, "notebook")).name = "OpenAmmoniaRecovery"
 	button(header, tr("sulfuric_panel.title"), func(): load("res://scripts/sulfuric_panel.gd").open(self, "notebook")).name = "OpenSulfuricAcid"
 	button(header, tr("incident_log.title"), func(): load("res://scripts/incident_panel.gd").open(self)).name = "OpenIncidentLog"
