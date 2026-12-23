@@ -266,7 +266,11 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
                         && keep.back < index
                         && keep.check.starts_with("check:")
                         && condition(&keep.check, &ids),
-                    || format!("{at}: a keep is a known check on a bubble, going back to an earlier step"),
+                    || {
+                        format!(
+                            "{at}: a keep is a known check on a bubble, going back to an earlier step"
+                        )
+                    },
                 )?;
             }
             check(
@@ -347,14 +351,7 @@ mod tests {
         );
         assert_eq!(data.tutorials.len() - first.len(), 30);
         // TUT3: the steps that ask for one thing check that it was chosen.
-        let steps = |id: &str| {
-            &data
-                .tutorials
-                .iter()
-                .find(|t| t.id == id)
-                .unwrap()
-                .steps
-        };
+        let steps = |id: &str| &data.tutorials.iter().find(|t| t.id == id).unwrap().steps;
         let split = steps("first_split");
         assert_eq!(split[0].expect, "check:bench_source_sample");
         assert_eq!(split[1].expect, "check:bench_destination_empty");
