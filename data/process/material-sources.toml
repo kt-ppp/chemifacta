@@ -1,0 +1,105 @@
+# PH3i (docs/design/ph3i-materials-and-tut3.md 2.4): where a good or a raw
+# material comes from in the game, for the screen 「製法」. Keys and kinds only:
+# the sentences are the screen's. Only what the game really lets the player do
+# is written here; a Rust test (crates/chemifacta-economy/tests/all/ph3i_material_sources.rs)
+# checks the works kinds, the deposits and the merchant's goods against the
+# real lists, and lists the goods of the diagrams that have no way yet.
+# By-products are not written: they are read from data/process/routes.toml.
+#
+# kind = "mine"   : a mine (採掘所) at a surveyed deposit of `deposit` (a mineral
+#                   of the world, snake_case)
+# kind = "gather" : the works `works` (a works kind); `place = "forest"` where it needs a forest
+# kind = "make"   : the works `works` makes it from `from` (a works the screen has no route for)
+# kind = "buy"    : the city's merchant sells `chemical` (sulfuric_acid); the works buy it themselves
+# kind = "water"  : drawn from a river or a lake near the facility
+schema = 1
+
+[[item]]
+key = "limestone"
+[[item.source]]
+kind = "mine"
+deposit = "limestone"
+
+[[item]]
+key = "coal"
+[[item.source]]
+kind = "mine"
+deposit = "coal"
+
+[[item]]
+key = "sulfur"
+[[item.source]]
+kind = "mine"
+deposit = "native_sulfur"
+
+[[item]]
+key = "hematite"
+[[item.source]]
+kind = "mine"
+deposit = "hematite"
+
+[[item]]
+key = "pyrite"
+[[item.source]]
+kind = "mine"
+deposit = "pyrite"
+
+[[item]]
+key = "river_sand"
+[[item.source]]
+kind = "mine"
+deposit = "river_sand"
+
+[[item]]
+key = "nitratine"
+[[item.source]]
+kind = "mine"
+deposit = "nitratine"
+
+[[item]]
+key = "copper_ore"
+[[item.source]]
+kind = "mine"
+deposit = "chalcopyrite"
+
+[[item]]
+key = "oxide_copper_ore"
+[[item.source]]
+kind = "mine"
+deposit = "atacamite"
+
+[[item]]
+key = "lead_ore"
+[[item.source]]
+kind = "mine"
+deposit = "galena"
+
+[[item]]
+key = "manganese_ore"
+[[item.source]]
+kind = "mine"
+deposit = "pyrolusite"
+
+[[item]]
+key = "bauxite"
+[[item.source]]
+kind = "mine"
+deposit = "bauxite"
+
+[[item]]
+key = "wood"
+[[item.source]]
+kind = "gather"
+works = "logging_camp"
+place = "forest"
+
+[[item]]
+key = "water"
+[[item.source]]
+kind = "water"
+
+[[item]]
+key = "sulfuric_acid"
+[[item.source]]
+kind = "buy"
+chemical = "sulfuric_acid"

@@ -128,34 +128,25 @@ func _great_works() -> void:
 	_at("great_works", 0, "opened")
 	check(_find("TutorialOk", _bubble()) == null, "▶ before the last step")
 	await _press("TutorialNext", _bubble())
-	_at("great_works", 1, "choose")
+	_at("great_works", 1, "the next phase")
+	await _press("TutorialNext", _bubble())
+	_at("great_works", 2, "choose")
 	var pick := _find("GreatWorkPick", salt) as Button
 	var frame: Control = tutorial.overlay.frame
 	check(frame.visible and frame.get_global_rect().grow(0.5).encloses(pick.get_global_rect())
 		and frame.get_global_rect().size.y < pick.size.y + 8.0, "the frame on the salt store's button")
 	await _capture("tut2-recommend.png")
+	# PH3i: the text asks for a choice, so only the choice moves it on (▶ is not there yet).
+	check(_find("TutorialNext", _bubble()) == null or (_find("TutorialNext", _bubble()) as Button).disabled, "▶ waits for the choice")
 	await _press("GreatWorkPick", salt)
-	_at("great_works", 2, "choosing goes on by one step")
+	await _frames(30)
+	_at("great_works", 3, "choosing goes on by one step, to the routes screen")
+	check(current_scene.scene_file_path.ends_with("routes.tscn"), "on the routes screen")
+
+	check((_find("TutorialPage", _bubble()) as Label).text == "4 / 6", "4 / 6")
+	check(_find("TutorialNext", _bubble()) != null, "▶ on the diagram's step")
+	await _scene("great_works")
 	check(_badge() == null and _find("GreatWorkRecommendNote") == null, "no recommendation once chosen")
-
-	check(_find("TutorialNext", _bubble()) == null, "no ▶ on the last step")
-	var ok := _find("TutorialOk", _bubble()) as Button
-	check(ok != null and not ok.disabled and ok.text == tr("tutorial.ui.ok") and ok.theme_type_variation == &"AccentButton", "OK")
-	check((_find("TutorialPage", _bubble()) as Label).text == "3 / 3", "3 / 3")
-	await _capture("tut2-ok.png")
-
-	# Back to the choice: doing it again goes on again, by one step.
-	await _press("TutorialPrev", _bubble())
-	_at("great_works", 1, "back")
-	await _press("GreatWorkPick", _find("GreatWork_" + WATER))
-	_at("great_works", 2, "pressed again after ◀")
-	var dialog := _find("GreatWorkSwitchConfirmation") as ConfirmationDialog
-	if check(dialog != null, "the switch is still confirmed"):
-		dialog.confirmed.emit()
-		await _frames()
-	check(_badge() == null, "another choice does not bring it back")
-	await _press("TutorialOk", _bubble())
-	check(tutorial.active_id.is_empty() and tutorial.done.has("great_works") and not _bubble().visible, "OK ends and records it")
 
 
 ## Buttons a step's text asks for.

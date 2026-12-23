@@ -1394,6 +1394,7 @@ sandbox_bar.navigation.text_3,立地
 sandbox_bar.navigation.text_4,施設
 sandbox_bar.navigation.text_5,実験台
 sandbox_bar.navigation.text_6,研究ノート
+sandbox_bar.navigation.routes,製法
 sandbox_bar.navigation.text_7,発注
 sandbox_bar.navigation.text_8,帳簿
 sandbox_bar.navigation.text_9,タイトル
@@ -7993,9 +7994,15 @@ tutorial.great_works.title,大事業
 tutorial.great_works.phase.title,フェーズ
 tutorial.great_works.phase.body,左にフェーズが並びます。今のフェーズの大事業のどれか 1 つを納め切ると、次のフェーズへ進みます。
 tutorial.great_works.choose.title,大事業を選ぶ
-tutorial.great_works.choose.body,作れそうな品の大事業を選びましょう。はじめてなら [b]塩の大倉[/b] がおすすめです。[b]この大事業を選ぶ[/b] を押すと、右に方針のカードが出ます。
+tutorial.great_works.choose.body,納める品を見て、1 つ選びます。はじめてなら [b]塩の大倉[/b] がおすすめです。
 tutorial.great_works.next.title,次のフェーズ
 tutorial.great_works.next.body,右に、次のフェーズで開くものが出ます。
+tutorial.great_works.flow.title,作り方を見る
+tutorial.great_works.flow.body,納める品の作り方です。左から材料が入り、右に品物が出ます。線が太いほど、重さが大きくなります。
+tutorial.great_works.material.title,材料の手に入れ方
+tutorial.great_works.material.body,材料の名前を押すと、その材料の手に入れ方が出ます。どれか 1 つ押してみましょう。
+tutorial.great_works.route.title,製法を選ぶ
+tutorial.great_works.route.body,[b]この製法で進める[/b] を押すと、次にすることが地域の画面のカードに出ます。
 great_work.next.separator,・
 great_work.refusal.region_locked,この地域へは、フェーズ %d に進むと調査隊を送れます。大事業を納めてフェーズを進めましょう。
 great_work.refusal.researcher_limit,研究員は、今のフェーズでは %d 人までです。大事業を納めてフェーズを進めると増やせます。
@@ -8434,15 +8441,35 @@ routes.material.sodium_metal,金属ナトリウム
 routes.material.madder_root,茜の根
 routes.screen.title,製法
 routes.screen.group_great,大事業の品
-routes.screen.group_other,そのほかの品
+routes.screen.group_other,ほかの品
+routes.screen.group_materials,原料と燃料
+routes.search,品の名前で探す
+routes.back,戻る
+routes.history,← %s
+routes.source.other,ほかの手に入れ方
+routes.source.kind.mine,掘る
+routes.source.kind.gather,採る
+routes.source.kind.make,作る
+routes.source.kind.byproduct,副産物
+routes.source.kind.buy,買う
+routes.source.kind.water,引く
+routes.source.mine,「%s」を建てます。%s が見つかった場所に建てられます。
+routes.source.gather,「%s」を建てます。
+routes.source.gather_forest,森のある場所に%s
+routes.source.make,「%s」で %s から作ります。
+routes.source.byproduct,%s を作ると一緒に出ます。
+routes.source.buy_works,工場が、足りない分を商人から買います。今の値段は %s 銀/t です。
+routes.source.buy_works_unpriced,工場が、足りない分を商人から買います。
+routes.source.water,施設の近くの川や湖から引きます。
+routes.source.find,地図で探す
+routes.source.build,地図で建てる
 routes.screen.open,製法を見る
 routes.screen.select,この製法で進める
 routes.flow.chosen,この製法で進めています
-routes.screen.no_facility,このゲームでは、まだこの製法の施設がありません。
-routes.screen.note,製法の道筋と量の比は、遊ぶ人のための資料です。ゲームの中の研究者が知っているとは限りません。
+routes.screen.no_facility,施設はまだありません
 routes.screen.reactions,主な反応
 routes.screen.source,出典：%s
-routes.recipe.note,流れの太さと数は、建てる欄の既定の大きさの施設 1 つが 1 日に使う重さと作る重さの目安です。燃料は既定の燃料のときの量です。空気や煙、蒸発した水、残りの液などは描いていないので、左右の合計は同じになりません。条件を変えると変わります。
+routes.recipe.note,数字は施設 1 つの 1 日の量、線の太さは重さです。
 routes.recipe.day,1 日
 routes.recipe.join,・
 routes.recipe.fuel,燃料
@@ -8451,7 +8478,6 @@ routes.recipe.byproduct,副産物
 routes.site.good,向く所
 routes.site.bad,向かない所
 routes.records.title,自分の記録
-routes.records.empty,まだ記録がありません。実験台やパイロットで試すと、温度と収率がここに残ります。
 routes.more,くわしく
 routes.state.untried,未試行
 routes.state.bench,実験した

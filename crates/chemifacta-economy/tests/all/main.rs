@@ -33,6 +33,7 @@ mod nuc1d_works;
 mod nuc1f_safety;
 mod ops1;
 mod perf1;
+mod ph3i_material_sources;
 mod pilot_balance;
 mod r1_recovery;
 mod regional;

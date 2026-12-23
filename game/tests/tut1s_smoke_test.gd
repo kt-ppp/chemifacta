@@ -576,6 +576,47 @@ func _play(id: String) -> void:
 	check(tutorial.done.has(id), "finished " + id)
 
 
+## PH3i 3.3: the phases, the next phase, choosing a great work, then the routes
+## screen opens at its first good: the diagram, a material's page, the route.
+func _great_works_tutorial() -> void:
+	var id := "great_works"
+	if not check(tutorial.active_id == id, "screen tutorial great_works, at " + tutorial.active_id):
+		return
+	var steps: Array = tutorial.definition(id).steps
+	check(steps.size() == 6, "six steps")
+	_bubble_step(id, 0, str(steps[0].target), "phases")
+	await _press("TutorialNext", _overlay().bubble)
+	_bubble_step(id, 1, str(steps[1].target), "next phase")
+	await _press("TutorialNext", _overlay().bubble)
+	_bubble_step(id, 2, str(steps[2].target), "choose")
+	await _frames(20)
+	_at(id, 2, "still choosing")
+	await _press("GreatWorkPick", _find("GreatWork_p1_salt_store"))
+	await _frames(40)
+	check(current_scene.scene_file_path.ends_with("routes.tscn"), "the routes screen opens by itself")
+	_bubble_step(id, 3, "RouteBand_*", "the diagram")
+	check(_find("RoutesReturn") == null, "opened by the tutorial: no way back")
+	await _press("TutorialNext", _overlay().bubble)
+	_bubble_step(id, 4, "RouteSlot_*", "a material")
+	var row := tutorial.resolve(current_scene, "RouteSlot_*") as Control
+	if check(row != null, "a row of the diagram"):
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		row.gui_input.emit(click)
+		await _frames(20)
+	_bubble_step(id, 5, "RoutesBack|RouteSelect_*", "choose the route")
+	_framed("RoutesBack", true, "the way back is framed on a material's page")
+	await _press("RoutesBack")
+	await _frames(20)
+	_framed("RouteSelect_*", true, "the button of the route")
+	var select := tutorial.resolve(current_scene, "RouteSelect_*") as BaseButton
+	if check(select != null, "a route to choose"):
+		await _press(str(select.name))
+	await _frames(20)
+	check(tutorial.done.has(id), "finished " + id)
+
+
 func _screen_tutorials() -> void:
 	# The planet is on screen, its tutorial not seen yet.
 	await _frames(20)
@@ -632,7 +673,7 @@ func _screen_tutorials() -> void:
 
 	await _press("SandboxNav_great_works")
 	await _frames(20)
-	await _play("great_works")
+	await _great_works_tutorial()
 
 	await _press("SandboxNav_orders")
 	await _frames(20)

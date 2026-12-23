@@ -344,6 +344,23 @@ func _enter_step() -> void:
 	_day_before = _day()
 	_wood_sold_before = _wood_sold_kg()
 	overlay.step_changed()
+	# TUT3: a step may take the player to a screen.
+	if not str(current_step().get("open_screen", "")).is_empty():
+		_open_screen.call_deferred(str(current_step().open_screen), _serial)
+
+
+## 「製法」 at the first good of the great work just chosen (PH3i 3.3).
+func _open_screen(screen_name: String, serial: int) -> void:
+	if serial != _serial or active_id.is_empty() or screen_name != "routes":
+		return
+	var work := Card.chosen(Card.read(self))
+	var goods: Array = work.get("goods", [])
+	if goods.is_empty() or screen_id == "routes":
+		return
+	var routes: Script = load("res://scripts/routes_screen.gd")
+	routes.pending_item = str(goods[0].item)
+	routes.pending_back = ""
+	get_tree().change_scene_to_file("res://scenes/routes.tscn")
 
 
 func _leave_step() -> void:

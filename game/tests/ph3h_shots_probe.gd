@@ -30,8 +30,7 @@ func find(node_name: String, from: Node = null) -> Node:
 
 
 func panel() -> Node:
-	var found := current_scene.find_child("ToolPanelLayer", false, false)
-	return null if found == null else found.find_child("RoutesPanel", true, false)
+	return current_scene.find_child("RoutesPanel", true, false)
 
 
 func press(node_name: String, from: Node = null) -> void:
@@ -73,7 +72,7 @@ func run() -> void:
 	sandbox.start_new(123)
 	change_scene_to_file("res://scenes/research_notebook.tscn")
 	await frames(30)
-	await press("OpenRoutes")
+	await press("SandboxNav_routes")
 	for good in ["soda_ash", "pig_iron", "salt", "sulfuric_acid", "preserved_food", "aluminium"]:
 		await press("RoutesGood_" + good, panel())
 		await each_route(good)

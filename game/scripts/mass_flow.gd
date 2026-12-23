@@ -8,10 +8,14 @@ extends Control
 ## model = {
 ##   "rows": [{"key", "side": "in"|"out", "kind": "raw"|"fuel"|"target"|"byproduct",
 ##             "name", "tip", "amount": float or null}],
+##             "go": the page a press opens (only with "link": true; PH3i)},
 ##   "scale": the weight (t) whose stream is 60 px wide, 0 where there are no numbers,
 ##   "box_name": the facility's (or the step's) name,
 ##   "day": "1 日" where there are numbers, else "",
 ## }
+
+## PH3i: a row of the diagram that has a page was pressed (its `go`).
+signal row_pressed(page: String)
 
 const INK := Color("E4EAF1")
 const NOTE := Color("93A1B0")
@@ -40,6 +44,8 @@ var _box_name: Label
 var _box_day: Label
 var _box_stack: VBoxContainer
 var _box_style: StyleBoxFlat
+## PH3i: the underlines of the rows that can be pressed, shown on a hover or a focus.
+var _rules: Dictionary = {}
 
 
 func setup(value: Dictionary) -> void:
@@ -104,6 +110,12 @@ func _build_labels() -> void:
 		holder.tooltip_text = str(entry.tip)
 		holder.mouse_entered.connect(_set_hover.bind(index))
 		holder.mouse_exited.connect(_clear_hover.bind(index))
+		if bool(entry.get("link", false)):
+			holder.focus_mode = Control.FOCUS_ALL
+			holder.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			holder.gui_input.connect(_row_input.bind(index))
+			holder.focus_entered.connect(_sync_rules)
+			holder.focus_exited.connect(_sync_rules)
 		add_child(holder)
 		_rows[index].holder = holder
 		var left: bool = entry.side == "in"
@@ -113,6 +125,15 @@ func _build_labels() -> void:
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT
 		name_label.text = str(entry.name)
 		_rows[index].name_label = name_label
+		if bool(entry.get("link", false)):
+			# 「押せる」: a 1 px line under the name on a hover or a focus.
+			var rule := ColorRect.new()
+			rule.name = "SlotUnderline"
+			rule.color = NAME_COLOURS[entry.kind]
+			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rule.visible = false
+			holder.add_child(rule)
+			_rules[index] = rule
 		if entry.get("amount") != null:
 			var weight := _label(holder, 13, INK, true)
 			weight.name = "SlotAmount"
@@ -147,7 +168,8 @@ func _box_left() -> float:
 
 func _layout() -> void:
 	var flow := _flow_width()
-	for row: Dictionary in _rows:
+	for index in _rows.size():
+		var row: Dictionary = _rows[index]
 		var holder: Control = row.holder
 		var left: bool = row.entry.side == "in"
 		holder.position = Vector2(0.0 if left else TEXT_W + 2.0 * flow + BOX_W, row.text_y - row.height / 2.0)
@@ -167,6 +189,8 @@ func _layout() -> void:
 				weight.size = Vector2(WEIGHT_W, row.height)
 			name_label.position = Vector2(GAP + weight_w + (GAP if weight != null else 0.0), 0.0)
 		name_label.size = Vector2(name_w, row.height)
+		if _rules.has(index):
+			_place_rule(index, row, left, name_label, name_w)
 	_box_stack.position = Vector2(_box_left() + 6.0, (_height - _box_h) / 2.0 + 4.0)
 	_box_stack.size = Vector2(BOX_W - 12.0, _box_h - 8.0)
 	queue_redraw()
@@ -176,12 +200,41 @@ func _set_hover(index: int) -> void:
 	if _hover != index:
 		_hover = index
 		queue_redraw()
+	_sync_rules()
 
 
 func _clear_hover(index: int) -> void:
 	if _hover == index:
 		_hover = -1
 		queue_redraw()
+	_sync_rules()
+
+
+## The line under a name: as wide as the text, at the foot of the row's text.
+func _place_rule(index: int, row: Dictionary, left: bool, name_label: Label, name_w: float) -> void:
+	var rule: ColorRect = _rules[index]
+	var font := name_label.get_theme_font("font")
+	var text_w := minf(font.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, name_w)
+	var line_h := font.get_height(13)
+	rule.size = Vector2(text_w, 1.0)
+	var x := name_label.position.x + (name_w - text_w if left else 0.0)
+	rule.position = Vector2(x, (float(row.height) + line_h) / 2.0)
+
+
+func _sync_rules() -> void:
+	for index: int in _rules:
+		var holder: Control = _rows[index].holder
+		(_rules[index] as ColorRect).visible = _hover == index or holder.has_focus()
+
+
+## A press (or Enter, Space) on a name or a weight of a row that has a page.
+func _row_input(event: InputEvent, index: int) -> void:
+	var press := event as InputEventMouseButton
+	var key := event as InputEventKey
+	if (press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT) \
+			or (key != null and key.pressed and not key.echo and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER or key.keycode == KEY_SPACE)):
+		(_rows[index].holder as Control).accept_event()
+		row_pressed.emit(str(_rows[index].entry.get("go", _rows[index].entry.key)))
 
 
 ## The y of stream `row` at `u` (0 at its start, 1 at its end): level at both
@@ -247,6 +300,14 @@ func _gui_input(event: InputEvent) -> void:
 		if found != _hover:
 			_hover = found
 			queue_redraw()
+			_sync_rules()
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if found >= 0 \
+			and bool(_rows[found].entry.get("link", false)) else Control.CURSOR_ARROW
+	var press := event as InputEventMouseButton
+	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
+		var at := _stream_at(press.position)
+		if at >= 0 and bool(_rows[at].entry.get("link", false)):
+			row_pressed.emit(str(_rows[at].entry.get("go", _rows[at].entry.key)))
 
 
 func _get_tooltip(at_position: Vector2) -> String:
@@ -258,3 +319,4 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_MOUSE_EXIT and _hover != -1:
 		_hover = -1
 		queue_redraw()
+		_sync_rules()
