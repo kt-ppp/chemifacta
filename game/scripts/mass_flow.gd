@@ -101,7 +101,16 @@ func _label(parent: Control, size: int, colour: Color, mono: bool = false) -> La
 	return label
 
 
+## PH3i.1: one frame around the whole column of what goes in (the tutorial's
+## 「材料の手に入れ方」 frames it, and its balloon stays below).
+var _inputs_frame: Control
+
+
 func _build_labels() -> void:
+	_inputs_frame = Control.new()
+	_inputs_frame.name = "RouteInputs"
+	_inputs_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_inputs_frame)
 	for index in _rows.size():
 		var entry: Dictionary = _rows[index].entry
 		var holder := Control.new()
@@ -191,6 +200,17 @@ func _layout() -> void:
 		name_label.size = Vector2(name_w, row.height)
 		if _rules.has(index):
 			_place_rule(index, row, left, name_label, name_w)
+	var top := INF
+	var bottom := -INF
+	for row: Dictionary in _rows:
+		if row.entry.side == "in":
+			top = minf(top, row.text_y - row.height / 2.0)
+			bottom = maxf(bottom, row.text_y + row.height / 2.0)
+	if top < bottom:
+		_inputs_frame.position = Vector2(-4.0, top - 4.0)
+		_inputs_frame.size = Vector2(TEXT_W + 8.0, bottom - top + 8.0)
+	else:
+		_inputs_frame.size = Vector2.ZERO
 	_box_stack.position = Vector2(_box_left() + 6.0, (_height - _box_h) / 2.0 + 4.0)
 	_box_stack.size = Vector2(BOX_W - 12.0, _box_h - 8.0)
 	queue_redraw()

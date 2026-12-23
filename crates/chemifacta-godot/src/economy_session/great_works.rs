@@ -173,11 +173,11 @@ fn routes_view(planet: &World, studies: &RouteStudies) -> Result<Value, Refusal>
     let derived = derive(book);
     let price = merchant_price_per_t(planet, home);
     let ways = |item: &str, own: bool| -> Vec<Value> {
-        sources_of(written, &derived, item)
+        sources_of(book, written, &derived, item)
             .into_iter()
             // A good's own page already shows the facility that makes it.
             .filter(|source| !(own && matches!(source, Source::Make { .. })))
-            .map(|source| source_value(&source, price))
+            .map(|source| source_value(planet, home, item, &source, price))
             .collect()
     };
     let mut listed = Vec::new();
@@ -289,11 +289,37 @@ fn merchant_price_per_t(planet: &World, region: RegionNumber) -> Option<f64> {
         .then_some(lot.silver_per_kg * 1000.0)
 }
 
-/// A way to get a good as the screen words it (`price` is the merchant's now).
-fn source_value(source: &Source, price: Option<f64>) -> Value {
+/// The code of the merchant's price the works read for a good they buy
+/// themselves (PH3i.1). Goods whose price comes from another table (the resin
+/// works' own, the alizarin works') are said without a price.
+fn auto_price_code(item: &str, works: &str) -> Option<&'static str> {
+    match (item, works) {
+        ("caustic_soda", "alumina_works") => Some("sodium_hydroxide"),
+        ("hydrochloric_acid", "glue_works") => Some("hydrochloric_acid"),
+        ("fluorspar", "fluoride_works") => Some("fluorspar"),
+        ("aluminium_fluoride", "aluminium_works") => Some("aluminium_fluoride"),
+        _ => None,
+    }
+}
+
+/// A way to get a good as the screen words it (`price` is the merchant's now
+/// for sulfuric acid).
+fn source_value(
+    planet: &World,
+    home: RegionNumber,
+    item: &str,
+    source: &Source,
+    price: Option<f64>,
+) -> Value {
     match source {
         Source::Buy { chemical } => {
             json!({"kind": "buy", "chemical": chemical, "price_per_t": price, "by": "works"})
+        }
+        Source::Auto { works } => {
+            let per_t = auto_price_code(item, works)
+                .and_then(|code| planet.works_merchant_price_per_kg(home, code))
+                .map(|per_kg| per_kg * 1000.0);
+            json!({"kind": "auto", "works": works, "price_per_t": per_t})
         }
         other => serde_json::to_value(other).unwrap_or(Value::Null),
     }

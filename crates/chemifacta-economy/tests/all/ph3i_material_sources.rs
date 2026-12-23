@@ -4,7 +4,9 @@
 //! that have no way yet are listed (and so cannot grow unnoticed).
 
 use chemifacta_core::{
-    material_sources::{MaterialSources, Source, derive, sources_of, without_source},
+    material_sources::{
+        MaterialSources, Source, derive, material_pages, sources_of, unbuilt_only, without_source,
+    },
     routes::RouteBook,
 };
 use chemifacta_economy::{
@@ -25,6 +27,19 @@ fn pascal(snake: &str) -> String {
                 .unwrap_or_default()
         })
         .collect()
+}
+
+/// Facilities of the game that are not a `WorksKind` (a factory of the salt
+/// and the chamber models, the mine).
+const OTHER_FACILITIES: [&str; 4] = [
+    "saltworks",
+    "soda_works",
+    "sulfuric_works",
+    "limestone_mine",
+];
+
+fn is_facility(name: &str) -> bool {
+    kind(name).is_some() || OTHER_FACILITIES.contains(&name)
 }
 
 fn kind(name: &str) -> Option<WorksKind> {
@@ -63,7 +78,26 @@ fn every_written_way_names_a_real_thing() {
                         "{works}: place"
                     );
                 }
-                Source::Make { works, .. } => assert!(kind(works).is_some(), "{works}"),
+                Source::Make { works, from } => {
+                    assert!(kind(works).is_some(), "{works}");
+                    assert!(!from.is_empty());
+                }
+                Source::Feed { works } | Source::Auto { works } => {
+                    assert!(is_facility(works), "{}: {works} is no works", item.key);
+                }
+                Source::Inside { works, from } => {
+                    assert!(is_facility(works), "{}: {works}", item.key);
+                    assert!(!from.is_empty());
+                }
+                Source::Pump { works } => assert_eq!(works, "saltworks"),
+                Source::Recover { works, device } => {
+                    // The absorber is added to the Leblanc soda factory.
+                    assert_eq!(
+                        (works.as_str(), device.as_str()),
+                        ("soda_works", "hcl_absorber")
+                    );
+                }
+                Source::Order | Source::Well | Source::Rock => {}
                 Source::Buy { chemical } => {
                     assert!(
                         MerchantChemical::ALL
@@ -81,12 +115,7 @@ fn every_written_way_names_a_real_thing() {
 
 #[test]
 fn the_facilities_that_make_a_good_are_works_or_known_facilities() {
-    let known = [
-        "saltworks",
-        "soda_works",
-        "sulfuric_works",
-        "limestone_mine",
-    ];
+    let known = OTHER_FACILITIES;
     for (key, found) in derive(RouteBook::bundled()) {
         for (works, _) in found.made_by {
             assert!(
@@ -97,66 +126,76 @@ fn the_facilities_that_make_a_good_are_works_or_known_facilities() {
     }
 }
 
-/// The materials of the diagrams that have no way to be had in the data. A way
-/// added (or a diagram that no longer shows one) changes this list on purpose.
-///
-/// - Bought from the farms or the port by a standing daily order (not the
-///   merchant of the design's 「買う」 sentence): tuber, sweet_root, meat,
-///   hide_pieces, bone, tallow (FERM1-2, FERM3), coconut_oil, crude_rubber
-///   (POLY1e).
-/// - The deposits and wells the game does not have yet: cannel_coal, oil_shale,
-///   crude_oil, phosphate_rock, fluorspar.
-/// - Wild plants (halophyte, seaweed, madder_root), the lake's brine.
-/// - Chemicals the game's works take as an assumed input, made by no works of
-///   it: caustic_soda, chlorine, hydrochloric_acid, hydrogen_chloride,
-///   slaked_lime, nitre, ammonia_gas, fuming_sulfuric_acid, bone_ash,
-///   aluminium_fluoride, sodium_metal, potassium_chlorate, potassium_dichromate,
-///   catalyst, copper_catalyst.
-const NO_WAY_YET: &[&str] = &[
-    "aluminium_fluoride",
-    "ammonia_gas",
-    "bone",
-    "bone_ash",
-    "brine",
-    "cannel_coal",
-    "catalyst",
-    "caustic_soda",
-    "chlorine",
-    "coconut_oil",
-    "copper_catalyst",
-    "crude_oil",
-    "crude_rubber",
-    "fluorspar",
-    "fuming_sulfuric_acid",
-    "halophyte",
-    "hide_pieces",
-    "hydrochloric_acid",
-    "hydrogen_chloride",
-    "madder_root",
-    "meat",
-    "nitre",
-    "oil_shale",
-    "phosphate_rock",
-    "potassium_chlorate",
-    "potassium_dichromate",
-    "seaweed",
-    "slaked_lime",
-    "sodium_metal",
-    "sweet_root",
-    "tallow",
-    "tuber",
-];
-
+/// PH3i.1: every material with a page has a way to be had (the page is never
+/// empty), and the ways are in the order the page shows them.
 #[test]
-fn the_materials_without_a_way_are_the_listed_ones() {
+fn no_material_page_is_empty() {
     let book = RouteBook::bundled();
     let gaps = without_source(book);
-    assert_eq!(gaps, NO_WAY_YET, "{gaps:?}");
-    // sources_of is what the screen reads.
+    assert!(gaps.is_empty(), "{gaps:?}");
     let derived = derive(book);
+    let written = MaterialSources::bundled();
+    for key in material_pages(book) {
+        let ways = sources_of(book, written, &derived, &key);
+        assert!(!ways.is_empty(), "{key}");
+        assert!(ways.windows(2).all(|w| w[0].rank() <= w[1].rank()), "{key}");
+    }
     assert!(
-        sources_of(MaterialSources::bundled(), &derived, "limestone")
+        sources_of(book, written, &derived, "limestone")
             .iter()
             .any(|s| matches!(s, Source::Mine { .. }))
     );
+}
+
+/// The materials that only appear in routes of facilities the game does not
+/// have yet: their rows are not pressable and the list does not show them. A
+/// route that becomes buildable changes this list on purpose.
+const UNBUILT_ONLY: &[&str] = &[
+    "catalyst",
+    "chlorine",
+    "copper_catalyst",
+    "halophyte",
+    "hydrogen_chloride",
+    "madder_root",
+    "manganese_ore",
+    "seaweed",
+    "sodium_metal",
+];
+
+#[test]
+fn the_materials_of_routes_not_built_yet_are_the_listed_ones() {
+    let book = RouteBook::bundled();
+    let found: Vec<String> = unbuilt_only(book).into_iter().collect();
+    assert_eq!(found, UNBUILT_ONLY, "{found:?}");
+    let pages = material_pages(book);
+    // The manganese ore can be dug, so it keeps its page; the others have no way.
+    for key in UNBUILT_ONLY {
+        assert_eq!(pages.contains(*key), *key == "manganese_ore", "{key}");
+    }
+}
+
+/// What a way says is what the game does: the by-product of a good is said
+/// with the works that makes it, and not shown on a page that already has that
+/// works' route.
+#[test]
+fn a_byproduct_names_the_works_and_is_not_repeated() {
+    let book = RouteBook::bundled();
+    let derived = derive(book);
+    let written = MaterialSources::bundled();
+    for (key, found) in &derived {
+        for (works, of) in &found.byproduct_of {
+            assert_ne!(key, of);
+            let listed = sources_of(book, written, &derived, key).into_iter().any(
+                |s| matches!(&s, Source::Byproduct { works: w, of: o } if w == works && o == of),
+            );
+            let own = works.as_ref().is_some_and(|works| {
+                book.routes_of(key).any(|route| {
+                    book.bands(route)
+                        .iter()
+                        .any(|band| band.first().is_some_and(|s| &s.facility.kind == works))
+                })
+            });
+            assert_eq!(listed, !own, "{key} of {of}");
+        }
+    }
 }

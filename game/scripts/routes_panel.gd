@@ -36,6 +36,9 @@ var home_item := ""
 var history: Array = []
 var data: Dictionary = {}
 var _search: LineEdit
+## PH3i.1: the devices a way names.
+const DEVICES := {"hcl_absorber": "routes.device.hcl_absorber"}
+
 var _goods: VBoxContainer
 var _goods_scroll: ScrollContainer
 var _routes: VBoxContainer
@@ -275,7 +278,11 @@ func _render_source(parent: Control, source: Dictionary, index: int, good: Strin
 	row.add_theme_constant_override("separation", 8)
 	var kinds := {"mine": tr("routes.source.kind.mine"), "gather": tr("routes.source.kind.gather"),
 		"make": tr("routes.source.kind.make"), "byproduct": tr("routes.source.kind.byproduct"),
-		"buy": tr("routes.source.kind.buy"), "water": tr("routes.source.kind.water")}
+		"buy": tr("routes.source.kind.buy"), "water": tr("routes.source.kind.water"),
+		"order": tr("routes.source.kind.order"), "feed": tr("routes.source.kind.feed"),
+		"auto": tr("routes.source.kind.auto"), "inside": tr("routes.source.kind.inside"),
+		"pump": tr("routes.source.kind.pump"), "well": tr("routes.source.kind.well"),
+		"rock": tr("routes.source.kind.rock"), "recover": tr("routes.source.kind.recover")}
 	var head := _label(row, kinds.get(kind, kind), 12, NOTE)
 	head.custom_minimum_size.x = 84
 	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -284,8 +291,12 @@ func _render_source(parent: Control, source: Dictionary, index: int, good: Strin
 	sentence.name = "RoutesSourceText"
 	sentence.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	match kind:
-		"mine", "gather":
+		"mine", "gather", "pump", "well", "rock", "recover":
 			_source_button(row, tr("routes.source.find"), find_on_map.bind(""))
+		"order":
+			_source_button(row, tr("routes.source.order_button"), find_on_map.bind(""))
+		"feed":
+			_source_button(row, tr("routes.source.feed_button"), find_on_map.bind(""))
 		"make":
 			_source_button(row, tr("routes.source.build"), find_on_map.bind(str(source.works)))
 		"byproduct":
@@ -308,7 +319,27 @@ func _source_sentence(source: Dictionary, good: String) -> String:
 		"make":
 			return tr("routes.source.make") % [Words.facility_name(str(source.works)), good_name(str(source.from))]
 		"byproduct":
-			return tr("routes.source.byproduct") % good_name(str(source.of))
+			if str(source.get("works", "")).is_empty():
+				return tr("routes.source.byproduct_no_works") % good_name(str(source.of))
+			return tr("routes.source.byproduct") % [Words.facility_name(str(source.works)), good_name(str(source.of))]
+		"order":
+			return tr("routes.source.order")
+		"feed":
+			return tr("routes.source.feed")
+		"auto":
+			if source.get("price_per_t") == null:
+				return tr("routes.source.auto") % Words.facility_name(str(source.works))
+			return tr("routes.source.auto_priced") % [Words.facility_name(str(source.works)), Bar.grouped(str(roundi(float(source.price_per_t))))]
+		"inside":
+			return tr("routes.source.inside") % [Words.facility_name(str(source.works)), good_name(str(source.from))]
+		"pump":
+			return tr("routes.source.pump") % Words.facility_name(str(source.works))
+		"well":
+			return tr("routes.source.well")
+		"rock":
+			return tr("routes.source.rock") % good_name(good)
+		"recover":
+			return tr("routes.source.recover") % [Words.facility_name(str(source.works)), tr(DEVICES.get(str(source.device), "routes.device.hcl_absorber"))]
 		"buy":
 			if source.get("price_per_t") == null:
 				return tr("routes.source.buy_works_unpriced")

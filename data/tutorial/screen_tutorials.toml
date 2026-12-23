@@ -953,7 +953,7 @@ open_screen = "routes"
 kind = "bubble"
 title = "tutorial.great_works.material.title"
 body = "tutorial.great_works.material.body"
-target = "RouteSlot_*"
+target = "RouteInputs"
 advance = "check:routes_material_page"
 screen = "routes"
 

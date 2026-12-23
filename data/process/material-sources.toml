@@ -12,6 +12,16 @@
 # kind = "make"   : the works `works` makes it from `from` (a works the screen has no route for)
 # kind = "buy"    : the city's merchant sells `chemical` (sulfuric_acid); the works buy it themselves
 # kind = "water"  : drawn from a river or a lake near the facility
+# PH3i.1 (docs/design/ph3i-materials-and-tut3.md 6): the page of a material may not be empty.
+# kind = "order"  : a standing daily order in the warehouse (crops, animal goods)
+# kind = "feed"   : a daily purchase the warehouse's market row sets; `works` takes it
+# kind = "auto"   : the works `works` buy it from the merchants themselves when short
+# kind = "inside" : made inside `works` from `from`; nothing is prepared for it
+# kind = "pump"   : the intake of `works` draws it from the lake or the sea
+# kind = "well"   : the oil well after the survey of the signs of oil
+# kind = "rock"   : a surface bed (oil shale, cannel coal) found by a survey
+# kind = "recover": caught when `device` is added to `works`
+# The evidence of each way (the code that does it) is in docs/process/PH3i.md.
 schema = 1
 
 [[item]]
@@ -103,3 +113,161 @@ key = "sulfuric_acid"
 [[item.source]]
 kind = "buy"
 chemical = "sulfuric_acid"
+
+[[item]]
+key = "tuber"
+[[item.source]]
+kind = "order"
+
+[[item]]
+key = "sweet_root"
+[[item.source]]
+kind = "order"
+
+[[item]]
+key = "hide_pieces"
+[[item.source]]
+kind = "order"
+
+[[item]]
+key = "bone"
+[[item.source]]
+kind = "order"
+
+[[item]]
+key = "meat"
+[[item.source]]
+kind = "order"
+
+[[item]]
+key = "tallow"
+[[item.source]]
+kind = "feed"
+works = "soap_works"
+
+[[item]]
+key = "coconut_oil"
+[[item.source]]
+kind = "feed"
+works = "soap_works"
+
+[[item]]
+key = "phosphate_rock"
+[[item.source]]
+kind = "feed"
+works = "superphosphate_works"
+
+[[item]]
+key = "bone_ash"
+[[item.source]]
+kind = "feed"
+works = "superphosphate_works"
+
+[[item]]
+key = "nitre"
+[[item.source]]
+kind = "mine"
+deposit = "nitratine"
+[[item.source]]
+kind = "feed"
+works = "sulfuric_works"
+
+[[item]]
+key = "crude_rubber"
+[[item.source]]
+kind = "feed"
+works = "rubber_works"
+
+[[item]]
+key = "caustic_soda"
+[[item.source]]
+kind = "make"
+works = "chlor_alkali_works"
+from = "salt"
+[[item.source]]
+kind = "auto"
+works = "alumina_works"
+[[item.source]]
+kind = "auto"
+works = "tar_phenol_works"
+[[item.source]]
+kind = "auto"
+works = "synthetic_phenol_works"
+
+[[item]]
+key = "slaked_lime"
+[[item.source]]
+kind = "auto"
+works = "synthetic_phenol_works"
+
+[[item]]
+key = "hydrochloric_acid"
+[[item.source]]
+kind = "recover"
+works = "soda_works"
+device = "hcl_absorber"
+[[item.source]]
+kind = "auto"
+works = "glue_works"
+
+[[item]]
+key = "potassium_dichromate"
+[[item.source]]
+kind = "auto"
+works = "alizarin_works"
+
+[[item]]
+key = "potassium_chlorate"
+[[item.source]]
+kind = "auto"
+works = "alizarin_works"
+
+[[item]]
+key = "fuming_sulfuric_acid"
+[[item.source]]
+kind = "auto"
+works = "alizarin_works"
+
+[[item]]
+key = "fluorspar"
+[[item.source]]
+kind = "auto"
+works = "fluoride_works"
+
+[[item]]
+key = "aluminium_fluoride"
+[[item.source]]
+kind = "make"
+works = "fluoride_works"
+from = "fluorspar"
+[[item.source]]
+kind = "auto"
+works = "aluminium_works"
+
+[[item]]
+key = "ammonia_gas"
+[[item.source]]
+kind = "inside"
+works = "soda_works"
+from = "ammonium_chloride"
+
+[[item]]
+key = "brine"
+[[item.source]]
+kind = "pump"
+works = "saltworks"
+
+[[item]]
+key = "crude_oil"
+[[item.source]]
+kind = "well"
+
+[[item]]
+key = "oil_shale"
+[[item.source]]
+kind = "rock"
+
+[[item]]
+key = "cannel_coal"
+[[item.source]]
+kind = "rock"

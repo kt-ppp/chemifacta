@@ -484,6 +484,14 @@ impl World {
     pub fn great_works(&self) -> Option<&GreatWorks> {
         self.great_works.as_ref()
     }
+    /// PH3i.1: what the city's merchants of the region ask now for a kg of a
+    /// chemical the works buy themselves (the FERM2 and ADV1e merchants'
+    /// codes); None when the region has no such price.
+    pub fn works_merchant_price_per_kg(&self, number: RegionNumber, code: &str) -> Option<f64> {
+        let prices = self.region(number).ok()?.industry().input_prices().ok()?;
+        prices.ferm2_price(code).ok().filter(|p| p.is_finite())
+    }
+
     pub fn great_work_data(&self) -> &GreatWorkData {
         &self.great_work_data
     }

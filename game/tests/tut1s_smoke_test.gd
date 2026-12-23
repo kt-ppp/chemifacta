@@ -597,7 +597,17 @@ func _great_works_tutorial() -> void:
 	_bubble_step(id, 3, "RouteBand_*", "the diagram")
 	check(_find("RoutesReturn") == null, "opened by the tutorial: no way back")
 	await _press("TutorialNext", _overlay().bubble)
-	_bubble_step(id, 4, "RouteSlot_*", "a material")
+	_bubble_step(id, 4, "RouteInputs", "a material")
+	# PH3i.1: one frame around all that goes in; the balloon stays clear of it.
+	var inputs := tutorial.resolve(current_scene, "RouteInputs") as Control
+	if check(inputs != null, "the frame of the materials"):
+		var frame := inputs.get_global_rect()
+		var all_in := true
+		for holder: Node in inputs.get_parent().get_children():
+			if String(holder.name).begins_with("RouteSlot_") and (holder as Control).position.x < 10.0:
+				all_in = all_in and frame.encloses((holder as Control).get_global_rect())
+		check(all_in, "every material row is inside the frame")
+		check(not _overlay().bubble.get_global_rect().intersects(frame), "the balloon does not cover the materials")
 	var row := tutorial.resolve(current_scene, "RouteSlot_*") as Control
 	if check(row != null, "a row of the diagram"):
 		var click := InputEventMouseButton.new()

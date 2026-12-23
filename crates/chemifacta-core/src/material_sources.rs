@@ -38,8 +38,52 @@ pub enum Source {
     Buy { chemical: String },
     /// Drawn from a river or a lake near the facility.
     Water,
-    /// Made together with the good `of` (a by-product).
-    Byproduct { of: String },
+    /// Made together with the good `of` (a by-product) in the works `works`
+    /// (None: the route has no facility).
+    Byproduct {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        works: Option<String>,
+        of: String,
+    },
+    /// PH3i.1: a standing daily order in the warehouse (crops, animal goods).
+    Order,
+    /// PH3i.1: a daily purchase the warehouse's market row sets, for the works
+    /// `works` that take it.
+    Feed { works: String },
+    /// PH3i.1: the works `works` buy it from the merchants themselves when
+    /// they run short.
+    Auto { works: String },
+    /// PH3i.1: made inside the works `works` from `from`, so nothing is
+    /// prepared for it.
+    Inside { works: String, from: String },
+    /// PH3i.1: drawn from the lake (or the sea) by the intake of `works`.
+    Pump { works: String },
+    /// PH3i.1: the oil well after a survey of the signs of oil.
+    Well,
+    /// PH3i.1: a surface bed of oil shale or cannel coal, found by a survey.
+    Rock,
+    /// PH3i.1: caught when `device` is added to `works`.
+    Recover { works: String, device: String },
+}
+
+impl Source {
+    /// The order the rows of a page keep: what the player digs, gathers or
+    /// makes first, then by-products, then what is made inside, then what is
+    /// ordered or bought.
+    pub fn rank(&self) -> u8 {
+        match self {
+            Self::Mine { .. }
+            | Self::Gather { .. }
+            | Self::Pump { .. }
+            | Self::Well
+            | Self::Rock => 0,
+            Self::Make { .. } => 1,
+            Self::Water => 2,
+            Self::Byproduct { .. } | Self::Recover { .. } => 3,
+            Self::Inside { .. } => 4,
+            Self::Order | Self::Feed { .. } | Self::Auto { .. } | Self::Buy { .. } => 5,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -99,8 +143,9 @@ impl MaterialSources {
 /// What the routes say about an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Derived {
-    /// The goods whose recipes give this item as a by-product.
-    pub byproduct_of: BTreeSet<String>,
+    /// (works kind of the band or None, the good): the recipes that give this
+    /// item as a by-product.
+    pub byproduct_of: BTreeSet<(Option<String>, String)>,
     /// (works kind, main raw material): the facility of a band that makes the
     /// item as an intermediate good (not the product of the route).
     pub made_by: BTreeSet<(String, String)>,
@@ -128,7 +173,7 @@ pub fn derive(book: &RouteBook) -> BTreeMap<String, Derived> {
                             .entry(entry.key.clone())
                             .or_default()
                             .byproduct_of
-                            .insert(route.product.clone());
+                            .insert((kind.clone(), route.product.clone()));
                     }
                 }
                 if let (Some(kind), Some(main)) = (&kind, card.inputs.first()) {
@@ -154,8 +199,10 @@ pub fn products(book: &RouteBook) -> BTreeSet<String> {
 }
 
 /// Every way to get `key`: the written ones, the facilities that make it as an
-/// intermediate good, and the goods it comes out with.
+/// intermediate good, and the goods it comes out with. A by-product is left out
+/// where the good's own page already has a route through the same facility.
 pub fn sources_of(
+    book: &RouteBook,
     written: &MaterialSources,
     derived: &BTreeMap<String, Derived>,
     key: &str,
@@ -168,33 +215,72 @@ pub fn sources_of(
                 from: from.clone(),
             });
         }
-        for of in &found.byproduct_of {
-            list.push(Source::Byproduct { of: of.clone() });
+        for (works, of) in &found.byproduct_of {
+            let shown = works.as_ref().is_some_and(|works| {
+                book.routes_of(key).any(|route| {
+                    book.bands(route)
+                        .iter()
+                        .any(|band| band.first().is_some_and(|s| &s.facility.kind == works))
+                })
+            });
+            if !shown {
+                list.push(Source::Byproduct {
+                    works: works.clone(),
+                    of: of.clone(),
+                });
+            }
         }
     }
+    list.sort_by_key(Source::rank);
     list
 }
 
+/// The materials that appear only in routes of facilities the game does not
+/// have yet (`available = false`): their pages are not offered (design 6.1).
+pub fn unbuilt_only(book: &RouteBook) -> BTreeSet<String> {
+    let mut built: BTreeSet<String> = BTreeSet::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for route in &book.routes {
+        let bands = book.bands(route);
+        for index in 0..bands.len().max(1) {
+            for card in book.cards(route, index) {
+                for part in [&card.inputs, &card.fuel, &card.targets, &card.byproducts] {
+                    for entry in part {
+                        seen.insert(entry.key.clone());
+                        if route.available {
+                            built.insert(entry.key.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    seen.difference(&built).cloned().collect()
+}
+
 /// The raw materials and the intermediate goods the diagrams show (the items
-/// that are not a good of a route): each has a page of its own.
+/// that are not a good of a route): each has a page of its own. An item that is
+/// only in routes the game cannot build yet has none, unless a way to get it is
+/// written (the manganese ore can be dug).
 pub fn material_pages(book: &RouteBook) -> BTreeSet<String> {
     let goods = products(book);
+    let unbuilt = unbuilt_only(book);
+    let written = MaterialSources::bundled();
     derive(book)
         .into_keys()
-        .filter(|key| !goods.contains(key))
+        .filter(|key| {
+            !goods.contains(key) && !(unbuilt.contains(key) && written.written(key).is_empty())
+        })
         .collect()
 }
 
-/// The materials of the diagrams (items that are not a good of a route) with
-/// no way to get them in the data.
+/// The materials with a page (`material_pages`) that have no way to get them
+/// in the data. PH3i.1: none may be left.
 pub fn without_source(book: &RouteBook) -> Vec<String> {
     let written = MaterialSources::bundled();
     let derived = derive(book);
-    let goods = products(book);
-    derived
-        .keys()
-        .filter(|key| !goods.contains(*key))
-        .filter(|key| sources_of(written, &derived, key).is_empty())
-        .cloned()
+    material_pages(book)
+        .into_iter()
+        .filter(|key| sources_of(book, written, &derived, key).is_empty())
         .collect()
 }

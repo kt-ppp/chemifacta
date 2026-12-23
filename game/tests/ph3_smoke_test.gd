@@ -100,6 +100,7 @@ func run() -> void:
 	await the_other_ways_in()
 	await an_experiment_screen()
 	await the_pages_of_materials()
+	await no_page_is_empty()
 
 	if failed:
 		printerr("PH3 FAIL: %d checks" % checks)
@@ -325,6 +326,41 @@ func the_pages_of_materials() -> void:
 	await press("RoutesGood_salt")
 	check(find("Route_salt_open_pan", panel()) != null, "salt: its routes")
 	await shot("ph3i-routes.png")
+
+
+## PH3i.1: every material in the list has a way to get it, and each kind of way
+## reads as the design says; a material of a route not built yet is not listed
+## and its row in a diagram is not pressable.
+func no_page_is_empty() -> void:
+	var screen := panel()
+	var entries: Array = screen.data.get("goods", [])
+	var materials := 0
+	for entry: Dictionary in entries:
+		if str(entry.group) != "material" or str(entry.item) == "fuel":
+			continue
+		materials += 1
+		check(not (entry.sources as Array).is_empty(), "%s: a way in the data" % entry.item)
+		check(screen.good_name(str(entry.item)) != str(entry.item), "%s has a name, not its code" % entry.item)
+	check(materials >= 30, "the list has its materials: %d" % materials)
+	for gone: String in ["sodium_metal", "seaweed", "halophyte", "madder_root", "catalyst", "copper_catalyst", "chlorine", "hydrogen_chloride"]:
+		check(screen._entry(gone).is_empty(), "%s is not a page: its routes need a facility not built" % gone)
+	check(not screen._entry("manganese_ore").is_empty(), "the manganese ore can be dug: it keeps its page")
+	var kinds := {"brine": "pump", "caustic_soda": "auto", "hydrochloric_acid": "recover", "tuber": "order",
+		"tallow": "feed", "ammonia_gas": "inside", "crude_oil": "well", "oil_shale": "rock"}
+	for code: String in kinds:
+		screen.show_good(code)
+		await frames(2)
+		var found := false
+		for node: Node in screen.find_children("RoutesSource_*", "", true, false):
+			found = found or String(node.name).begins_with("RoutesSource_%s_" % kinds[code])
+		check(found, "%s: a %s row" % [code, kinds[code]])
+	screen.show_good("brine")
+	await frames(2)
+	check(text("RoutesSourceText", screen).contains(tr("RUST_INDUSTRY_ROUTE_SALTWORKS")), "brine: the saltworks pumps it: " + text("RoutesSourceText", screen))
+	await shot("ph3i1-brine.png")
+	for code: String in ["caustic_soda", "hydrochloric_acid", "tuber", "crude_oil"]:
+		screen.show_good(code)
+		await shot("ph3i1-%s.png" % code.replace("_", "-"))
 
 
 func tutorial_checks(screen: Node) -> bool:

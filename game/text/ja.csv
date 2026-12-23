@@ -8425,6 +8425,7 @@ routes.material.ammonia_gas,アンモニアのガス
 routes.material.ammonia_mother_liquor,アンモニアの母液
 routes.material.chlorine,塩素
 routes.material.hydrogen,水素
+routes.material.ammonium_chloride,塩化アンモニウム
 routes.material.tar_oils,タールの油
 routes.material.oxide_copper_ore,酸化銅の鉱石
 routes.material.air,空気
@@ -8453,14 +8454,35 @@ routes.source.kind.make,作る
 routes.source.kind.byproduct,副産物
 routes.source.kind.buy,買う
 routes.source.kind.water,引く
-routes.source.mine,「%s」を建てます。%s が見つかった場所に建てられます。
+routes.source.kind.order,注文
+routes.source.kind.feed,買う
+routes.source.kind.auto,買う
+routes.source.kind.inside,中で作る
+routes.source.kind.pump,汲む
+routes.source.kind.well,掘る
+routes.source.kind.rock,掘る
+routes.source.kind.recover,副産物
+routes.source.mine,「%s」を建てます。%sが見つかった場所に建てられます。
 routes.source.gather,「%s」を建てます。
 routes.source.gather_forest,森のある場所に%s
-routes.source.make,「%s」で %s から作ります。
-routes.source.byproduct,%s を作ると一緒に出ます。
+routes.source.make,「%s」で%sから作ります。
+routes.source.byproduct,「%s」で%sを作ると一緒に出ます。
+routes.source.byproduct_no_works,%sを作ると一緒に出ます。
 routes.source.buy_works,工場が、足りない分を商人から買います。今の値段は %s 銀/t です。
 routes.source.buy_works_unpriced,工場が、足りない分を商人から買います。
 routes.source.water,施設の近くの川や湖から引きます。
+routes.source.order,倉庫の欄で注文を出すと、毎日届きます。
+routes.source.order_button,注文する
+routes.source.feed,倉庫の欄で、毎日買う量を決めます。
+routes.source.feed_button,買い付ける
+routes.source.auto,「%s」が、足りない分を商人から買います。
+routes.source.auto_priced,「%s」が、足りない分を商人から買います。今の値段は %s 銀/t です。
+routes.source.inside,「%s」の中で%sから作るので、用意は要りません。
+routes.source.pump,塩湖の鹹水や海水を、「%s」が汲み上げます。
+routes.source.well,油の兆しを調べて試掘し、井戸を建てます。
+routes.source.rock,%sの層を調べて、掘り出します。
+routes.source.recover,「%s」に%sを付けると取れます。
+routes.device.hcl_absorber,塩酸の吸収塔
 routes.source.find,地図で探す
 routes.source.build,地図で建てる
 routes.screen.open,製法を見る
