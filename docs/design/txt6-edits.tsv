@@ -249,14 +249,14 @@ location_study.build_controls.label_4	調べていない原料は、調達に使
 location_study.render_stage.legend_text	灰色は原料が足りない場所です。「石灰石の調査報告を使用」にチェックを入れると比較できます。
 location_study.render_stage.legend_text_works	灰色は原料が足りない場所です。
 location_study.render_branches.text_4	アンモニアの単価が分岐の値より安いとき、アンモニア法が有利です。
-location_study.transport_note	輸送費は、いまある道・パイプライン・馬車軌道で計算しています。
+location_study.transport_note	DELETE
 location_study.fertilizer.pilot_scale_note	1 日 %s t の大きさで見積もっています。
 region.build_ui.quality_button_tooltip_text	地形の細部を減らして軽くします。
 region.save_world.text_2	地域・調査・試料を保存しました。
 region.advance.text	%d 日進めました。
 region.legend.salt_shore	白：塩湖の岸の析出帯
 region.legend.sand_shore	砂色：海岸の砂浜
-region_map.environment_note.environment_note	目安：飲み水の塩化物 250 mg/L、空気の塩化水素 20・二酸化硫黄 40・二酸化窒素 25 µg/m³（WHO、塩化水素は米国 EPA）。
+region_map.environment_note.environment_note	目安：飲み水の塩化物 250 mg/L（WHO、味）／ 空気の塩化水素 20 µg/m³（米国 EPA、長期）／ 二酸化硫黄 40 µg/m³・二酸化窒素 25 µg/m³（WHO、24 時間）
 region_map.legend_text.text_2	地質区分⏎砂白：蒸発岩 ／ 緑灰：沖積層 ／ 青灰：炭酸塩岩の丘⏎暗褐：夾炭堆積層 ／ 黄褐：砂岩 ／ 紫灰：火山岩
 region_map.legend_text.text_3	青：湖・河道 ／ 矢印：下流の向き
 region_map.legend_text.text_4	灰：未調査 ／ ●：観測報告 ／ ◇：調査予定⏎◇（緑の枠）：採掘所⏎分析の値は、採取した点だけのものです。
@@ -343,3 +343,6 @@ routes.route.ammonia_cyanamide.summary	石灰と炭素を電気炉で焼いた�
 routes.route.nitric_arc.summary	電弧（強い電気の火花）に空気を通して窒素と酸素を結び付け、水に吸わせます。大きな電力が要ります。
 routes.route.aluminium_sodium.summary	アルミナから作った塩化アルミニウムを、金属ナトリウムで還元します。
 routes.route.alizarin_madder.summary	茜の根を掘って乾かし、砕いて染料にします。
+formula_lab.build_results.caution	DELETE
+facility.show_balances.text_9	DELETE
+facility.show_balances.warning	DELETE

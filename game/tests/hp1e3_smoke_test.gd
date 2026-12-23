@@ -139,7 +139,7 @@ func nitric() -> void:
 		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "HP1e-3 three columns on the screen: " + column)
 	var toxic: Label = view.find_child("NitricToxicNote", true, false)
 	check(toxic != null and toxic.text == tr("nitric_panel.note.toxic") and toxic.is_visible_in_tree(), "HP1e-3 the poison warning is shown")
-	for index in range(1, 4):
+	for index in range(1, 2):
 		check((view.find_child("NitricNote_%d" % index, true, false) as Label).text == tr(view.NOTES[index - 1]), "HP1e-3 note %d" % index)
 	var stock_names: Array = view.source_items.map(func(item: Dictionary): return str(item.name))
 	check(stock_names == ["nitre", "sulfuric", "water", "soda_ash", "ammonia"].map(func(tag: String): return tr("nitric_panel.name." + tag)), "HP1e-3 the stocks in order: " + str(stock_names))

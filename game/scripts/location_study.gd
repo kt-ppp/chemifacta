@@ -653,9 +653,8 @@ const SILVER_ROUTE := "silver_bullion"
 var silver_assay := {}
 const LEAD_BUTTON_KEYS := {"lead_reverberatory_works": "location_study.build_details.lead_button_reverberatory", "lead_blast_furnace_works": "location_study.build_details.lead_button_blast", "silver_bullion": "location_study.build_details.silver_button"}
 const LEAD_WORKS_ROUTE_KEYS := {"lead_reverberatory_works": "location_study.build_controls.lead_reverberatory", "lead_blast_furnace_works": "location_study.build_controls.lead_blast_furnace", "silver_bullion": "location_study.build_controls.silver_bullion"}
-## MET3S: the keys the planet's comparison hands over (the notes and the
-## reasons), as the catalog holds them.
-const LEAD_NOTE_KEYS := ["location_study.lead_reverberatory.note", "location_study.lead_blast_furnace.note", "location_study.lead_blast_furnace.cinder_price_note", "location_study.lead_blast_furnace.cinder_supply_short", "location_study.silver_bullion.note"]
+## MET3S: the keys the planet's comparison hands over (the notes), as the catalog holds them.
+const LEAD_NOTE_KEYS := ["location_study.lead_blast_furnace.cinder_supply_short"]
 ## The silver comparison's stage carries the assay record it used (shown under the cost).
 func _with_assay(stage: Dictionary, code: String) -> Dictionary:
 	if code == SILVER_ROUTE and bool(silver_assay.get("found", false)): stage["silver_assay"] = silver_assay
@@ -680,7 +679,7 @@ const COPPER_BUTTON_KEYS := {"wet_copper_works": "location_study.build_details.c
 const COPPER_NOTICE_KEYS := {"wet_copper_works": "location_study.build_ui.notice_copper_wet", "electrolytic_refinery": "location_study.build_ui.notice_copper_electrolytic", "copper_smelter_works": "location_study.build_ui.notice_copper_dry"}
 const COPPER_PER_T_KEYS := {"wet_copper_works": "location_study.copper.per_t_wet", "electrolytic_refinery": "location_study.copper.per_t_electrolytic", "copper_smelter_works": "location_study.copper.per_t_dry"}
 ## The keys the planet's comparison hands over (the notes and the reasons), as the catalog holds them.
-const COPPER_NOTE_KEYS := ["location_study.wet_copper.note", "location_study.copper_refinery.note", "location_study.dry_copper.note", "location_study.dry_copper.cinder_supply_short"]
+const COPPER_NOTE_KEYS := ["location_study.dry_copper.cinder_supply_short"]
 const COPPER_REASON_KEYS := {"location_study.dry_copper.flux_out_of_reach": "location_study.copper.unestimated_slag", "location_study.dry_copper.out_of_range": "location_study.copper.unestimated_slag", "location_study.dry_copper.flux_not_analysed": "location_study.copper.unestimated_analysis", "location_study.dry_copper.no_ore": "location_study.copper.unestimated_analysis", "location_study.dry_copper.no_coal": "location_study.copper.unestimated_analysis", "location_study.dry_copper.no_flux": "location_study.copper.unestimated_analysis", "location_study.copper_refinery.wheel_too_weak": "location_study.copper.unestimated_wheel", "location_study.copper_refinery.no_wheel_site": "location_study.copper.unestimated_no_wheel_site", "location_study.copper_refinery.no_road": "location_study.copper.unestimated_no_road", "location_study.copper.no_road": "location_study.copper.unestimated_no_road"}
 func copper_works_mode() -> bool:
 	return route != null and COPPER_WORKS_ROUTE_KEYS.has(str(View.value(route)))
@@ -1063,10 +1062,6 @@ func _build_details(parent: Node) -> void:
 	chart.name = "LocationCostChart"
 	rows.add_child(chart)
 	# T1b: the freight of the breakdown runs over the region's actual network.
-	var transport_note := View.label(tr("location_study.transport_note"), "MutedLabel", true)
-	transport_note.name = "LocationTransportNote"
-	transport_note.visible = SandboxWorkspace.active
-	rows.add_child(transport_note)
 	energy = View.label("", "NoteLabel", true)
 	rows.add_child(energy)
 	rows.add_child(HSeparator.new())
@@ -1610,13 +1605,6 @@ static func fertilizer_unestimated_text(stage: Dictionary, item: Dictionary) -> 
 	return str(TranslationServer.translate("location_study.ammonium_sulfate.unestimated_liquor"))
 
 
-## CER1d.2: the estimate's note, glass (sand, limestone, soda ash) or lime
-## (limestone).
-static func kiln_note(item: Dictionary) -> String:
-	var key := "location_study.kiln.quartz_note" if str(item.get("route", "")) == "glass" else "location_study.kiln.quartz_note_lime"
-	return str(TranslationServer.translate(key))
-
-
 ## TXT3: the key of the selected point's total, by the study's unit (銀/kg for the dye, 銀/t otherwise).
 static func selected_total_key(unit_kg: bool) -> String:
 	return "location_study.dyestuff.total" if unit_kg else "location_study.render_stage.selected_total_text_2"
@@ -1711,7 +1699,7 @@ static func iron_stage(view: Dictionary, code: String, unestimated: bool) -> Dic
 				best = item.id
 				best_item = item
 		candidates.append(item)
-	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": dye, "rubber": code == "rubber_goods", "lead_works": code in ["lead_reverberatory_works", "lead_blast_furnace_works", SILVER_ROUTE], "silver": code == SILVER_ROUTE, "lead_works_note": str(view.get("note", "")), "copper_works": code in ["wet_copper_works", "electrolytic_refinery", "copper_smelter_works"], "copper_route": code, "copper_note": str(view.get("note", "")), "copper_reason": str(view.get("unestimated_reason", "")), "resin": code.begins_with("resin_"), "ferm": code.begins_with("ferm_"), "cellulose": code.begins_with("cellulose_"), "silicon": code == "silicon_metal", "nuc": code.begins_with("nuc_"), "aluminium": code == "aluminium", "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
+	return {"candidates": candidates, "best_id": best, "best": best_item if best != null else null, "iron": true, "kiln": code in ["glass", "lime"], "soap": code == "soap", "fertilizer": code in ["superphosphate", "ammonium_sulfate"], "caustic": code == "caustic_soda", "ammonia": code in ["ammonia_synthesis", "ammonia_coal", "ammonia_coke_oven"], "ammonia_coal": code == "ammonia_coal", "ammonia_coke_oven": code == "ammonia_coke_oven", "nitric": code.begins_with("nitric_"), "petroleum": code.begins_with("petroleum_"), "dyestuff": dye, "rubber": code == "rubber_goods", "lead_works": code in ["lead_reverberatory_works", "lead_blast_furnace_works", SILVER_ROUTE], "silver": code == SILVER_ROUTE, "copper_works": code in ["wet_copper_works", "electrolytic_refinery", "copper_smelter_works"], "copper_route": code, "copper_reason": str(view.get("unestimated_reason", "")), "resin": code.begins_with("resin_"), "ferm": code.begins_with("ferm_"), "cellulose": code.begins_with("cellulose_"), "silicon": code == "silicon_metal", "nuc": code.begins_with("nuc_"), "aluminium": code == "aluminium", "unestimated_reason": str(view.get("unestimated_reason", "")), "unestimated": unestimated, "blast_c": float(view.get("blast_c", 0.0))}
 
 func _best_id(stage: Dictionary) -> int:
 	return int(stage.best_id) if stage.get("best_id") != null else (int(stage.candidates[0].id) if not stage.get("candidates", []).is_empty() else -1)
@@ -1774,7 +1762,7 @@ func _render_stage() -> void:
 	if item.is_empty():
 		selected_title.text = tr("location_study.render_stage.selected_title_text")
 		selected_total.text = tr("location_study.render_stage.selected_total_text")
-		energy.text = tr("location_study.render_stage.energy_text")
+		energy.text = ""
 		flow_details.text = tr("location_study.render_stage.flow_details_text")
 		chart.set_costs({})
 		chart.visible = false
@@ -1994,7 +1982,7 @@ static func dyestuff_unestimated_text(stage: Dictionary, item: Dictionary) -> St
 ## build form's words, and the crude's haul.
 static func dyestuff_design_text(item: Dictionary) -> String:
 	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
-	return "\n".join(PackedStringArray([t.call("location_study.dyestuff.per_kg"), t.call("works.alizarin.rate") % Bar.mass_number(float(item.get("kg_per_day", 0.0))), t.call("location_study.dyestuff.note_crude")]))
+	return "\n".join(PackedStringArray([t.call("location_study.dyestuff.per_kg"), t.call("works.alizarin.rate") % Bar.mass_number(float(item.get("kg_per_day", 0.0)))]))
 
 
 ## PET1d: why a petroleum comparison has no cost.
@@ -2023,8 +2011,6 @@ static func lead_works_design_text(stage: Dictionary, item: Dictionary) -> Strin
 	if not design is Dictionary: return ""
 	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
 	var text: String = t.call("location_study.silver_bullion.per_kg" if bool(stage.get("silver", false)) else "location_study.lead.per_t")
-	var note := str(stage.get("lead_works_note", ""))
-	if LEAD_NOTE_KEYS.has(note): text += "\n" + t.call(note)
 	for key: Variant in design.get("notes", []):
 		if LEAD_NOTE_KEYS.has(str(key)): text += "\n" + t.call(str(key))
 	if bool(stage.get("silver", false)):
@@ -2050,8 +2036,6 @@ static func copper_works_design_text(stage: Dictionary, item: Dictionary) -> Str
 	if not design is Dictionary: return ""
 	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
 	var text: String = t.call(COPPER_PER_T_KEYS[str(stage.get("copper_route", "wet_copper_works"))])
-	var note := str(stage.get("copper_note", ""))
-	if COPPER_NOTE_KEYS.has(note): text += "\n" + t.call(note)
 	for key: Variant in design.get("notes", []):
 		if COPPER_NOTE_KEYS.has(str(key)): text += "\n" + t.call(str(key))
 	return text
@@ -2072,7 +2056,6 @@ static func rubber_design_text(item: Dictionary) -> String:
 	var t := func(key: String) -> String: return str(TranslationServer.translate(key))
 	var text: String = t.call("location_study.rubber.per_t")
 	text += "\n" + t.call("works.rubber.rate") % Bar.mass_number(float(design.kg_per_day))
-	text += "\n" + t.call("location_study.rubber.note")
 	if int(item.get("transit_days", 0)) > 0: text += "\n" + t.call("location_study.petroleum.transit_days") % int(item.transit_days)
 	return text
 
@@ -2170,7 +2153,6 @@ static func petroleum_design_text(item: Dictionary) -> String:
 	var per: String = t.call("location_study.petroleum.per_t_lamp_oil" if lamp else "location_study.petroleum.per_t_shale_oil")
 	var rate: String = t.call("works.refinery.rate" if lamp else "works.retort.rate")
 	var text := per + "\n" + rate % WorksPanel.tonnes(float(design.t_per_day))
-	if lamp and bool(item.get("other_regions", false)): text += "\n" + t.call("location_study.petroleum.note_other_regions")
 	# PET1e: the days this site's crude travels from another region.
 	if lamp and int(item.get("transit_days", 0)) > 0: text += "\n" + t.call("location_study.petroleum.transit_days") % int(item.transit_days)
 	return text
@@ -2291,9 +2273,6 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 		# HP1d: why there is no cost.
 		if not item.is_empty() and item.get("unestimated", false):
 			recovery_note.text = ammonia_unestimated_text(stage, item)
-		# HP1f-2.1: the air separation's power is counted in the power house's fuel.
-		elif not item.is_empty() and bool(stage.get("ammonia_coke_oven", false)):
-			recovery_note.text = tr("location_study.ammonia_coke_oven.note_separation_power")
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if bool(stage.get("iron", false)):
@@ -2303,15 +2282,14 @@ func _render_recovery_note(stage: Dictionary, item: Dictionary) -> void:
 			if item.get("unestimated", false):
 				recovery_note.text = fertilizer_unestimated_text(stage, item)
 			else:
-				var base_note := tr("location_study.superphosphate.note") if str(item.get("route", "")) == "superphosphate" else tr("location_study.ammonium_sulfate.note")
 				var feed_t := float(stage.get("default_feed_t_per_day", 3.6 if str(item.get("route", "")) == "superphosphate" else 5.0))
-				recovery_note.text = base_note + "\n" + (tr("location_study.fertilizer.pilot_scale_note") % ("%.1f" % feed_t))
+				recovery_note.text = tr("location_study.fertilizer.pilot_scale_note") % ("%.1f" % feed_t)
 		elif not item.is_empty() and bool(stage.get("soap", false)):
-			recovery_note.text = tr("location_study.soap.unestimated_water") if item.get("unestimated", false) else tr("location_study.soap.feedstock_note")
+			recovery_note.text = tr("location_study.soap.unestimated_water") if item.get("unestimated", false) else ""
 		elif not item.is_empty() and bool(stage.get("kiln", false)):
-			recovery_note.text = kiln_unestimated_text(item) if item.get("unestimated", false) else kiln_note(item)
+			recovery_note.text = kiln_unestimated_text(item) if item.get("unestimated", false) else ""
 		elif not item.is_empty():
-			recovery_note.text = tr("location_study.iron.unestimated") if item.get("unestimated", false) else tr("location_study.iron.quartz_note")
+			recovery_note.text = tr("location_study.iron.unestimated") if item.get("unestimated", false) else ""
 		recovery_note.visible = not recovery_note.text.is_empty()
 		return
 	if lead:

@@ -176,7 +176,6 @@ fn planet() -> World {
 fn the_comparison_adds_up_or_says_what_is_missing() {
     let world = planet();
     let c = world.compare_smelter_sites(ARID).unwrap();
-    assert_eq!(c.note, SMELTER_NOTE);
     assert!(!c.sites.is_empty());
     assert!(!c.unestimated, "{:?}", c.unestimated_reason);
     assert!(c.unestimated_reason.is_none());

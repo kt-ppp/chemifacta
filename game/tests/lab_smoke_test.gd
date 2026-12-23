@@ -152,10 +152,10 @@ func _test_ui() -> void:
 		await process_frame
 	check(view.session != null, "UI connects to LAB")
 	check(view.selected_id == "beaker-1", "UI starts with selected beaker")
-	check(view._notice_text("ReactionHeatUnevaluated") == str(TranslationServer.translate("lab_bench.notice_text.reaction_heat_unevaluated")), "M3c heat limitation has explicit Japanese text")
+	check(view._notice_text("ReactionHeatUnevaluated") == "", "TXT6 the removed notice kinds say nothing")
 	check(T.has_all(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": {}}}), "lab_bench.observation_text.text"), "Future LAB observations are not reported as no visible change")
 	check(T.has_all(view._observation_text({"vessel": "beaker-1", "kind": {"FutureObservation": "Violet"}}), "lab_bench.observation_text.text"), "Future observation payloads need not be dictionaries")
-	check(T.has_all(view._notice_text({"FutureNotice": ["opaque"]}), "lab_bench.notice_text.text_2"), "Future notices have a generic safe fallback")
+	check(view._notice_text({"FutureNotice": ["opaque"]}) == "", "Future notices say nothing")
 	view.perform({"SetBath": {"vessel": "beaker-1", "temperature_k": 298.15}})
 	view._select_option(view._source, "water")
 	view._select_option(view._destination, "beaker-1")
@@ -197,13 +197,7 @@ func _test_ui() -> void:
 	check(view._measurements.get_child_count() == 3, "Measurement history shows latest three readings")
 	var ph_text: String = view._measurement_text(view.player_state.log[-2].report.measurements[0])
 	check(ph_text.contains("pH ") and ph_text.contains("±") and not ph_text.contains(T.phrase("formula_lab.build_elements.legend_tooltip_text")), "pH notation is concise")
-	var first_notice_count := 0
-	for row in view._log_rows.get_children():
-		for line: Label in row.get_node("Details").get_children():
-			if line.text.begins_with(str(TranslationServer.translate("lab_bench.render_log.text")) + str(TranslationServer.translate("lab_bench.notice_text.approximate_model"))):
-				first_notice_count += 1
-	check(first_notice_count == 1, "Repeated model notices have exactly one detailed first occurrence")
-	check(T.has_all(view._warning_band.tooltip_text, "lab_bench.notice_text.text") and T.has_all(view._warning_band.tooltip_text, "lab_bench.notice_text.gas_reactions_not_modeled"), "Permanent warning band collects dispensing and model limitations")
+	check(not view._warning_band.visible or view._warning_band.text.length() > 2, "TXT6 the warning band shows only when a kept notice stands under it")
 	view._toggle_log_entry(0)
 	check(view._log_rows.get_child(0).get_node("Details").visible, "Clicking a notebook row expands details")
 	view._toggle_log_entry(0)

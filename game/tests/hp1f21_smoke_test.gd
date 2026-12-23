@@ -236,7 +236,7 @@ func oven_works() -> void:
 	check(text.contains("%s %s" % [tr("works.ammonia.nitrogen"), tr("works.ammonia.nitrogen.air_separation")]), "the nitrogen line: " + text)
 	for key: String in ["works.ammonia.coke_gas_line", "works.ammonia.returned_gas_line", "works.ammonia.liquid_oxygen_line", "works.ammonia.ethylene_line", "works.ammonia.separation_power_line"]:
 		check(text.contains(tr(key).get_slice("%s", 0)), key + " in the estimate: " + text)
-	check(view.recovery_note.visible and view.recovery_note.text == tr("location_study.ammonia_coke_oven.note_separation_power"), "separation power note: " + view.recovery_note.text)
+	check(not view.recovery_note.visible, "no note under the coke-oven gas estimate: " + view.recovery_note.text)
 	var materials: Array = best.get("flows", []).map(func(f: Dictionary): return str(f.material))
 	check("coal" in materials and "soda_ash" in materials and "quicklime" in materials, "coal, soda ash and lime hauls: " + str(materials))
 	check(view.ammonia_build_button.visible, "the ammonia works button")
@@ -319,9 +319,8 @@ func oven_works() -> void:
 	check(inv.find_child("WorksNh3Hydrogen_%d" % works_id, true, false) == null, "no electrolytic hydrogen row")
 	check(_text_of(inv, "WorksNh3Source_%d" % works_id).contains(tr("works.ammonia.source.coke_oven_gas")), "the works' source line")
 	check(_text_of(inv, "WorksNh3Nitrogen_%d" % works_id).contains(tr("works.ammonia.nitrogen.air_separation")), "the works' nitrogen line")
-	check(_text_of(inv, "WorksNote_%d" % works_id) == tr("works.ammonia.note_vessel"), "only the vessel note")
-	check(inv.find_child("WorksNote_%d_1" % works_id, true, false) == null, "no nitrogen note")
-	await show_rows(inv, "WorksNh3Output_%d" % works_id, "WorksNote_%d" % works_id)
+	check(inv.find_child("WorksNote_%d" % works_id, true, false) == null, "no notes under the ammonia works")
+	await show_rows(inv, "WorksNh3Output_%d" % works_id, "WorksNh3Source_%d" % works_id)
 	clean(inv, "coke-oven works details")
 	await shot("hp1f21-works.png")
 

@@ -8,7 +8,6 @@ extends "res://scripts/high_pressure_panel.gd"
 ## (research key "coal-gas").
 
 const COAL_KEY := "coal-gas"
-const COAL_NOTES := ["hp_panel.note.equilibrium", "hp_panel.note.rate", "hp_panel.note.residual", "hp_panel.note.coal_generator", "hp_panel.note.coal_poison"]
 ## The newest containers each operation takes by default (also ones the same
 ## work makes first).
 const COAL_AUTOS := {
@@ -68,10 +67,6 @@ func _build_warnings(frame: VBoxContainer) -> void:
 	var toxic := View.label(tr("hp_panel.note.coal_toxic"), "MutedLabel", true)
 	toxic.name = "CoalToxicNote"
 	frame.add_child(toxic)
-
-
-func _result_notes() -> Array:
-	return COAL_NOTES
 
 
 ## One column, in the order the gas goes.

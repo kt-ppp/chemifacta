@@ -421,7 +421,6 @@ func _build_operations(parent: Control) -> void:
 	assay_blank = StudyColumn.blank_check(assay, "RubberAssayBlank")
 
 	var swell := _operation(operations, "swell")
-	_note(swell, "rubber_panel.note.trial", "RubberNoteTrial")
 	choices["swell"] = _dropdown(View.row(swell), "RubberSwellSource")
 	_action_button(swell, "swell", "RubberSwell", func(): _queue_lot("swell", {}))
 

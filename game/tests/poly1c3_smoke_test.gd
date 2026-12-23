@@ -116,7 +116,7 @@ func resin_bench() -> void:
 		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "POLY1c-3 three columns on the screen: " + column)
 	var note: Label = view.find_child("ResinNoteToxic", true, false)
 	check(note != null and note.text == tr("resin_panel.note.toxic"), "POLY1c-3 the toxic note")
-	for entry: Array in [["ResinNoteConifer", "resin_panel.note.conifer"], ["ResinNoteCasein", "resin_panel.note.casein"], ["ResinNoteDensity", "resin_panel.note.density"]]:
+	for entry: Array in [["ResinNoteCasein", "resin_panel.note.casein"], ["ResinNoteDensity", "resin_panel.note.density"]]:
 		var shown: Label = view.find_child(entry[0], true, false)
 		check(shown != null and shown.text == tr(entry[1]), "POLY1c-3 note " + str(entry[1]))
 	for entry: Array in [["ResinDistill", "resin_panel.op.distill"], ["ResinOxidize", "resin_panel.op.oxidize"], ["ResinHexa", "resin_panel.op.hexa"], ["ResinCondense", "resin_panel.op.condense"], ["ResinCompound", "resin_panel.op.compound"], ["ResinCure", "resin_panel.op.cure"], ["ResinMilk", "resin_panel.op.milk"], ["ResinHarden", "resin_panel.op.harden"], ["ResinSolventTest", "resin_panel.op.solvent"], ["ResinHeatTest", "resin_panel.op.heat"], ["ResinMeasure", "resin_panel.op.measure"]]:

@@ -111,12 +111,9 @@ func run() -> void:
 	await screen("lab")
 	inputs()
 	check(panel.lime.value == 1.0, "standard laboratory keeps lime ratio one")
-	check(not panel.lime_unvalidated.visible, "no scope marker before an operation")
 	assign(20,2,45)
 	check(panel.distill().get("ok", false), "standard laboratory with declared inputs")
-	check(panel.lime_unvalidated.visible and panel.lime_unvalidated.text == T.phrase("recovery_panel.lime_stage.unvalidated"), "laboratory scope marker from result")
 	await scroll_to(panel.find_child("LimeParticleEstimate", true, false))
-	await scroll_to(panel.lime_unvalidated)
 	await capture("bench-lime-stage")
 	clean(panel)
 	if not await standard_record(false, false): quit(1); return
@@ -136,7 +133,6 @@ func run() -> void:
 	check(panel.milk_fraction.visible and panel.lime_tanks.visible and panel.lime_residence.visible, "mother bench has the same three inputs")
 	assign(25,3,30)
 	check(panel.distill_with_lime().get("ok", false), "mother bench finite lime operation")
-	check(panel.lime_unvalidated.visible, "mother bench scope marker")
 	clean(panel)
 
 	await screen("pilot")
@@ -149,7 +145,6 @@ func run() -> void:
 	check(panel.predict().get("ok", false), "prospective pilot prediction")
 	check(panel.run_pilot().get("ok", false), "standard pilot with new inputs")
 	check(panel.record_pilot().get("ok", false), "record standard pilot")
-	check(panel.lime_unvalidated.visible, "standard pilot scope marker")
 	var matched: Dictionary = panel.session.prediction_view(notes.notebook, JSON.stringify(panel.conditions()), true)
 	check(matched.get("status") == "estimate", "same recorded lime configuration predicts")
 	for change in [[panel.milk_fraction,21],[panel.lime_tanks,3],[panel.lime_residence,46]]:
@@ -165,7 +160,6 @@ func run() -> void:
 	panel.preheater_stages.value = 4
 	check(panel.run_pilot().get("ok", false), "mother pilot with new inputs")
 	check(panel.record_pilot().get("ok", false), "record mother pilot")
-	check(panel.lime_unvalidated.visible, "mother pilot scope marker")
 	await scroll_to(panel.find_child("LimeParticleEstimate", true, false))
 	await capture("pilot-lime-stage")
 	clean(panel)

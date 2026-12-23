@@ -46,7 +46,7 @@ VALID_SUITES=(
   process-shutdown-scene-switch process-shutdown-app-quit
   region location sandbox-1 sandbox-2 sandbox-3 m14 sx1 ops1 t1b
   r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
-  name1 ui1 proc4c proc5c ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 txt45 met3s met2s met2s2 met3s2 met4s met5s ferm2s adv1s nuc1s ferm3s fix9s res2s res3s tut1s tut2 ph1d ph3 perf4 ui4
+  name1 ui1 proc4c proc5c ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 txt45 txt6 met3s met2s met2s2 met3s2 met4s met5s ferm2s adv1s nuc1s ferm3s fix9s res2s res3s tut1s tut2 ph1d ph3 perf4 ui4
 )
 
 if (( LIST_ONLY )); then
@@ -174,7 +174,10 @@ if should_run check-ui-text; then
 fi
 godot_binary="$("$PROJECT_ROOT/tools/get-godot.sh")"
 # Skip Godot binary build/import only when solely running check-ui-text.
-if ! (( ${#ONLY_SUITES[@]} == 1 )) || [[ "${ONLY_SUITES[0]}" != "check-ui-text" ]]; then
+# GODOT_TEST_SKIP_BUILD=1: the build and the import were just done (by an earlier
+# run of this script), so several runs with different --only can go side by side:
+# each keeps its logs and saves in a folder of its own.
+if [[ "${GODOT_TEST_SKIP_BUILD:-0}" != 1 ]] && { ! (( ${#ONLY_SUITES[@]} == 1 )) || [[ "${ONLY_SUITES[0]}" != "check-ui-text" ]]; }; then
   run_step_timed build-godot "$PROJECT_ROOT/tools/build-godot.sh"
   run_checked "$log_dir/import.log" "$PROJECT_ROOT/tools/import-godot.sh"
 fi
@@ -247,6 +250,7 @@ run_suite ferm13w       'FERM13W PASS'      ferm13w-data 900 res://tests/ferm13w
 run_suite txt2          'TXT2 PASS'         txt2-data   600 res://tests/txt2_smoke_test.gd
 run_suite txt3          'TXT3 PASS'         txt3-data   600 res://tests/txt3_smoke_test.gd
 run_suite txt45         'TXT45 PASS'        txt45-data  600 res://tests/txt45_smoke_test.gd
+run_suite txt6          'TXT6 PASS'         txt6-data   600 res://tests/txt6_smoke_test.gd
 run_suite met3s         'MET3S PASS'        met3s-data  900 res://tests/met3s_smoke_test.gd
 run_suite met2s         'MET2S PASS'        met2s-data  900 res://tests/met2s_smoke_test.gd
 run_suite met2s2        'MET2S2 PASS'       met2s2-data 900 res://tests/met2s2_smoke_test.gd

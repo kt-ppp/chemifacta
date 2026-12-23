@@ -95,7 +95,6 @@ const STEPS := {
 }
 ## The first of these in the draft names the work (the session does the same).
 const MAIN_STEPS := ["run", "titrate_catholyte", "analyse_gas", "assay_bleach", "absorb"]
-const NOTES := ["salt_panel.note.kinetics", "salt_panel.note.conductivity", "salt_panel.note.voltage"]
 const SHOWN_BATCHES := 3
 
 var session: RefCounted
@@ -296,9 +295,6 @@ func _build_operations(parent: Control) -> void:
 	anolyte_choice = anolyte[1]
 	box_salt_grams = _value_row(cell, "salt_panel.input.box_salt", 0.0, 2000.0, 0.1, 400.0, "SaltBoxSaltGrams")[0]
 	View.button(cell, tr("salt_panel.assemble"), _queue_assemble).name = "SaltAssemble"
-	var partition := View.label(tr("salt_panel.note.partition"), "MutedLabel", true)
-	partition.name = "SaltPartitionNote"
-	cell.add_child(partition)
 	cell.add_child(HSeparator.new())
 	current_a = _value_row(cell, "salt_panel.input.current", 0.05, 10.0, 0.05, 1.5, "SaltCurrent")[0]
 	run_hours = _value_row(cell, "salt_panel.input.hours", 0.1, 720.0, 0.1, 20.0, "SaltRunHours")[0]
@@ -366,10 +362,6 @@ func _build_operations(parent: Control) -> void:
 	results = View.column(col)
 	results.name = "SaltResults"
 	results.add_theme_constant_override("separation", 2)
-	for index in NOTES.size():
-		var note := View.label(tr(NOTES[index]), "MutedLabel", true)
-		note.name = "SaltNote_%d" % (index + 1)
-		col.add_child(note)
 
 
 func _section(parent: Control, key: String, node_name: String) -> VBoxContainer:

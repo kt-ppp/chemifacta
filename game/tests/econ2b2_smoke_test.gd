@@ -176,7 +176,6 @@ func econ4e_rows() -> void:
 	check(text_of(inventory, "AcidPriceOrigin") == tr("regional_inventory.market.origin_source"), "the acid's origin line: " + text_of(inventory, "AcidPriceOrigin"))
 	check(inventory.find_child("AcidPriceDrop", true, false) == null, "no 'fallen' line before anyone sells")
 	check(text_of(inventory, "MarketNewMethodNote") == tr("regional_inventory.market.new_method_note"), "the new-method note")
-	check(inventory.find_child("MarketPriceEraNote", true, false).get_index() < inventory.find_child("MarketNewMethodNote", true, false).get_index(), "the note follows the era note")
 	clean(inventory, "ECON4e market")
 	# The new game's own table has yearly limits: the alumina row is the whole year's.
 	var limit: Dictionary = {}

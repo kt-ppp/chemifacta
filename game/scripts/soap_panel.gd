@@ -101,14 +101,6 @@ const REFUSALS := {
 	"unknown_method": "soap_panel.refusal.unknown_method",
 	"input": "metallurgy_panel.refusal.input",
 }
-const SOAP_NOTES := [
-	"soap_panel.note.saponify",
-	"soap_panel.note.causticize",
-	"soap_panel.note.salt_out",
-	"soap_panel.note.hardness",
-	"soap_panel.note.clark",
-	"soap_panel.note.fats",
-]
 const STEPS := {
 	"weigh": ["weigh", "metallurgy_panel.assay.weigh"],
 	"causticize": ["causticize", "soap_panel.causticize"],
@@ -927,5 +919,3 @@ func _render_results(bench: Dictionary) -> void:
 	var weighed: Variant = bench.get("weighed")
 	if weighed is Dictionary and weighed.get("reading") is Dictionary:
 		_result(tr("soap_panel.reading.balance") % Metallurgy._grams(weighed.reading), "MonoLabel", "SoapWeighed")
-	for key: String in SOAP_NOTES:
-		results.add_child(View.label(tr(key), "MutedLabel", true))

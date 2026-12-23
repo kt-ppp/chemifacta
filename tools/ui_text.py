@@ -112,6 +112,8 @@ def source_files():
         + list((ROOT / "crates/chemifacta-godot").rglob("*.rs"))
         # TUT1: tutorial definitions name catalog keys (no Japanese of their own).
         + list((ROOT / "data/tutorial").glob("*.toml"))
+        # TXT6: the calculation premises page's order file names its catalog keys.
+        + list((ROOT / "game/text").glob("*.toml"))
     )
 
 

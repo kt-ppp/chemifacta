@@ -53,9 +53,6 @@ use chemifacta_economy::regional::works::KilnFuel;
 
 /// The comparison's plant size: chalcopyrite ore a day [暫定].
 pub const SMELTER_ORE_GRAMS_PER_DAY: u64 = 10_000_000;
-/// The notes printed with the comparison: text keys (the wording is in
-/// `docs/process/MET2b-3.md` section 10 until a screen uses them).
-pub const SMELTER_NOTE: &str = "location_study.dry_copper.note";
 /// Why a site has no estimate (text keys): no ratio of the fluxes within reach
 /// of the site brings the slag into the printed ranges, a surveyed ore or flux
 /// was not analysed completely, or the charge is outside the model.
@@ -145,7 +142,6 @@ pub struct SmelterComparison {
     pub unestimated: bool,
     /// Which input is missing when `unestimated` (the first of ore, coal, flux).
     pub unestimated_reason: Option<&'static str>,
-    pub note: &'static str,
     /// Cheapest first, then by site; the sites without an estimate last.
     pub sites: Vec<SmelterSite>,
 }
@@ -587,7 +583,6 @@ impl World {
         Ok(SmelterComparison {
             unestimated,
             unestimated_reason,
-            note: SMELTER_NOTE,
             sites,
         })
     }

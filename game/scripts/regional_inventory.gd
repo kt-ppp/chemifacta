@@ -64,23 +64,12 @@ const PETROLEUM_WARES := {
 ## The market notes of a ware besides the generic two.
 const WARE_NOTE_KEYS := {
 	"lamp_oil": ["regional_inventory.lamp_oil_market.note_standard", "regional_inventory.lamp_oil_market.note_unmeasured"],
-	"rubber_goods": ["regional_inventory.rubber_goods_market.note_incumbents"],
-	"ebonite": ["regional_inventory.ebonite_market.note_incumbents"],
-	"phenolic_resin": ["regional_inventory.phenolic_resin_market.note_incumbents"],
-	"casein_plastic": ["regional_inventory.casein_plastic_market.note_incumbents"],
-	"ethanol": ["regional_inventory.ethanol_market.note_incumbents"],
-	"acetic_acid": ["regional_inventory.acetic_acid_market.note_incumbents"],
-	"pressed_yeast": ["regional_inventory.pressed_yeast_market.note_incumbents"],
-	"rayon_fiber": ["regional_inventory.rayon_fiber_market.note_incumbents"],
-	"cellophane": ["regional_inventory.cellophane_market.note_incumbents"],
 	"lead": ["regional_inventory.lead_market.note_sale"],
-	"litharge": ["regional_inventory.litharge_market.note_buyers"],
-	"salicylic_acid": ["regional_inventory.pharma_market.note_spec", "regional_inventory.salicylic_acid_market.note_buyers"],
-	"aspirin": ["regional_inventory.pharma_market.note_spec", "regional_inventory.aspirin_market.note_buyers"],
-	"acetanilide": ["regional_inventory.pharma_market.note_spec", "regional_inventory.acetanilide_market.note_buyers"],
-	"ether": ["regional_inventory.pharma_market.note_spec", "regional_inventory.ether_market.note_buyers"],
-	"chloroform": ["regional_inventory.pharma_market.note_spec", "regional_inventory.chloroform_market.note_buyers"],
-	"granulated_sugar": ["regional_inventory.granulated_sugar_market.note_buyers"],
+	"salicylic_acid": ["regional_inventory.pharma_market.note_spec"],
+	"aspirin": ["regional_inventory.pharma_market.note_spec"],
+	"acetanilide": ["regional_inventory.pharma_market.note_spec"],
+	"ether": ["regional_inventory.pharma_market.note_spec"],
+	"chloroform": ["regional_inventory.pharma_market.note_spec"],
 	"animal_glue": ["regional_inventory.animal_glue_market.note_grade"],
 	"preserved_food": ["regional_inventory.preserved_food_market.note_meat"],
 	"uranium_yellow": ["works.nuc.buyer.uranium_yellow"],
@@ -543,10 +532,9 @@ func _refresh_rows() -> void:
 	var new_methods: Variant = state.get("new_methods")
 	if new_methods is Dictionary: econ4e_origin_rows(new_methods)
 	econ4e_merchant_rows(state.get("merchant_limits", []))
-	# ECON3: the era of the prices, under any market shown.
-	if not warehouse_rows.find_children("*Incumbents*", "", false, false).is_empty():
-		_market_note("MarketPriceEraNote", "regional_inventory.market.price_era")
-		if new_methods is Dictionary: _market_note("MarketNewMethodNote", "regional_inventory.market.new_method_note")
+	# The new methods' note, under any market shown.
+	if new_methods is Dictionary and not warehouse_rows.find_children("*Incumbents*", "", false, false).is_empty():
+		_market_note("MarketNewMethodNote", "regional_inventory.market.new_method_note")
 	var receipt: Variant = _latest_sale(false)
 	if receipt is Dictionary and JSON.stringify(receipt) != _market_receipt:
 		_market_receipt = JSON.stringify(receipt)
@@ -966,9 +954,7 @@ func petroleum_market_rows(works_read: Dictionary, ware: String) -> void:
 	for key: String in keys:
 		_market_note(prefix + "MarketNote_" + key.get_slice(".", 2), key)
 	for key: String in WARE_NOTE_KEYS.get(ware, []):
-		# A ware's own words about its incumbents stand beside the generic.
-		var named := "own_incumbents" if key.ends_with(".note_incumbents") else key.get_slice(".", 2)
-		_market_note(prefix + "MarketNote_" + named, key)
+		_market_note(prefix + "MarketNote_" + key.get_slice(".", 2), key)
 
 
 ## ECON4e: the market rows that carry a price origin: the row's name, the ware's
@@ -2289,9 +2275,6 @@ func add_hcl_absorber(factory: Dictionary, id: int) -> void:
 	water_spin.set_value_no_signal(float(info.get("water_t_per_day", info.get("default_water_t_per_day", 0.0))))
 	var apply := View.button(factory_details, tr("mine.rate.apply"), func(): set_hcl_absorber_water(id, water_spin.value, max_w))
 	apply.name = "FactoryHclWaterApply_%d" % id
-	var note := View.label(tr("factory_operation.hcl_absorber.note"), "MutedLabel", true)
-	note.name = "FactoryHclNote_%d" % id
-	factory_details.add_child(note)
 
 
 func confirm_hcl_absorber(id: int, cost: int) -> ConfirmationDialog:

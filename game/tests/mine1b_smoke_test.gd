@@ -154,7 +154,6 @@ func before_a_mine() -> void:
 	check(text_of("MineQuoteLine1") == words.crew % int(quote.crew), "crew line: " + text_of("MineQuoteLine1"))
 	check(text_of("MineQuoteLine2") == words.daily % Inventory.Bar.grouped(str(int(quote.daily_silver))), "daily line: " + text_of("MineQuoteLine2"))
 	check(text_of("MineQuoteLine3") == words.item % float(quote.surveyed_grade_percent), "item line: " + text_of("MineQuoteLine3"))
-	check(text_of("MineQuoteNote") == words.note, "note")
 	check(button_of("MineBuild").text == words.build and button_of("MineCancel").text == words.cancel, "the two buttons")
 	clean(panel(), "mine section (form)")
 	await scroll_to(button_of("MineBuild"))

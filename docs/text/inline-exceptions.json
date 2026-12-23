@@ -2353,12 +2353,6 @@
   },
   {
     "file": "game/tests/met2s2_smoke_test.gd",
-    "text": "硫酸と鉄くずは、都市の市場で買ったときの値段で数えています。",
-    "category": "test_expectation",
-    "reason": "MET2S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
-  },
-  {
-    "file": "game/tests/met2s2_smoke_test.gd",
     "text": "含まれる銅から精錬の差し引きを引いた値段で買い取られます。",
     "category": "test_expectation",
     "reason": "MET2S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
@@ -2377,13 +2371,7 @@
   },
   {
     "file": "game/tests/met2s2_smoke_test.gd",
-    "text": "硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです（Lunge（1903）の記録）。",
-    "category": "test_expectation",
-    "reason": "MET2S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
-  },
-  {
-    "file": "game/tests/met2s2_smoke_test.gd",
-    "text": "炉の熱は計算していません。燃料は操業の記録の比で使います。",
+    "text": "硫酸の工場へ送れるのは、SO₂ が 4 % 以上の焙焼炉と転炉のガスだけです。",
     "category": "test_expectation",
     "reason": "MET2S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   },
@@ -2527,19 +2515,13 @@
   },
   {
     "file": "game/tests/met3s2_smoke_test.gd",
-    "text": "陶工・ガラス職人・絵具の職人が買います。",
-    "category": "test_expectation",
-    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
-  },
-  {
-    "file": "game/tests/met3s2_smoke_test.gd",
     "text": "造幣局に売る",
     "category": "test_expectation",
     "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   },
   {
     "file": "game/tests/met3s2_smoke_test.gd",
-    "text": "造幣局は銀を通貨の平価（1 銀＝純銀 0.1392 g）で買います。1 日に買う量には上限があり、超えた分は買いません。",
+    "text": "造幣局は 1 銀＝純銀 0.1392 g で買います。1 日に買う量には上限があります。",
     "category": "test_expectation",
     "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   },
@@ -2576,12 +2558,6 @@
   {
     "file": "game/tests/met3s2_smoke_test.gd",
     "text": "Pattinson の段を重ねても、貧鉛には銀が少し残ります。",
-    "category": "test_expectation",
-    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
-  },
-  {
-    "file": "game/tests/met3s2_smoke_test.gd",
-    "text": "リサージの値段は、1833 年の製錬所の書簡の、鉛との値段の比によります。",
     "category": "test_expectation",
     "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   },
@@ -2642,18 +2618,6 @@
   {
     "file": "game/tests/met3s2_smoke_test.gd",
     "text": "粗鉛の含銀量を分析するまで見積もれません。",
-    "category": "test_expectation",
-    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
-  },
-  {
-    "file": "game/tests/met3s2_smoke_test.gd",
-    "text": "粗鉛は市の鉛の値段で数えています。泥の処理と造幣局の上限は入れていません。",
-    "category": "test_expectation",
-    "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
-  },
-  {
-    "file": "game/tests/met3s2_smoke_test.gd",
-    "text": " ／ 銀地金 1 kg あたり",
     "category": "test_expectation",
     "reason": "MET3S-2 の画面試験が、画面に出る文言が設計どおりであることを確かめる期待値（表示しない）。"
   },

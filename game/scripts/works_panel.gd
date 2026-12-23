@@ -159,7 +159,7 @@ const CELLULOSE_REASON_KEYS := {"no_material": "works.reason.no_wood", "no_charc
 const CELLULOSE_LIMIT_KEYS := {"wood": "works.nitric.reduced", "wood_kind": "works.nitric.reduced", "charcoal": "works.nitric.reduced", "dissolving_pulp": "works.nitric.reduced", "carbon_disulfide": "works.nitric.reduced", "power": "works.nitric.reduced", "fuel": "works.nitric.reduced", "water": "works.reduced.water", "reagent_road": "works.resin.reduced_reagent_road", "reagent_funds": "works.reduced.funds", "funds": "works.reduced.funds"}
 const CELLULOSE_FEED_KEYS := {"pulp_mill": "works.cellulose.row.wood", "carbon_disulfide_works": "works.resin.row.charcoal", "viscose_works": "works.cellulose.row.dissolving_pulp", "cuprammonium_works": "works.cellulose.row.dissolving_pulp"}
 const CELLULOSE_OUT_ROWS := [["unbleached_pulp", "works.cellulose.row.unbleached_pulp"], ["dissolving_pulp", "works.cellulose.row.dissolving_pulp_out"], ["carbon_disulfide", "works.cellulose.row.carbon_disulfide"], ["rayon_fiber", "works.cellulose.row.rayon_fiber"], ["cellophane", "works.cellulose.row.cellophane"]]
-const CELLULOSE_NOTES := {"pulp_mill": ["works.cellulose.note_provisional"], "carbon_disulfide_works": ["works.cellulose.note_cs2", "works.cellulose.note_provisional"], "viscose_works": ["works.cellulose.note_cs2", "works.cellulose.note_provisional"], "cuprammonium_works": ["works.cellulose.note_cupra", "works.cellulose.note_provisional"]}
+const CELLULOSE_NOTES := {"pulp_mill": [], "carbon_disulfide_works": ["works.cellulose.note_cs2"], "viscose_works": ["works.cellulose.note_cs2"], "cuprammonium_works": ["works.cellulose.note_cupra"]}
 const PHENOLIC_METHODS := ["resol", "novolak_hexa"]
 const PHENOLIC_METHOD_KEYS := {"resol": "works.resin.method.resol", "novolak_hexa": "works.resin.method.novolak_hexa"}
 ## FERM1-3 (docs/design/ferm1-fermentation.md 「FERM1-3 の文言」): the three fermentation works.
@@ -239,12 +239,11 @@ const ADV_REFUSAL_KEYS := {"no_accumulator": "works.adv.error.no_accumulator", "
 const ADV_WARES := ["accumulator", "photo_paper", "silicon_metal", "silicon_carbide", "chlorosilane"]
 const DYESTUFF_REASON_KEYS := {"no_tar": "works.tar_distillery.reason.no_tar", "no_crude_anthracene": "works.alizarin.reason.no_crude_anthracene", "no_sulfuric_acid": "works.reason.no_sulfuric_acid", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_limestone": "works.reason.no_limestone", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "no_reagent_funds": "works.alizarin.reason.no_reagent_funds", "no_reagent_road": "works.alizarin.reason.no_reagent_road", "operating_funds": "factory_operation.reason.operating_funds"}
 const DYESTUFF_LIMIT_KEYS := {"tar": "works.nitric.reduced", "crude_anthracene": "works.nitric.reduced", "acid": "works.nitric.reduced", "soda_ash": "works.refinery.reduced_causticize", "quicklime": "works.refinery.reduced_causticize", "limestone": "works.nitric.reduced", "fuel": "works.nitric.reduced", "reagent_road": "works.nitric.reduced", "water": "works.reduced.water", "reagent_funds": "works.reduced.funds", "funds": "works.reduced.funds"}
-const DYESTUFF_NOTES := {"tar_distillery": ["works.tar_distillery.note_aggregate", "works.dyestuff.note_provisional"], "alizarin_works": ["works.alizarin.note_recipe", "works.alizarin.note_prices", "works.alizarin.note_toxic", "works.dyestuff.note_provisional"]}
+const DYESTUFF_NOTES := {"tar_distillery": [], "alizarin_works": ["works.alizarin.note_toxic"]}
 ## POLY1e (docs/design/pet1-petroleum-polymers.md 「POLY1e の質問への答えと
 ## 文言」): the rubber works' reasons, short days and notes.
 const RUBBER_REASON_KEYS := {"no_crude_rubber": "works.rubber.reason.no_crude_rubber", "no_sulfur_road": "works.rubber.reason.no_sulfur_road", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 const RUBBER_LIMIT_KEYS := {"crude_rubber": "works.nitric.reduced", "fuel": "works.nitric.reduced", "sulfur_road": "works.nitric.reduced", "water": "works.reduced.water", "funds": "works.reduced.funds"}
-const RUBBER_NOTES := ["works.rubber.note_fuel", "works.rubber.note_materials", "works.rubber.note_provisional"]
 const REFINERY_REASON_KEYS := {"no_crude": "works.refinery.reason.no_crude", "no_wash_acid": "works.refinery.reason.no_wash_acid", "no_soda_ash": "works.reason.no_soda_ash", "no_quicklime": "works.reason.no_quicklime", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 const RETORT_REASON_KEYS := {"no_rock": "works.retort.reason.no_rock", "no_fuel": "works.reason.no_fuel", "no_water": "works.reason.water_short", "operating_funds": "factory_operation.reason.operating_funds"}
 const REFINERY_LIMIT_KEYS := {"crude": "works.nitric.reduced", "wash_acid": "works.nitric.reduced", "fuel": "works.nitric.reduced", "soda_ash": "works.refinery.reduced_causticize", "quicklime": "works.refinery.reduced_causticize", "water": "works.reduced.water", "funds": "works.reduced.funds"}
@@ -898,7 +897,7 @@ static func refinery_inputs(parent: Control, prefix: String, with_rate: bool, on
 	blend.rounded = true
 	inputs["blend"] = blend
 	var cracked_notes: Array = []
-	for entry: Array in [["works.petroleum.note_cracked_standard", "NoteCrackedStandard"], ["works.petroleum.note_cracked_price", "NoteCrackedPrice"]]:
+	for entry: Array in [["works.petroleum.note_cracked_standard", "NoteCrackedStandard"]]:
 		var note := View.label(str(TranslationServer.translate(str(entry[0]))), "MutedLabel", true)
 		note.name = prefix + str(entry[1])
 		note.visible = false
@@ -2494,45 +2493,28 @@ static func add_details(details: VBoxContainer, works: Dictionary, read: Diction
 	# 「撤去する」 with its confirmation (move = remove and build elsewhere).
 	var remove := View.button(details, str(TranslationServer.translate("works.button.remove")), func(): confirm_remove(details, id, kind, region))
 	remove.name = "WorksRemove_%d" % id
-	# The simplifications of the works (design 「追加 2」7; MET1d-2 the furnace's;
-	# MET1d-2b.1: the model note and the liquidus note only).
-	var notes: Array = ["works.furnace.note_model", "works.furnace.note_liquidus"] if kind == "blast_furnace" else ["works.note.simplified"]
-	# CER1d: the kilns' heat balance note (the lime kiln's whole burn too).
-	if kind == "glassworks": notes = ["works.kiln.note_heat"]
-	elif kind == "lime_kiln": notes = ["works.kiln.note_heat", "works.lime.note_burn"]
-	elif kind == "porcelain_kiln": notes = ["works.kiln.note_heat", "works.porcelain.note_firing"]
-	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_power", "works.superphosphate.note_fluorine"]
-	elif kind == "ammonium_sulfate_works": notes = [] if str(works.get("ammonium_sulfate", {}).get("feed", "liquor")) == "liquid_ammonia" else ["works.ammonium_sulfate.note_heat"]
-	elif kind == "ammonia_works":
-		notes = ["works.ammonia.note_nitrogen", "works.ammonia.note_vessel"]
-		# HP1f-1.1: coal gas takes its nitrogen from the producer gas.
-		if str((works.get("ammonia_works", {}) as Dictionary).get("source", "")) == "coal": notes = ["works.ammonia.note_vessel"]
-		# HP1f-2.1: nitrogen from the air separation is not burnt hydrogen.
-		if str((works.get("ammonia_works", {}) as Dictionary).get("nitrogen_source", "")) == "air_separation": notes = ["works.ammonia.note_vessel"]
-	elif kind == "refinery": notes = ["works.refinery.note_stock_fire", "works.petroleum.note_fire", "works.petroleum.note_provisional"]
-	elif kind == "powder_magazine": notes = ["works.powder_magazine.note_trade", "works.powder_magazine.note_probability"]
-	elif kind == "shale_retort_works": notes = ["works.petroleum.note_provisional"]
+	# The notes under a works.
+	var notes: Array = []
+	if kind == "porcelain_kiln": notes = ["works.porcelain.note_firing"]
+	elif kind == "superphosphate_works": notes = ["works.superphosphate.note_fluorine"]
+	elif kind == "refinery": notes = ["works.refinery.note_stock_fire", "works.petroleum.note_fire"]
 	elif kind in DYESTUFF_KINDS: notes = DYESTUFF_NOTES[kind]
 	elif kind in CELLULOSE_KINDS: notes = CELLULOSE_NOTES[kind]
-	elif kind == "rubber_works": notes = RUBBER_NOTES.duplicate()
-	elif kind == "nitric_works":
-		notes = ["works.nitric.note_toxic"]
-		if str((works.get("nitric_works", {}) as Dictionary).get("method", "")) == "retort": notes.append("works.nitric.note_leak")
-	elif kind == "coke_ovens" and bool(works.get("has_scrubber", false)): notes = ["works.note.simplified", "works.ovens.scrubber_note"]
+	elif kind == "nitric_works": notes = ["works.nitric.note_toxic"]
 	elif kind == "soap_works":
 		# FAT1e: where the spent lye's glycerin goes.
 		var recovered: bool = works.get("soapworks", {}).get("recovery") is Dictionary
-		notes = ["works.soap.note_heat", "works.glycerin.note_recovered" if recovered else "works.soap.note_glycerin", "works.soap.note_caustic"]
-	elif kind == "lead_reverberatory_works": notes = ["works.lead.note_silver", "works.lead.note_heat_reverberatory"]
-	elif kind == "lead_blast_furnace_works": notes = ["works.lead.note_silver", "works.lead.note_heat_blast", "works.lead.note_slag"]
-	elif kind == "copper_smelter_works": notes = ["works.copper.note_smelter_gas", "works.copper.note_heat"]
+		notes = ["works.glycerin.note_recovered" if recovered else "works.soap.note_glycerin", "works.soap.note_caustic"]
+	elif kind == "lead_reverberatory_works": notes = ["works.lead.note_silver"]
+	elif kind == "lead_blast_furnace_works": notes = ["works.lead.note_silver", "works.lead.note_slag"]
+	elif kind == "copper_smelter_works": notes = ["works.copper.note_smelter_gas"]
 	elif kind == "electrolytic_refinery": notes = ["works.copper.note_slime"]
 	elif kind == SILVER_KIND:
-		notes = ["works.silver.note_poor_lead", "works.silver.note_litharge_price", "works.silver.note_slime"]
+		notes = ["works.silver.note_poor_lead", "works.silver.note_slime"]
 		if float(works.get("silver_refinery", {}).get("settings", {}).get("parkes_zinc_per_lead", 0.0)) > 0.0:
 			notes[0] = "works.silver.note_parkes_zinc"
 	elif kind == "power_house": notes = ["works.power.note"]
-	elif kind == "chlor_alkali_works": notes = ["works.elec.note_hydrogen", "works.elec.note_voltage"]
+	elif kind == "chlor_alkali_works": notes = ["works.elec.note_hydrogen"]
 	for index in notes.size():
 		var simplified := View.label(str(TranslationServer.translate(str(notes[index]))), "MutedLabel", true)
 		simplified.name = ("WorksNote_%d" % id) + ("" if index == 0 else "_%d" % index)

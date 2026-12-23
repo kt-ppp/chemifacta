@@ -568,8 +568,17 @@ func _present_advisor(area: Vector2, top: float) -> void:
 				continue
 			for item: Dictionary in group.items:
 				_advisor_item(rows, item)
+		_button(outer, "AdvisorPremises", tr("premises.title"), _open_premises)
 	advisor.position = Vector2(area.x - MARGIN - ADVISOR_WIDTH, top)
 	advisor.size = Vector2(ADVISOR_WIDTH, area.y - top - MARGIN)
+
+
+## TXT6: 「計算の前提」, the last button of the list.
+func _open_premises() -> void:
+	if manager.advisor_open:
+		manager.toggle_advisor()
+	var Premises: GDScript = load("res://scripts/premises_panel.gd")
+	Premises.open(get_tree().current_scene)
 
 
 ## A finished or open tutorial: its name from the start, a dot from that step.

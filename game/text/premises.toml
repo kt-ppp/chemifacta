@@ -1,0 +1,39 @@
+[general]
+title="premises.general.title"
+keys=["premises.general.1", "premises.general.2", "premises.general.3", "premises.general.4"]
+
+[bench]
+title="premises.bench.title"
+keys=["premises.bench.1", "premises.bench.2", "premises.bench.3", "premises.bench.4", "premises.bench.5"]
+
+[salt]
+title="premises.salt.title"
+keys=["premises.salt.1", "premises.salt.2", "premises.salt.3"]
+
+[ceramics]
+title="premises.ceramics.title"
+keys=["premises.ceramics.1", "premises.ceramics.2", "premises.ceramics.3"]
+
+[metals]
+title="premises.metals.title"
+keys=["premises.metals.1", "premises.metals.2", "premises.metals.3"]
+
+[organic]
+title="premises.organic.title"
+keys=["premises.organic.1", "premises.organic.2", "premises.organic.3", "premises.organic.4"]
+
+[pressure]
+title="premises.pressure.title"
+keys=["premises.pressure.1", "premises.pressure.2", "premises.pressure.3"]
+
+[electric]
+title="premises.electric.title"
+keys=["premises.electric.1", "premises.electric.2"]
+
+[goods]
+title="premises.goods.title"
+keys=["premises.goods.1", "premises.goods.2", "premises.goods.3"]
+
+[safety]
+title="premises.safety.title"
+keys=["premises.safety.1", "premises.safety.2", "premises.safety.3"]

@@ -34,9 +34,6 @@ use crate::{
 
 /// The comparison's plant size: anode copper a day, g [暫定].
 pub const REFINERY_GRAMS_PER_DAY: u64 = 10_000_000;
-/// The note printed with the comparison: a text key (the wording is the coordinator's, in
-/// `game/text/ja.csv`).
-pub const REFINERY_NOTE: &str = "location_study.copper_refinery.note";
 const CAPITAL_DAYS: f64 = 3650.0;
 /// MET2b-3: why a water-wheel site cannot be estimated (text keys; the screen's words are in
 /// docs/process/MET2b-3.md section 10). The wheel's site model works (a river cell with a fall
@@ -83,7 +80,6 @@ pub struct RefineryComparison {
     pub mode: PowerMode,
     /// No coal found for steam power (a wheel needs only a river with a fall).
     pub unestimated: bool,
-    pub note: &'static str,
     /// Cheapest first, then by site; the sites without an estimate last.
     pub sites: Vec<RefinerySite>,
 }
@@ -124,7 +120,6 @@ impl World {
             return Ok(RefineryComparison {
                 mode,
                 unestimated,
-                note: REFINERY_NOTE,
                 sites: empty(points),
             });
         }
@@ -354,7 +349,6 @@ impl World {
         Ok(RefineryComparison {
             mode,
             unestimated: sites.iter().all(|s| s.estimate.is_none()),
-            note: REFINERY_NOTE,
             sites,
         })
     }

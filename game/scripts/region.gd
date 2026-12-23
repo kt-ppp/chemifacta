@@ -223,11 +223,9 @@ func _build_ui() -> void:
 	inventory.driven = true
 	rows.add_child(inventory)
 	rows.add_child(HSeparator.new())
-	rows.add_child(View.label(tr("region.build_ui.label_3"), "WarningLabel",true))
 	status = View.label(tr("region.build_ui.status"), "MutedLabel")
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	shell.add_child(status)
-	shell.add_child(View.label(tr("region.build_ui.label_4"), "NoteLabel"))
 
 ## PERF4: add a lazily built section right under its rule, hidden until `refresh` shows it.
 func _section_panel(panel: VBoxContainer, rule: HSeparator) -> VBoxContainer:

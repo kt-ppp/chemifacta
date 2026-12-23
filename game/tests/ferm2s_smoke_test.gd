@@ -107,7 +107,7 @@ func pharma_flow() -> void:
 	var view: Control = panel.view()
 	var screen := met1c_text(panel)
 	check(screen.contains(tr("ferm2_panel.description.pharma")), "FERM2S the pharma description")
-	for note in ["ferm2_panel.note.spec", "ferm2_panel.note.no_effect", "ferm2_panel.note.vapours"]:
+	for note in ["ferm2_panel.note.spec", "ferm2_panel.note.vapours"]:
 		check(screen.contains(tr(note)), "FERM2S the note " + note)
 	for stock in ["phenol", "aniline", "glacial_acetic_acid", "acetic_anhydride", "methanol", "ethanol90", "acetone", "bleaching_powder"]:
 		check(met1c_text(view.container_list).contains(tr("ferm2_panel.stock." + stock)), "FERM2S the shelf lists " + stock)

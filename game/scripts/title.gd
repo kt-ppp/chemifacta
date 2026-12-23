@@ -3,6 +3,7 @@ extends Control
 const View = preload("res://scripts/research_notebook.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const Loading = preload("res://scripts/loading_screen.gd")
+const Premises = preload("res://scripts/premises_panel.gd")
 var status_label: Label
 var intro := false
 var _shell: VBoxContainer
@@ -54,9 +55,9 @@ func show_title() -> void:
 		get_tree().change_scene_to_file("res://scenes/lab_bench.tscn"))
 	View.button(actions, tr("title.show_title.button_4"), func(): get_tree().change_scene_to_file("res://scenes/formula_lab.tscn"))
 	View.button(actions, tr("tutorial.ui.settings"), show_settings).name = "OpenSettings"
+	View.button(actions, tr("premises.title"), func(): Premises.open(self)).name = "OpenPremises"
 	status_label = View.label("", "NoteLabel", true)
 	actions.add_child(status_label)
-	_shell.add_child(View.label(tr("title.show_title.label_2"), "WarningLabel", true))
 
 
 func _has_save() -> bool:

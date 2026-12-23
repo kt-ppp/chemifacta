@@ -95,7 +95,7 @@ func run() -> void:
 	await settle()
 	# 1. The notes (the price estimate from the 19th-century sources).
 	check(view.notice.text == tr("location_study.build_ui.notice") and view.notice.text.contains("Na₂CO₃"), "the soda ash price note: " + view.notice.text)
-	check(view.find_child("LocationTransportNote", true, false).text == tr("location_study.transport_note"), "the transport note")
+	check(view.find_child("LocationTransportNote", true, false) == null, "no note about how the freight is worked out (TXT6)")
 	# 2. Before the line: the shore site's freight over the region's network.
 	var before := transport_cost(view, site, "leblanc")
 	if not check(before > 0.0, "the shore site has a freight cost: %s" % before): finish(); return

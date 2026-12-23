@@ -217,7 +217,7 @@ func compare_flow() -> Vector2:
 	var best: Dictionary = view.selected()
 	if not check(best.has("total_cost_per_t") and bool(best.get("unit_kg", false)), "a dye estimate per kg: " + JSON.stringify(best)): return Vector2.INF
 	var design: String = view.energy.text
-	for part: String in [tr("location_study.dyestuff.per_kg"), tr("works.alizarin.rate") % "5.00", tr("location_study.dyestuff.note_crude")]:
+	for part: String in [tr("location_study.dyestuff.per_kg"), tr("works.alizarin.rate") % "5.00"]:
 		check(design.contains(part), "design text has " + part + ": " + design)
 	check(view.selected_total.text.ends_with(tr("location_study.dyestuff.total").get_slice("%s", 1)), "silver per kg: " + view.selected_total.text)
 	# The units as the catalog writes them (silver a kg, silver a t).
@@ -364,26 +364,22 @@ func works_flow(tar_id: int) -> int:
 	for row: Array in [["WorksTarCharged_%d", "works.tar_distillery.tar"], ["WorksCrudeAnthracene_%d", "works.tar_distillery.crude"], ["WorksMotherLiquor_%d", "works.tar_distillery.mother_liquor"], ["WorksTarLightOil_%d", "works.tar_distillery.light_oil"], ["WorksTarMiddleOil_%d", "works.tar_distillery.middle_oil"], ["WorksTarHeavyOil_%d", "works.tar_distillery.heavy_oil"], ["WorksPitch_%d", "works.tar_distillery.pitch"], ["WorksTarOwnFuel_%d", "works.tar_distillery.own_fuel"], ["WorksTarCoal_%d", "works.tar_distillery.coal"], ["WorksTarWater_%d", "works.tar_distillery.water"]]:
 		_starts(inv, str(row[0]) % tar_id, str(row[1]))
 	check(_text_of(inv, "WorksCrudeAnthracene_%d" % tar_id).ends_with(tr("works.tar_distillery.crude").get_slice("%s", 1).replace("%%", "%")), "the cake's strength: " + _text_of(inv, "WorksCrudeAnthracene_%d" % tar_id))
-	check(_text_of(inv, "WorksNote_%d" % tar_id) == tr("works.tar_distillery.note_aggregate") and _text_of(inv, "WorksNote_%d_1" % tar_id) == tr("works.dyestuff.note_provisional"), "the distillery's notes")
+	check(inv.find_child("WorksNote_%d" % tar_id, true, false) == null, "the distillery has no notes")
 	check(inv.find_child("WorksRateApply_%d" % tar_id, true, false) != null, "its size changes")
-	await show_rows(inv, "WorksTarCharged_%d" % tar_id, "WorksNote_%d_1" % tar_id)
+	await show_rows(inv, "WorksTarCharged_%d" % tar_id, "WorksRateApply_%d" % tar_id)
 	clean(inv, "tar distillery details")
 	await shot("org1f2-tar-distillery.png")
-	await show_rows(inv, "WorksNote_%d_1" % tar_id, "WorksNote_%d_1" % tar_id)
-	await shot("org1f2-tar-distillery-notes.png")
 	inv = await _details(dye_id)
 	for row: Array in [["WorksAlizarinCrude_%d", "works.alizarin.crude"], ["WorksDichromate_%d", "works.alizarin.dichromate"], ["WorksChamberAcid_%d", "works.alizarin.acid"], ["WorksOleum_%d", "works.alizarin.oleum"], ["WorksCausticizingSoda_%d", "works.alizarin.soda_ash"], ["WorksAlizarinQuicklime_%d", "works.alizarin.quicklime"], ["WorksNeutralizingSoda_%d", "works.alizarin.neutralizing_soda"], ["WorksAlizarinLimestone_%d", "works.alizarin.limestone"], ["WorksChlorate_%d", "works.alizarin.chlorate"], ["WorksReagentSilver_%d", "works.alizarin.reagent_silver"], ["WorksPaste_%d", "works.alizarin.paste"], ["WorksChromeLiquor_%d", "works.alizarin.chrome_liquor"], ["WorksAlizarinCoal_%d", "works.alizarin.coal"], ["WorksAlizarinWater_%d", "works.alizarin.water"]]:
 		_starts(inv, str(row[0]) % dye_id, str(row[1]))
 	check(inv.find_child("WorksAlizarinCaustic_%d" % dye_id, true, false) == null, "no warehouse caustic soda: no such row")
 	var rate := inv.find_child("WorksRate_%d" % dye_id, true, false) as SpinBox
 	check(rate != null and is_equal_approx(rate.value, 1.0) and is_equal_approx(rate.max_value, 200.0), "its size in kg of dye")
-	for index in 4:
-		var key: String = ["works.alizarin.note_recipe", "works.alizarin.note_prices", "works.alizarin.note_toxic", "works.dyestuff.note_provisional"][index]
-		check(_text_of(inv, ("WorksNote_%d" % dye_id) + ("" if index == 0 else "_%d" % index)) == tr(key), "the alizarin note " + key)
-	await show_rows(inv, "WorksAlizarinCrude_%d" % dye_id, "WorksNote_%d_3" % dye_id)
+	check(_text_of(inv, "WorksNote_%d" % dye_id) == tr("works.alizarin.note_toxic"), "the alizarin note")
+	await show_rows(inv, "WorksAlizarinCrude_%d" % dye_id, "WorksNote_%d" % dye_id)
 	clean(inv, "alizarin works details")
 	await shot("org1f2-alizarin-works.png")
-	await show_rows(inv, "WorksNote_%d_3" % dye_id, "WorksNote_%d_3" % dye_id)
+	await show_rows(inv, "WorksNote_%d" % dye_id, "WorksNote_%d" % dye_id)
 	await shot("org1f2-alizarin-works-notes.png")
 	return dye_id
 
@@ -402,7 +398,6 @@ func sentences() -> void:
 		check(panel_script.error_text({"ok": false, "error": {"kind": "works", "code": entry[0]}}) == tr(entry[1]), "refusal " + str(entry[0]))
 	var dyeing: GDScript = load("res://scripts/dyeing_view.gd")
 	check(dyeing.paste_send_error_text({"ok": false, "error": {"kind": "works", "code": "bench"}}) == tr("petroleum_lab.refusal.bench"), "the bench refusal")
-	check(tr("works.panel.description").contains(tr("works.name.tar_distillery")) and tr("works.panel.description").contains(tr("works.name.alizarin_works")), "the build section names them")
 
 
 func market_flow(dye_id: int) -> void:

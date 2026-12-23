@@ -158,9 +158,6 @@ func coal_bench() -> void:
 	for entry: Array in [["HpFlammableNote", "hp_panel.note.flammable"], ["CoalToxicNote", "hp_panel.note.coal_toxic"]]:
 		var note: Label = view.find_child(entry[0], true, false)
 		check(note != null and note.text == tr(entry[1]) and note.is_visible_in_tree() and note.theme_type_variation == &"MutedLabel", "HP1f-1.2 warning " + str(entry[1]))
-	for entry: Array in [["HpNote_4", "hp_panel.note.coal_generator"], ["HpNote_5", "hp_panel.note.coal_poison"]]:
-		var note: Label = view.find_child(entry[0], true, false)
-		check(note != null and note.text == tr(entry[1]), "HP1f-1.2 note " + str(entry[1]))
 	for entry: Array in [["CoalGenerate", "hp_panel.op.generate"], ["HpMix", "lab_bench.build_bench.button_2"], ["CoalShift", "hp_panel.op.shift"], ["CoalScrub", "hp_panel.op.scrub"], ["HpCompress", "hp_panel.op.compress"], ["CoalCopper", "hp_panel.op.copper"], ["CoalRegenerate", "hp_panel.op.regenerate"], ["HpDry", "hp_panel.op.dry"], ["HpSynthesis", "hp_panel.op.synthesis"], ["CoalAnalyse", "hp_panel.op.analyse"], ["CoalTrace", "hp_panel.op.coal_trace"], ["HpTitrate", "hp_panel.op.titrate"]]:
 		var button: Button = view.find_child(entry[0], true, false) as Button
 		check(button != null and button.text == tr(entry[1]), "HP1f-1.2 button " + str(entry[1]))

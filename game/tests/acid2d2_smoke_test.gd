@@ -307,8 +307,8 @@ func run() -> void:
 	check(_text_of(inv, "WorksAsOutput_%d" % as_id).begins_with(tr("works.ammonium_sulfate.output").get_slice("%s", 0)), "WorksAsOutput shown")
 	check(_text_of(inv, "WorksAsFuel_%d" % as_id).contains(tr("works.ammonium_sulfate.fuel_consumed").get_slice("%s", 0)), "WorksAsFuel shown")
 	check(_text_of(inv, "WorksAsMother_%d" % as_id).begins_with(tr("works.ammonium_sulfate.mother_liquor").get_slice("%s", 0)), "WorksAsMother shown")
-	check(_text_of(inv, "WorksNote_%d" % as_id) == tr("works.ammonium_sulfate.note_heat"), "heat note shown")
-	var as_note := inv.find_child("WorksNote_%d" % as_id, true, false) as Control
+	check(inv.find_child("WorksNote_%d" % as_id, true, false) == null, "no note under the ammonium sulfate works")
+	var as_note := inv.find_child("WorksAsMother_%d" % as_id, true, false) as Control
 	if as_note != null: await scroll_to(as_note)
 	clean(inv, "AS works details")
 	await shot("acid2d2-as-works.png")
@@ -428,8 +428,7 @@ func run() -> void:
 	var rec_lbl := inv.find_child("FactoryHclRecovered_%d" % leb_id, true, false) as Label
 	var em_lbl := inv.find_child("FactoryHclEmitted_%d" % leb_id, true, false) as Label
 	check(rec_lbl != null and em_lbl != null, "HCl absorber recovered & emitted rows shown")
-	var hcl_note := inv.find_child("FactoryHclNote_%d" % leb_id, true, false) as Control
-	if hcl_note != null: await scroll_to(hcl_note)
+	if em_lbl != null: await scroll_to(em_lbl)
 	clean(inv, "Leblanc factory with HCl absorber rows")
 	await shot("acid2d2-hcl-absorber-rows.png")
 	check(inv.find_child("WarehouseWorks_hydrochloric_acid", true, false) != null, "recovered hydrochloric_acid in warehouse")
@@ -447,7 +446,7 @@ func run() -> void:
 	clean(study, "LocationStudy superphosphate")
 	var best_ssp: Dictionary = study.selected()
 	check(best_ssp.has("total_cost_per_t"), "R1 superphosphate location estimated")
-	check(study.recovery_note.text == tr("location_study.superphosphate.note") + "\n" + (tr("location_study.fertilizer.pilot_scale_note") % "3.6"), "superphosphate note shown")
+	check(study.recovery_note.text == tr("location_study.fertilizer.pilot_scale_note") % "3.6", "superphosphate note shown")
 	await shot("acid2d2-compare-ssp.png")
 
 	check(_choose(study.route, "ammonium_sulfate"), "ammonium_sulfate route selectable")
@@ -459,7 +458,7 @@ func run() -> void:
 	clean(study, "LocationStudy ammonium_sulfate")
 	var best_as: Dictionary = study.selected()
 	check(best_as.has("total_cost_per_t"), "R1 ammonium_sulfate location estimated")
-	check(study.recovery_note.text == tr("location_study.ammonium_sulfate.note") + "\n" + (tr("location_study.fertilizer.pilot_scale_note") % "5.0"), "ammonium_sulfate note shown")
+	check(study.recovery_note.text == tr("location_study.fertilizer.pilot_scale_note") % "5.0", "ammonium_sulfate note shown")
 	check(int(best_ssp.get("id", -1)) != int(best_as.get("id", -1)), "optimal location shifts between SSP (%s) and AS (%s)" % [str(best_ssp.get("id", -1)), str(best_as.get("id", -1))])
 	await shot("acid2d2-compare-as.png")
 

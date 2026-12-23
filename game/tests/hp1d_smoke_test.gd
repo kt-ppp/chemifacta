@@ -304,8 +304,7 @@ func run() -> void:
 	inv = await _details(nh3_id)
 	for row: Array in [["WorksNh3Output_%d", "works.ammonia.output_line"], ["WorksNh3Hydrogen_%d", "works.ammonia.hydrogen_line"], ["WorksNh3Power_%d", "works.ammonia.power_line"], ["WorksNh3Outlet_%d", "works.ammonia.outlet_line"], ["WorksNh3Catalyst_%d", "works.ammonia.catalyst_line"], ["WorksNh3Size_%d", "works.ammonia.rate"]]:
 		_starts(inv, str(row[0]) % nh3_id, str(row[1]))
-	check(_text_of(inv, "WorksNote_%d" % nh3_id) == tr("works.ammonia.note_nitrogen"), "nitrogen note")
-	check(_text_of(inv, "WorksNote_%d_1" % nh3_id) == tr("works.ammonia.note_vessel"), "vessel note")
+	check(inv.find_child("WorksNote_%d" % nh3_id, true, false) == null, "no notes under the ammonia works")
 	# 27 cells give less hydrogen than 20 kg of ammonia a day takes.
 	var reasons := inv.find_child("WorksReasons_%d" % nh3_id, true, false)
 	check(reasons != null and visible_text(reasons).contains(tr("works.ammonia.reason.hydrogen")), "hydrogen sentence")
@@ -455,7 +454,7 @@ func run() -> void:
 		var best: Dictionary = view.selected()
 		if power == "steam":
 			check(best.has("total_cost_per_t"), "steam estimate: " + JSON.stringify(best))
-			check(view.notice.text.ends_with(tr("location_study.build_ui.notice_ammonia_synthesis").get_slice("／ ", 2)), "unit notice")
+			check(view.notice.text == tr("location_study.build_ui.notice_ammonia_synthesis"), "unit notice")
 			check("anodes" in view.chart.keys, "anodes in the cost rows")
 			check(view.energy.text.contains(tr("works.ammonia.drive")), "design lines: " + view.energy.text)
 			var dc := tr("location_study.ammonia_synthesis.dc_line") % ("%.2f" % float(best.get("dc_mwh_per_t", 0.0)))

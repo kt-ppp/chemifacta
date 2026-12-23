@@ -367,10 +367,8 @@ func run() -> void:
 	current_scene.refresh()
 	current_scene.select_candidate(city_site)
 	await frames()
-	var note := current_scene.find_child("LocationTransportNote", true, false) as Label
-	check(note != null and note.visible and note.text == t("location_study.transport_note") and note.theme_type_variation == "MutedLabel", "transport note in the cost breakdown")
+	check(current_scene.find_child("LocationTransportNote", true, false) == null, "no note about how the freight is worked out (TXT6)")
 	visible_text_is_clean("location")
-	await reveal(note)
 	await capture("location")
 
 	# 7b. T1b.1: a factory at the water's edge is refused (code and sentence),

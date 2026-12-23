@@ -11,7 +11,6 @@ extends "res://scripts/high_pressure_panel.gd"
 ## is an option of the analyses.
 
 const COKE_KEY := "coke-oven-gas"
-const COKE_NOTES := ["hp_panel.note.coke_equilibrium"]
 ## The newest containers each operation takes by default.
 const COKE_AUTOS := {
 	"coke_ammonia_wash": ["cokewashed"],
@@ -67,10 +66,6 @@ func _build_warnings(frame: VBoxContainer) -> void:
 	var toxic := View.label(tr("hp_panel.note.coke_toxic"), "MutedLabel", true)
 	toxic.name = "CokeToxicNote"
 	frame.add_child(toxic)
-
-
-func _result_notes() -> Array:
-	return COKE_NOTES
 
 
 ## One column, in the order the gas goes.

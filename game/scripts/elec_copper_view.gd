@@ -330,7 +330,6 @@ func build_center(parent: VBoxContainer) -> void:
 	_button(wet_assay, "elec_panel.copper.wet.assay_solid", "CopperWetAssaySolid", func(): return {"kind": "wet_assay_solid",
 		"lot": _id(wet_assay_choice), "grams": wet_assay_grams.value})
 	_button(wet_assay, "ceramics_panel.observe", "CopperWetObserve", func(): return {"kind": "observe", "target": "auto:wet-copper"})
-	center.add_child(View.label(_t("elec_panel.copper.wet.note_heat"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	# 火の精製の炉床
 	_section("elec_panel.copper.fire.title", "elec_panel.copper.fire.description")
@@ -362,7 +361,6 @@ func build_center(parent: VBoxContainer) -> void:
 		"lot": _id(fire_assay_choice), "grams": fire_assay_grams.value})
 	_button(fire_end, "ceramics_panel.observe", "CopperFireObserve", func(): return {"kind": "observe", "target": "auto:copper-fire"})
 	center.add_child(View.label(_t("elec_panel.copper.fire.note_surface"), "MutedLabel", true))
-	center.add_child(View.label(_t("elec_panel.copper.fire.note_heat"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	# 銅の電解精錬
 	_section("elec_panel.copper.refine.title", "elec_panel.copper.refine.description")

@@ -155,7 +155,7 @@ func run() -> void:
 	if not check(panel != null, "works_panel exists"): finish(); return
 	var WorksScript := load("res://scripts/works_panel.gd") as GDScript
 	var list_sep := tr("planet.list_separator")
-	check(panel.description.text == tr("works.panel.description") and panel.description.text.contains(tr("works.name.lime_kiln") + list_sep + tr("works.name.soap_works") + list_sep + tr("works.name.superphosphate_works")), "works.panel.description names lime_kiln, soap_works, and superphosphate_works")
+	check(panel.description.text == tr("works.panel.description"), "works.panel.description is shown")
 	check(_choose(panel.kind_choice, "superphosphate_works"), "superphosphate_works in kind_choice")
 	panel.kind_choice.item_selected.emit(panel.kind_choice.selected)
 	await settle()
@@ -280,12 +280,11 @@ func run() -> void:
 	inv = current_scene.inventory
 	inv.select_factory(sp_id)
 	await settle()
-	for child_name in ["WorksSuperphosphate_%d" % sp_id, "WorksAcid_%d" % sp_id, "WorksDen_%d" % sp_id, "WorksFluorine_%d" % sp_id, "WorksNote_%d" % sp_id, "WorksNote_%d_1" % sp_id]:
+	for child_name in ["WorksSuperphosphate_%d" % sp_id, "WorksAcid_%d" % sp_id, "WorksDen_%d" % sp_id, "WorksFluorine_%d" % sp_id, "WorksNote_%d" % sp_id]:
 		check(inv.find_child(child_name, true, false) != null, "details contain " + child_name)
-	check(_text_of(inv, "WorksNote_%d" % sp_id) == tr("works.superphosphate.note_power"), "note_power wording")
-	check(_text_of(inv, "WorksNote_%d_1" % sp_id) == tr("works.superphosphate.note_fluorine"), "note_fluorine wording")
+	check(_text_of(inv, "WorksNote_%d" % sp_id) == tr("works.superphosphate.note_fluorine"), "note_fluorine wording")
 	clean(view, "works details while curing")
-	var detail_scroll := inv.find_child("WorksNote_%d_1" % sp_id, true, false) as Control
+	var detail_scroll := inv.find_child("WorksNote_%d" % sp_id, true, false) as Control
 	await scroll_to(detail_scroll)
 	var detail_apply_ctl := inv.find_child("WorksSuperphosphateApply_%d" % sp_id, true, false) as Control
 	if detail_apply_ctl != null:

@@ -662,7 +662,6 @@ func _build_general(center: VBoxContainer) -> void:
 	fire_estimate = _estimate_label(center, "FireEstimate")
 	View.button(center, tr("metallurgy_panel.crucible.fire"), fire).name = "FireCrucible"
 	center.add_child(View.label(tr("metallurgy_panel.crucible.note"), "MutedLabel", true))
-	center.add_child(View.label(tr("metallurgy_panel.fuel_note"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	# 乾留
 	center.add_child(View.label(tr("metallurgy_panel.retort.title"), "SectionTitle"))
@@ -672,9 +671,7 @@ func _build_general(center: VBoxContainer) -> void:
 	retort_hold = _number(center, "metallurgy_panel.retort.hold", 0, 600, 5, 60, "RetortHold")
 	retort_estimate = _estimate_label(center, "RetortEstimate")
 	View.button(center, tr("metallurgy_panel.retort.run"), carbonize).name = "Carbonize"
-	center.add_child(View.label(tr("metallurgy_panel.retort.heat_note"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.retort.tar_note"), "MutedLabel", true))
-	center.add_child(View.label(tr("metallurgy_panel.fuel_note"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	# 鉄の分析（下書きの手順にして続けて依頼する）
 	center.add_child(View.label(tr("metallurgy_panel.assay.title"), "SectionTitle"))
@@ -715,8 +712,6 @@ func _build_lead_and_silver(center: VBoxContainer) -> void:
 	lead_react_hold = _number(center, "metallurgy_panel.lead.react_hold", 0, 600, 5, 60, "LeadReactHold")
 	_lead_estimates["fire_lead"] = _estimate_label(center, "LeadFireEstimate")
 	View.button(center, tr("metallurgy_panel.lead.fire"), func(): lead_step("fire_lead")).name = "FireLead"
-	center.add_child(View.label(tr("metallurgy_panel.lead.note_heat"), "MutedLabel", true))
-	center.add_child(View.label(tr("metallurgy_panel.lead.note_source"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.lead.safety"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	# 鉛の分析
@@ -735,7 +730,6 @@ func _build_lead_and_silver(center: VBoxContainer) -> void:
 	cupel_air = _number(center, "metallurgy_panel.cupel.air", 5, 150, 5, 120, "CupelAir")
 	_lead_estimates["cupel"] = _estimate_label(center, "CupelEstimate")
 	View.button(center, tr("metallurgy_panel.cupel.button"), func(): lead_step("cupel")).name = "Cupel"
-	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	# リサージの還元
@@ -744,7 +738,6 @@ func _build_lead_and_silver(center: VBoxContainer) -> void:
 	reduce_temperature = _number(center, "metallurgy_panel.reduce.temperature", 527, 726, 5, 650, "ReduceTemperature")
 	_lead_estimates["reduce_litharge"] = _estimate_label(center, "ReduceEstimate")
 	View.button(center, tr("metallurgy_panel.reduce.button"), func(): lead_step("reduce_litharge")).name = "ReduceLitharge"
-	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	# Pattinson の鍋（結晶で銀を寄せる）
 	center.add_child(View.label(tr("metallurgy_panel.pattinson.title"), "SectionTitle"))
@@ -754,7 +747,6 @@ func _build_lead_and_silver(center: VBoxContainer) -> void:
 	_lead_estimates["pattinson"] = _estimate_label(center, "PattinsonEstimate")
 	View.button(center, tr("metallurgy_panel.pattinson.button"), func(): lead_step("pattinson")).name = "Pattinson"
 	center.add_child(View.label(tr("metallurgy_panel.pattinson.note_limit"), "MutedLabel", true))
-	center.add_child(View.label(tr("metallurgy_panel.silver.note_heat"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.silver.safety"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 
@@ -770,7 +762,6 @@ func _build_copper_sulfide(center: VBoxContainer) -> void:
 	copper_roast_hold = _number(center, "metallurgy_panel.cu.roast.hold", 0, 1440, 5, 60, "CopperRoastHold")
 	_lead_estimates["roast_copper"] = _estimate_label(center, "CopperRoastEstimate")
 	View.button(center, tr("metallurgy_panel.cu.roast.button"), func(): lead_step("roast_copper")).name = "RoastCopper"
-	center.add_child(View.label(tr("metallurgy_panel.cu.note_heat"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	center.add_child(View.label(tr("metallurgy_panel.cu.matte.title"), "SectionTitle"))
 	center.add_child(View.label(tr("metallurgy_panel.cu.matte.description"), "MutedLabel", true))
@@ -780,14 +771,12 @@ func _build_copper_sulfide(center: VBoxContainer) -> void:
 	copper_matte_hold = _number(center, "metallurgy_panel.cu.matte.hold", 0, 1440, 5, 30, "CopperMatteHold")
 	_lead_estimates["smelt_matte"] = _estimate_label(center, "CopperMatteEstimate")
 	View.button(center, tr("metallurgy_panel.cu.matte.button"), func(): lead_step("smelt_matte")).name = "SmeltMatte"
-	center.add_child(View.label(tr("metallurgy_panel.cu.note_heat"), "MutedLabel", true))
 	center.add_child(HSeparator.new())
 	center.add_child(View.label(tr("metallurgy_panel.cu.converter.title"), "SectionTitle"))
 	center.add_child(View.label(tr("metallurgy_panel.cu.converter.description"), "MutedLabel", true))
 	copper_convert_silica = _number(center, "metallurgy_panel.cu.converter.silica_input", 0, 2000, 1, 100, "CopperConvertSilica", 1)
 	_lead_estimates["convert_matte"] = _estimate_label(center, "CopperConverterEstimate")
 	View.button(center, tr("metallurgy_panel.cu.converter.button"), func(): lead_step("convert_matte")).name = "ConvertMatte"
-	center.add_child(View.label(tr("metallurgy_panel.cu.note_converter"), "MutedLabel", true))
 	center.add_child(View.label(tr("metallurgy_panel.cu.note_silver"), "MutedLabel", true))
 
 
@@ -1692,28 +1681,10 @@ func _render_results(run: Variant) -> void:
 			results.add_child(volume)
 	if str(run.get("kind", "")) == "furnace":
 		results.add_child(View.label(tr("metallurgy_panel.crucible.note"), "MutedLabel", true))
-		results.add_child(View.label(tr("metallurgy_panel.fuel_note"), "MutedLabel", true))
 		return
 	if str(run.get("kind", "")) in ["lead_furnace", "cupel", "reduce", "pattinson"]:
 		_render_lead_run(run)
 		return
-	# MET2S-1: the copper sulfide route shows its products only (notes stand under the items).
-	if str(run.get("kind", "")) in ["copper_roast", "copper_matte", "copper_converter", "zinc", "tin", "mercury"]:
-		return
-	match str(run.get("branch", "")):
-		"assay500":
-			var errors: Array[String] = []
-			for item: Dictionary in run.get("standard_errors", []):
-				errors.append(tr("metallurgy_panel.product") % [lot_name(str(item.tag), _product_material(run, str(item.tag))), Uncertainty.number(float(item.grams), 2)])
-			var note := View.label(tr("metallurgy_panel.retort.note_500") % "、".join(errors), "MutedLabel", true)
-			note.name = "RetortNote500"
-			results.add_child(note)
-		"pilot900":
-			var note := View.label(tr("metallurgy_panel.retort.note_900"), "MutedLabel", true)
-			note.name = "RetortNote900"
-			results.add_child(note)
-	results.add_child(View.label(tr("metallurgy_panel.retort.heat_note"), "MutedLabel", true))
-	results.add_child(View.label(tr("metallurgy_panel.fuel_note"), "MutedLabel", true))
 
 
 ## MET3S: the reactions' verdicts (the core's ids "a" and "b").

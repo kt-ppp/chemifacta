@@ -166,8 +166,7 @@ func sulfide_flow() -> void:
 	var text := visible_text(panel)
 	for key: String in ["roast", "matte", "converter"]:
 		check(text.contains(tr("metallurgy_panel.cu.%s.title" % key)) and text.contains(tr("metallurgy_panel.cu.%s.description" % key)), "the title and description of " + key)
-	check(text.count(tr("metallurgy_panel.cu.note_converter")) == 1 and text.count(tr("metallurgy_panel.cu.note_silver")) == 1, "the converter and silver notes stand once under their item")
-	check(text.count(tr("metallurgy_panel.cu.note_heat")) == 2, "the furnace heat note stands under the roast and under the matte")
+	check(text.count(tr("metallurgy_panel.cu.note_silver")) == 1, "the silver note stands once under its item")
 	# Nothing of a composition: the ore's name is its mineral, the stocks are told apart by name only.
 	for token in ["met-", "material.", "metallurgy_panel.", "RUST_", "%s", "%d", "copper-ore", "CuFeS2", "Cu2S"]:
 		check(not text.contains(token), "no internal text " + token)
@@ -196,7 +195,6 @@ func sulfide_flow() -> void:
 	var products: Array = panel.results.get_children().filter(func(n): return str(n.name).begins_with("MetallurgyProduct_"))
 	check(products.size() == 1 and str(products[0].text).begins_with(tr("metallurgy_panel.cu.name.calcine")), "the roasted ore is weighed " + str(products.size()))
 	var shown := visible_text(panel.results)
-	check(not shown.contains(tr("metallurgy_panel.cu.note_heat")), "the item's note is not repeated under the result")
 	await scroll_top_to(panel.results)
 	await shot("met2s-sulfide-roast-result.png")
 	# 反射炉: refused before a roast of a fit grade; then the working fluxes.
@@ -283,7 +281,7 @@ func elec_flow() -> void:
 			["CopperRefineAssemble", "elec_panel.copper.refine.assemble"], ["CopperRefineRun", "elec_panel.copper.refine.run"], ["CopperRefineDisassemble", "elec_panel.copper.refine.disassemble"]]:
 		var button := panel.find_child(str(entry[0]), true, false) as Button
 		check(button != null and button.text == tr(str(entry[1])), "the button " + str(entry[0]))
-	check(text.count(tr("elec_panel.copper.wet.note_heat")) == 1 and text.count(tr("elec_panel.copper.fire.note_surface")) == 1 and text.count(tr("elec_panel.copper.refine.safety")) == 1, "the notes stand once under their items")
+	check(text.count(tr("elec_panel.copper.fire.note_surface")) == 1 and text.count(tr("elec_panel.copper.refine.safety")) == 1, "the notes stand once under their items")
 	for token in ["cw-", "cf-", "cr-", "elec-", "material.", "elec_panel.", "RUST_", "%s", "%d", "Atacamite", "Cu2O"]:
 		check(not text.contains(token), "no internal text " + token)
 	# 浸出と置換の槽.
@@ -305,7 +303,6 @@ func elec_flow() -> void:
 	var results := visible_text(panel.results)
 	for key: String in ["liquor_copper", "liquor_acid", "liquor_iron_ii", "liquor_iron_iii", "liquor_chloride"]:
 		check(results.contains(tr("elec_panel.copper.wet." + key).split("%s")[0]), "the reading " + key)
-	check(not results.contains(tr("elec_panel.copper.wet.note_heat")), "the tank's note is not repeated under the result")
 	# The prediction follows the reading it is compared with (g/L).
 	panel.claim.text = "the leach liquor's copper"
 	check(panel.create_claim().get("ok", false), "a claim is made")

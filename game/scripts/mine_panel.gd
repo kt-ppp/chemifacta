@@ -37,7 +37,6 @@ var start_button: Button
 var form: VBoxContainer
 var form_rate: SpinBox
 var quote_lines: Array[Label] = []
-var quote_note: Label
 var quote_error: Label
 var build_button: Button
 var cancel_button: Button
@@ -59,7 +58,6 @@ var explosive_efficiency_line: Label
 var missing_explosive_line: Label
 var repair_button: Button
 ## CER1d: a sand pit's washing note (the coordinator's answer to question 2).
-var wash_note: Label
 var auto_issue_note: Label
 var pause_button: Button
 var remove_button: Button
@@ -99,9 +97,6 @@ func _init() -> void:
 		line.name = "MineQuoteLine%d" % index
 		form.add_child(line)
 		quote_lines.append(line)
-	quote_note = View.label(tr("mine.quote.note"), "MutedLabel", true)
-	quote_note.name = "MineQuoteNote"
-	form.add_child(quote_note)
 	quote_error = View.label("", "DangerLabel", true)
 	quote_error.name = "MineQuoteError"
 	form.add_child(quote_error)
@@ -145,9 +140,6 @@ func _init() -> void:
 	auto_issue_note = View.label(tr("mine.output.auto_issue"), "MutedLabel", true)
 	auto_issue_note.name = "MineAutoIssue"
 	output_box.add_child(auto_issue_note)
-	wash_note = View.label(tr("mine.note.sand_washing"), "MutedLabel", true)
-	wash_note.name = "MineWashNote"
-	output_box.add_child(wash_note)
 	explosive_choice = View.option(mine_box, tr("mine.explosive.title"))
 	explosive_choice.name = "MineExplosive"
 	View.add_option(explosive_choice, tr("mine.explosive.none"), "none")
@@ -339,7 +331,6 @@ func _render_mine() -> void:
 	yard_line.visible = yard > 0.0 or str(mine.get("output", "")) == "lots"
 	yard_button.visible = yard > 0.0
 	auto_issue_note.visible = bool(mine.get("auto_issue", false))
-	wash_note.visible = str(mine.get("mineral", "")) == "river_sand"
 	var ex_code := str(mine.get("explosive", "none"))
 	View.choose(explosive_choice, ex_code)
 	var ex_kg := float(mine.get("explosive_kg_per_day", 0.0))

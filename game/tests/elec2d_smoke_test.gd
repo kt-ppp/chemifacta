@@ -276,7 +276,7 @@ func run() -> void:
 	for row: Array in [["WorksCellsNaoh_%d", "works.elec.naoh_line"], ["WorksCellsBleach_%d", "works.elec.bleach_line"], ["WorksCellsSalt_%d", "works.elec.salt_line"], ["WorksCellsDc_%d", "works.elec.dc_line"], ["WorksCellsEfficiency_%d", "works.elec.efficiency_line"], ["WorksCellsHours_%d", "works.elec.hours_line"], ["WorksCellsAnodeLeft_%d", "works.elec.anode_line"], ["WorksChamberChlorine_%d", "works.chamber.chlorine_line"], ["WorksChamberLime_%d", "works.chamber.quicklime_line"]]:
 		_starts(inv, str(row[0]) % cells_id, str(row[1]))
 	check(_text_of(inv, "WorksNote_%d" % cells_id) == tr("works.elec.note_hydrogen"), "hydrogen note")
-	check(_text_of(inv, "WorksNote_%d_1" % cells_id) == tr("works.elec.note_voltage"), "voltage note")
+	check(inv.find_child("WorksNote_%d_1" % cells_id, true, false) == null, "no voltage note")
 	var replace := inv.find_child("WorksReplaceAnodes_%d" % cells_id, true, false) as Button
 	check(replace != null and not replace.disabled, "anodes can be replaced")
 	# The last note first, then back up to the first row: both ends show.
@@ -349,7 +349,7 @@ func run() -> void:
 	check(view.recovery_note.text.begins_with(tr("location_study.caustic.note_history")), "historical note: " + view.recovery_note.text)
 	check("anodes" in view.chart.keys and tr("location_study.caustic.anodes") in view.chart.names, "anodes apart in the cost rows")
 	check(float(best_steam.get("iron_groups", {}).get("anodes", 0.0)) > 0.0, "anode cost shown")
-	check(view.notice.text.ends_with(tr("location_study.build_ui.notice_caustic").get_slice("／ ", 2)), "unit notice")
+	check(view.notice.text == tr("location_study.build_ui.notice_caustic"), "unit notice")
 	clean(view, "steam comparison")
 	await shot("elec2d-compare-steam.png")
 	check(region.set_region(2).get("ok", false), "show R2")

@@ -766,7 +766,7 @@ func metallurgy() -> void:
 	var seen_residue := panel.find_child("MetallurgyAppearance_2", true, false) as Label
 	check(seen_product != null and seen_product.text == tr("metallurgy_panel.observation") % [tr("metallurgy_panel.name.crucible"), tr("research_notebook.color_name.grey"), tr("metallurgy_panel.magnetic")], "MET1c-2 the reduced iron is grey and magnetic")
 	check(seen_residue != null and seen_residue.text == tr("metallurgy_panel.observation") % [tr("metallurgy_panel.name.pack_residue"), tr("research_notebook.color_name.black"), tr("metallurgy_panel.not_magnetic")], "MET1c-2 the charcoal left is black and not magnetic")
-	check(met1c_text(panel.results).contains(tr("metallurgy_panel.crucible.note")) and met1c_text(panel.results).contains(tr("metallurgy_panel.fuel_note")), "MET1c-2 the equilibrium bound and the fuel are said under the result")
+	check(met1c_text(panel.results).contains(tr("metallurgy_panel.crucible.note")), "MET1c-2 the equilibrium bound and the fuel are said under the result")
 	met1c_clean(panel, "after the furnace")
 	await met1c_capture("furnace-result")
 	# The notebook has the run, named by its conditions, and what was seen.
@@ -1036,7 +1036,6 @@ func ceramics() -> void:
 	check(seen != null and seen.text == melted_line, "CER1c what is seen of the melt: " + (seen.text if seen != null else ""))
 	var weighed := panel.find_child("GlassWeighed", true, false) as Label
 	check(weighed != null and weighed.text.begins_with(tr("metallurgy_panel.name.crucible")), "CER1c the melt is weighed")
-	for key: String in panel.GLASS_NOTES: check(met1c_text(panel.glass_results).contains(tr(key)), "CER1c the glass note under the result: " + key)
 	cer1c_clean(panel, "after the melt")
 	await cer1c_capture("glass-melted")
 	# Formed at 1000 C and annealed.
@@ -1332,7 +1331,7 @@ func fertilizer() -> void:
 	if acid2c_request(panel, "HCl titration"):
 		await acid2c_deliver(panel)
 	var hcl_text := met1c_text(panel.hcl_results)
-	check(hcl_text.contains(tr("fertilizer_panel.name.hydrochloric_acid")) and hcl_text.contains(tr("fertilizer_panel.reading.hcl").split("%s")[0]) and hcl_text.contains(tr("fertilizer_panel.note.hcl")), "ACID2c recovered HCl, titration strength and note: " + hcl_text)
+	check(hcl_text.contains(tr("fertilizer_panel.name.hydrochloric_acid")) and hcl_text.contains(tr("fertilizer_panel.reading.hcl").split("%s")[0]), "ACID2c recovered HCl, titration strength and note: " + hcl_text)
 	acid2c_clean(panel, "after HCl absorption and titration")
 	await acid2c_capture("hcl")
 
@@ -1348,7 +1347,7 @@ func fertilizer() -> void:
 	if acid2c_request(panel, "superphosphate curing"):
 		await acid2c_deliver(panel)
 	var ssp_text := met1c_text(panel.ssp_results)
-	check(ssp_text.contains(tr("fertilizer_panel.name.superphosphate")) and ssp_text.contains(tr("fertilizer_panel.observation.porous_solid")) and ssp_text.contains(tr("fertilizer_panel.note.superphosphate")), "ACID2c cured superphosphate observation and note: " + ssp_text)
+	check(ssp_text.contains(tr("fertilizer_panel.name.superphosphate")) and ssp_text.contains(tr("fertilizer_panel.observation.porous_solid")), "ACID2c cured superphosphate observation and note: " + ssp_text)
 	acid2c_clean(panel, "after superphosphate curing")
 	await acid2c_capture("superphosphate")
 
@@ -1360,7 +1359,7 @@ func fertilizer() -> void:
 	if acid2c_request(panel, "ammonium sulfate crystallization"):
 		await acid2c_deliver(panel)
 	var as_text := met1c_text(panel.as_results)
-	check(as_text.contains(tr("fertilizer_panel.name.ammonium_sulfate")) and as_text.contains(tr("fertilizer_panel.observation.white_crystals")) and as_text.contains(tr("fertilizer_panel.note.ammonium_sulfate")), "ACID2c ammonium sulfate crystals and note: " + as_text)
+	check(as_text.contains(tr("fertilizer_panel.name.ammonium_sulfate")) and as_text.contains(tr("fertilizer_panel.observation.white_crystals")), "ACID2c ammonium sulfate crystals and note: " + as_text)
 	acid2c_clean(panel, "after ammonium sulfate crystallization")
 	await acid2c_capture("ammonium-sulfate")
 
@@ -1557,7 +1556,6 @@ func fat1c() -> void:
 		check((panel.find_child("Causticize", true, false) as Button).disabled and not (panel.find_child("CloseSoapPanel", true, false) as Button).disabled, "FAT1c locked while waiting")
 		await fat1c_deliver(panel)
 	check(met1c_text(panel.records).contains(tr("saved_text.soap.causticize").format({"temperature": "25", "minutes": "60"})), "FAT1c causticize record method in notebook")
-	check(met1c_text(panel.results).contains(tr("soap_panel.note.causticize")) and tr("soap_panel.note.causticize").contains("15〜100 ℃"), "FAT1c causticize note with 15-100 C shown")
 	fat1c_clean(panel, "after causticize")
 	await fat1c_capture("causticize")
 	# Partial saponification (50 g tallow + 50 g caustic lye) so SV of the soap stays measurable.
@@ -1766,7 +1764,6 @@ func organic() -> void:
 	var stocks := ["organic_panel.name.retort_tar", "organic_panel.name.ethanol", "organic_panel.name.water"]
 	for index in stocks.size():
 		check(index < panel.source_choice.item_count and panel.source_choice.get_item_text(index).begins_with(tr(stocks[index])), "ORG1e standard stock order %d" % index)
-	check((panel.find_child("OrganicNote_3", true, false) as Label).text == tr("organic_panel.note.tar_heat"), "ORG1e tar notes")
 	org1e_clean(panel, "tar start")
 	await org1e_capture("tar-controls")
 
@@ -2048,8 +2045,6 @@ func dyeing() -> void:
 	for node_name: String in ["DyeOilClothLabel", "DyeTargetLabel", "DyeTestClothLabel"]:
 		check(org1d2_line(view, node_name) == tr("dyeing_panel.input.cloth"), "ORG1d-2.1 the cloth choice has its heading: " + node_name)
 	check(org1d2_lime(view), "ORG1d-2.1 no lime line without a recipe")
-	for index in 3:
-		check(org1d2_line(view, "DyeNote_%d" % (index + 1)) == tr(view.NOTES[index]), "ORG1d-2 note %d" % (index + 1))
 	org1d2_clean(view, "start")
 	await org1d2_capture("start")
 
@@ -2746,8 +2741,6 @@ func high_pressure() -> void:
 	check(hp1c_find(view, "hp_electricity_meter") != null and hp1c_find(view, "hp_steam_meter") == null, "HP1c the electric compressor reads the electricity meter")
 	check(hp1c_batch(view).contains(tr("hp_panel.place.receiver")) and hp1c_batch(view).contains(tr("hp_panel.place.off_gas")), "HP1c the receiver and the off-gas readings")
 	check(not view.extrapolated_note.visible, "HP1c no extrapolation note at 100 atm")
-	for index in range(1, 4):
-		check((view.find_child("HpNote_%d" % index, true, false) as Label).is_visible_in_tree(), "HP1c note %d under the results" % index)
 	check(view.synthesis_pressure.text == tr("hp_panel.input.cylinder_pressure") % "100", "HP1c the chosen cylinder's pressure: " + view.synthesis_pressure.text)
 	check(met1c_text(view.records).contains(tr("saved_text.hp.synthesis").format({"pressure": "100", "temperature": "450"})), "HP1c the synthesis record's method")
 	hp1c_clean(view, "synthesis")
@@ -2968,7 +2961,7 @@ func rubber() -> void:
 	for column in ["RubberSamplesScroll", "RubberOperationsScroll", "RubberNotebookScroll"]:
 		var scroll: Control = view.find_child(column, true, false)
 		check(scroll != null and scroll.get_global_rect().end.x <= 1281 and scroll.size.x > 200, "POLY1b-2 three columns on the screen: " + column)
-	for entry: Array in [["RubberNoteCure", "rubber_panel.note.cure"], ["RubberNoteAssay", "rubber_panel.note.assay"], ["RubberNoteTrial", "rubber_panel.note.trial"]]:
+	for entry: Array in [["RubberNoteCure", "rubber_panel.note.cure"], ["RubberNoteAssay", "rubber_panel.note.assay"]]:
 		var note: Label = view.find_child(entry[0], true, false)
 		check(note != null and note.text == tr(entry[1]) and note.theme_type_variation == &"MutedLabel", "POLY1b-2 note " + str(entry[1]))
 	var stocks := ["rubber_panel.name.latex_stock", "rubber_panel.name.acid_stock", "rubber_panel.name.sulphur_stock"]
@@ -3474,7 +3467,7 @@ func elec() -> void:
 	var bat_head := panel.find_child("ElecBatchHeading_0", true, false) as Label
 	check(bat_head != null and bat_head.text.begins_with(tr("research_work.job.panel_name") % [tr("elec_panel.title"), tr("elec_panel.discharge")]), "ELEC1c newest batch heading shows discharge job name")
 	var bat_text := met1c_text(panel.results)
-	check(bat_text.contains(" V") and bat_text.contains(" A") and bat_text.contains(" C") and bat_text.contains(tr("elec_panel.note.viscosity")), "ELEC1c battery readings and viscosity warning shown")
+	check(bat_text.contains(" V") and bat_text.contains(" A") and bat_text.contains(" C"), "ELEC1c battery readings shown")
 	check(met1c_text(panel.records).contains(tr("saved_text.elec.discharge")) and met1c_text(panel.records).contains(tr("saved_text.elec.emf")), "ELEC1c records show discharge and EMF methods")
 	elec1c_clean(panel, "battery")
 	await panel._scroll_to_results()
@@ -3557,8 +3550,7 @@ func elec() -> void:
 	check(water_batch != null and panel.find_child("ElecBatch_2", true, false) != null and panel.find_child("ElecBatch_3", true, false) == null, "ELEC1c results show at most 3 work groups newest first")
 	var water_text := met1c_text(water_batch)
 	check(not water_text.contains(tr("elec_panel.reading.balance").split(" ")[0]), "ELEC1c water electrolysis group has no leftover copper balance weights")
-	check(met1c_text(panel.results).contains(tr("elec_panel.note.power_supply")) == false and met1c_text(panel.electrolysis_center).contains(tr("elec_panel.note.power_supply")), "ELEC1c power supply MutedLabel sits under supply op")
-	check(water_text.contains(tr("elec_panel.obs.cathode_gas")) and water_text.contains(tr("elec_panel.note.viscosity")), "ELEC1c water electrolysis bubbling & battery viscosity note")
+	check(water_text.contains(tr("elec_panel.obs.cathode_gas")), "ELEC1c water electrolysis bubbling")
 	elec1c_clean(panel, "water electrolysis")
 	await panel._scroll_to_results()
 	await elec1c_capture("water")
@@ -3581,7 +3573,7 @@ func elec() -> void:
 	var gas_batch := panel.find_child("ElecBatch_0", true, false) as Control
 	var gas_text := met1c_text(gas_batch)
 	check(gas_text.contains(" mL（") and gas_text.contains("kPa"), "ELEC1c gas burette reading shown")
-	check(not gas_text.contains(tr("elec_panel.note.viscosity")) and not gas_text.contains(tr("elec_panel.reading.balance").split(" ")[0]), "ELEC1c gas group has no CuSO4 viscosity note or balance lines")
+	check(not gas_text.contains(tr("elec_panel.reading.balance").split(" ")[0]), "ELEC1c gas group has no CuSO4 viscosity note or balance lines")
 	check(panel.find_child("ElecBatch_2", true, false) != null and panel.find_child("ElecBatch_3", true, false) == null, "ELEC1c gas screen caps results to 3 newest work groups")
 	elec1c_clean(panel, "gas volume")
 	await panel._scroll_to_results()

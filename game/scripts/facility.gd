@@ -33,7 +33,6 @@ var runner: RefCounted
 var solving_input := ""
 var calculate_button: Button
 var record_button: Button
-var metric_warning: Label
 var scale_label: Label
 
 func _ready() -> void:
@@ -150,8 +149,6 @@ func _build_ui() -> void:
 	metrics = View.label("", "MonoLabel", true)
 	metrics.add_theme_font_size_override("font_size",12)
 	build_panel.add_child(metrics)
-	metric_warning = View.label(tr("facility.build_ui.metric_warning"), "WarningLabel", true)
-	build_panel.add_child(metric_warning)
 	status = View.label(tr("facility.build_ui.status"), "MutedLabel")
 	shell.add_child(status)
 	controls_hint = View.label(tr("facility.build_ui.label_2"), "NoteLabel")
@@ -408,7 +405,8 @@ func _render_metrics() -> void:
 	var calculated: bool = not data.process_report.is_empty()
 	source_label.text = tr("facility.render_metrics.source_label_text") if mock else (tr("facility.render_metrics.text") if not data.results.is_empty() else tr("facility.render_metrics.text_2"))
 	source_label.theme_type_variation = "WarningLabel" if mock or data.results.is_empty() else "MutedLabel"
-	source_note.text = tr("facility.render_metrics.source_note_text") if mock else tr("facility.render_metrics.text_3")
+	source_note.text = tr("facility.render_metrics.source_note_text") if mock else ""
+	source_note.visible = mock
 	scale_label.text = tr("facility.render_metrics.scale_label_text") % Data.Conditions.scale_name(data.settings().scale)
 	calculate_button.disabled = runner != null
 	record_button.disabled = data.process_session == null or not calculated
@@ -450,7 +448,6 @@ func _render_operating(unit: Dictionary) -> void:
 			_condition_note(tr("facility.render_operating.text_3"))
 		"washer":
 			_condition_number(unit.id,"wash_water_kg_h",tr("facility.render_operating.text_4"),0,3600,0.0009,values.wash_water_kg_h)
-			_condition_note(tr("facility.render_operating.text_5"))
 		"evaporator", "dryer":
 			_condition_number(unit.id,"area_m2",tr("facility.render_operating.text_6"),0.000001,1000000,0.001,values.area_m2)
 			var fuels := View.option(details,tr("facility.render_operating.option_2"))
@@ -466,8 +463,6 @@ func _render_operating(unit: Dictionary) -> void:
 			_condition_number(unit.id,"retained_liquid_fraction",tr("facility.render_operating.text_12"),0,1,0.001,values.retained_liquid_fraction)
 		"intake":
 			_condition_note(tr("facility.render_operating.text_13") % float(data.settings().fresh_water_kg_h))
-		_:
-			_condition_note(tr("facility.render_operating.text_14"))
 
 
 func _condition_note(text: String) -> void:
@@ -606,16 +601,12 @@ func show_balances() -> void:
 		text += "\n"
 		# The calculation's warnings are English diagnostics: the log keeps them.
 		var shown: Array[String] = []
-		var diagnostics := false
 		for warning: Variant in report.get("warnings",[]):
 			if str(warning) == tr("RUST_PROCESS_WARNING_UNCONFIRMED"):
 				shown.append(str(warning))
 			else:
-				diagnostics = true
 				push_warning("Process balance warning: " + str(warning))
-		if diagnostics:
-			shown.append(tr("facility.show_balances.warning"))
-		text += tr("facility.show_balances.text_9") + "\n".join(shown)
+		text += "\n".join(shown)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(720,420)
 	dialog.add_child(scroll)

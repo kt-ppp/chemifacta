@@ -119,18 +119,18 @@ func names_and_texts() -> void:
 	for item: String in items: check(works_script.item_name(item) == items[item], "the warehouse names " + item)
 	var legend := tr("works.legend")
 	check(legend.contains("◊ 銅の製錬所（乾式）　▧ 銀の精錬所"), "the legend's silver mark at the end")
-	check(tr("works.market_item.litharge") == "リサージ" and tr("regional_inventory.litharge_market.incumbents_title") == "リサージ" and tr("regional_inventory.litharge_market.note_buyers") == "陶工・ガラス職人・絵具の職人が買います。", "the litharge market's words")
-	check(tr("regional_inventory.mint_sale.heading") == "造幣局に売る" and tr("regional_inventory.mint_sale.note") == "造幣局は銀を通貨の平価（1 銀＝純銀 0.1392 g）で買います。1 日に買う量には上限があり、超えた分は買いません。" and tr("regional_inventory.mint_sale.room") == "今日の残り %s kg", "the mint's words")
+	check(tr("works.market_item.litharge") == "リサージ" and tr("regional_inventory.litharge_market.incumbents_title") == "リサージ", "the litharge market's words")
+	check(tr("regional_inventory.mint_sale.heading") == "造幣局に売る" and tr("regional_inventory.mint_sale.note") == "造幣局は 1 銀＝純銀 0.1392 g で買います。1 日に買う量には上限があります。" and tr("regional_inventory.mint_sale.room") == "今日の残り %s kg", "the mint's words")
 	var inventory_script: GDScript = load("res://scripts/regional_inventory.gd")
 	check(inventory_script.PETROLEUM_WARES.has("litharge"), "the litharge market is the inventory's")
 	check(works_script.reason_lines({"status": "stopped", "reason": "no_raw_lead", "kind": "silver_refinery"}, 3) == [["倉庫に粗鉛がないため、止まっています。", "MutedLabel"]], "the stop reason: no raw lead")
 	check(works_script.reason_lines({"status": "stopped", "reason": "no_fuel", "kind": "silver_refinery"}, 3) == [[tr("works.reason.no_fuel"), "MutedLabel"]], "the stop reason: no fuel (the works' own)")
 	check(tr("works.silver.rate") == "1 日に処理する粗鉛 %s t" and tr("works.item.rich_lead") == "富鉛（銀の多い鉛）" and tr("works.silver.error.settings") == "設定が範囲の外です。値を見直してください。" and tr("works.silver.error.no_silver_bullion") == "倉庫に銀地金がありません。" and tr("works.silver.error.no_litharge") == "倉庫にリサージがありません。" and tr("works.silver.error.no_poor_lead") == "倉庫に貧鉛がありません。" and tr("regional_inventory.mint_sale.status") == "銀地金 %s kg を造幣局に売り、%s 銀を受け取りました（今日の残り %s kg）。" and tr("location_study.silver_bullion.no_coal") == "石炭を調べていないため、見積もれません。", "the eight sentences")
 	check(tr("works.silver.reason.no_acid") == "倉庫に硫酸がないため、泥を煮られません。" and tr("works.silver.reason.no_slime") == "倉庫に陽極の泥がありません。" and tr("works.silver.reason.limit") == "銀が 2.25 % に達したので、これ以上の段は進めません。", "the other stops")
-	check(tr("works.silver.note_poor_lead") == "Pattinson の段を重ねても、貧鉛には銀が少し残ります。" and tr("works.silver.note_litharge_price") == "リサージの値段は、1833 年の製錬所の書簡の、鉛との値段の比によります。" and tr("works.silver.note_slime") == "泥を硫酸で煮ると、銅は胆礬として倉庫に、ヒ素は液として捨てられます。", "the notes")
+	check(tr("works.silver.note_poor_lead") == "Pattinson の段を重ねても、貧鉛には銀が少し残ります。" and tr("works.silver.note_slime") == "泥を硫酸で煮ると、銅は胆礬として倉庫に、ヒ素は液として捨てられます。", "the notes")
 	check(tr("works.silver.steps") == "Pattinson の段の数 %d" and tr("works.silver.crystal_share") == "結晶にする割合 %d %%" and tr("works.silver.cupel") == "灰吹きをする" and tr("works.silver.reduce_litharge") == "リサージを鉛に戻す" and tr("works.silver.slime_share") == "陽極の泥を足す割合 %d %%" and tr("works.silver.boil_slime") == "泥を硫酸で煮てから足す", "the settings' words")
-	check(tr("location_study.build_controls.silver_bullion") == "銀地金" and tr("location_study.build_details.silver_button") == "この場所に銀の精錬所を建てる" and tr("location_study.silver_bullion.per_kg") == "銀地金 1 kg あたり" and tr("location_study.silver_bullion.not_assayed") == "粗鉛の含銀量を分析するまで見積もれません。" and tr("location_study.silver_bullion.note") == "粗鉛は市の鉛の値段で数えています。泥の処理と造幣局の上限は入れていません。", "the comparison's words")
-	check(tr("location_study.build_ui.notice_silver").ends_with(" ／ 銀地金 1 kg あたり"), "the band ends with the unit")
+	check(tr("location_study.build_controls.silver_bullion") == "銀地金" and tr("location_study.build_details.silver_button") == "この場所に銀の精錬所を建てる" and tr("location_study.silver_bullion.per_kg") == "銀地金 1 kg あたり" and tr("location_study.silver_bullion.not_assayed") == "粗鉛の含銀量を分析するまで見積もれません。", "the comparison's words")
+	check(tr("location_study.build_ui.notice_silver").ends_with(tr("location_study.silver_bullion.per_kg")), "the band ends with the unit")
 
 
 # --- the works ---------------------------------------------------------------
@@ -178,7 +178,7 @@ func works_flow() -> void:
 	print("MET3S2 assayed selected=", JSON.stringify(study.selected()).left(400), " energy=", study.energy.text, " legend=", study.legend.text)
 	check(study.selected().has("total_cost_per_t") and float(study.selected().total_cost_per_t) > 0.0 and bool(study.selected().get("unit_kg", false)), "an assayed raw lead has a cost per kg of silver: " + JSON.stringify(study.selected()).left(300))
 	check(study.selected_total.text.ends_with(" 銀/kg"), "the total is per kg: " + study.selected_total.text)
-	check(study.energy.text.begins_with("銀地金 1 kg あたり") and study.energy.text.contains("粗鉛は市の鉛の値段で数えています。泥の処理と造幣局の上限は入れていません。"), "the unit and the note: " + study.energy.text)
+	check(study.energy.text.begins_with("銀地金 1 kg あたり"), "the unit: " + study.energy.text)
 	check(study.energy.text.contains("損益分岐の含銀量 ") and study.energy.text.contains(" g/t（これより銀の多い粗鉛なら、銀の精錬で利益が出ます）"), "the break-even content: " + study.energy.text)
 	check(study.result.get("after", {}).has("silver_assay") and study.energy.text.contains(tr("location_study.silver_bullion.assay_used").get_slice("%s", 0)), "the record used is shown: " + study.energy.text)
 	await shot("met3s2-location-comparison.png")
@@ -235,7 +235,7 @@ func works_flow() -> void:
 	var shown := visible_text(view.inventory)
 	print("MET3S2 details: ", shown.replace("\n", " | "))
 	check(shown.contains("Pattinson の段の数") and shown.contains("結晶にする割合") and shown.contains("灰吹きをする") and shown.contains("リサージを鉛に戻す") and shown.contains("陽極の泥を足す割合") and shown.contains("泥を硫酸で煮てから足す"), "the settings' labels")
-	check(shown.contains("Pattinson の段を重ねても、貧鉛には銀が少し残ります。") and shown.contains("リサージの値段は、1833 年の製錬所の書簡の、鉛との値段の比によります。") and shown.contains("泥を硫酸で煮ると、銅は胆礬として倉庫に、ヒ素は液として捨てられます。"), "the three notes")
+	check(shown.contains("Pattinson の段を重ねても、貧鉛には銀が少し残ります。") and shown.contains("泥を硫酸で煮ると、銅は胆礬として倉庫に、ヒ素は液として捨てられます。"), "the two notes")
 	var last: Variant = after.get("last")
 	var record: Variant = (last as Dictionary).get("silver_refinery") if last is Dictionary else null
 	if check(record is Dictionary, "the refinery has run (a record of its last day): " + str(after.get("status")) + " " + str(after.get("reason"))):
@@ -264,7 +264,6 @@ func works_flow() -> void:
 	if items.has("litharge"):
 		var market_title: Control = view.inventory.find_child("LithargeIncumbentsTitle", true, false)
 		check(market_title != null and view.inventory.find_child("WarehouseSell_litharge", true, false) != null, "the litharge market and its sale button")
-		check(visible_text(view.inventory).contains("陶工・ガラス職人・絵具の職人が買います。"), "the litharge market's note")
 		if market_title != null: await scroll_top_to(market_title)
 		await shot("met3s2-litharge.png")
 	else:

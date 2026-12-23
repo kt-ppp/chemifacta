@@ -217,7 +217,7 @@ func comparisons() -> int:
 	check(shown.contains(tr("location_study.build_controls.rubber_goods")) and shown.contains(tr("location_study.rubber.per_t")), "the route and its tonne")
 	var home_button := view.find_child("LocationRubberBuild", true, false) as Button
 	check(home_button != null and home_button.visible and not home_button.disabled, "home's build button can be pressed")
-	check(shown.contains(tr("location_study.rubber.note")) and shown.contains(tr("location_study.build_details.rubber_button")), "the note and the button")
+	check(shown.contains(tr("location_study.build_details.rubber_button")), "the button")
 	var transit := int(view.selected().get("transit_days", 0))
 	check(transit > 0 and shown.contains(tr("location_study.petroleum.transit_days") % transit), "the port's rubber takes days: %d" % transit)
 	check(shown.contains(tr("works.item.crude_rubber")), "its flows name the crude rubber")
@@ -297,10 +297,7 @@ func works_flow(id: int) -> void:
 		_starts(inv, str(entry[0]) % id, str(entry[1]))
 	check(_text_of(inv, "WorksRubberCure_%d" % id) == tr("works.rubber.vulcanisation_line") % ["2.75", "3.03"], "the vulcanisation: " + _text_of(inv, "WorksRubberCure_%d" % id))
 	check(_text_of(inv, "WorksRubber_%dNextDay" % id) == tr("works.refinery.method_next_day"), "changes from the next day")
-	var notes: Array = ["works.rubber.note_fuel", "works.rubber.note_materials", "works.rubber.note_provisional"]
-	for index in notes.size():
-		var named := "WorksNote_%d" % id if index == 0 else "WorksNote_%d_%d" % [id, index]
-		check(_text_of(inv, named) == tr(str(notes[index])), "note %d: %s" % [index, _text_of(inv, named)])
+	check(inv.find_child("WorksNote_%d" % id, true, false) == null, "the rubber works has no notes")
 	await show_rows(inv, "WorksRubberSize_%d" % id, "WorksRubberApply_%d" % id)
 	clean(inv, "rubber works")
 	await shot("poly1e-works.png")
@@ -316,10 +313,8 @@ func market_flow(id: int) -> void:
 	check(sell != null, "rubber goods sell")
 	check(inv.find_child("WarehouseSell_crude_rubber", true, false) == null, "crude rubber is not sold")
 	check(_text_of(inv, "RubberGoodsIncumbentsTitle") == tr("regional_inventory.rubber_goods_market.incumbents_title"), "the goods market")
-	check(_text_of(inv, "RubberGoodsMarketNote_own_incumbents") == tr("regional_inventory.rubber_goods_market.note_incumbents"), "its incumbents")
 	check(_text_of(inv, "EboniteIncumbentsTitle") == tr("regional_inventory.ebonite_market.incumbents_title"), "the ebonite market")
-	check(_text_of(inv, "EboniteMarketNote_own_incumbents") == tr("regional_inventory.ebonite_market.note_incumbents"), "its incumbents")
-	await show_rows(inv, "WarehouseWorks_rubber_goods", "EboniteMarketNote_own_incumbents")
+	await show_rows(inv, "WarehouseWorks_rubber_goods", "EboniteIncumbentsTitle")
 	clean(inv, "rubber markets")
 	await shot("poly1e-market.png")
 	if sell == null: return
@@ -413,7 +408,6 @@ func map_flow() -> void:
 	await settle()
 	check(tr("works.legend").contains("◐ " + tr("works.name.rubber_works") + "　★ " + tr("works.name.powder_magazine") + "　◧ " + tr("works.name.starch_sugar_works") + "　◨ " + tr("works.name.alcohol_distillery") + "　◪ " + tr("works.name.vinegar_works") + "　◑ " + tr("works.name.pulp_mill") + "　◒ " + tr("works.name.carbon_disulfide_works") + "　◓ " + tr("works.name.viscose_works") + "　▩ " + tr("works.name.cuprammonium_works") + "　◔ " + tr("works.name.lead_reverberatory_works") + "　◕ " + tr("works.name.lead_blast_furnace_works") + "　▢ " + tr("works.name.wet_copper_works") + "　◫ " + tr("works.name.fire_refinery") + "　⊠ " + tr("works.name.electrolytic_refinery") + "　◊ " + tr("works.name.copper_smelter_works") + "　▧ " + tr("works.name.silver_refinery")), "legend ends with ◐")
 	check(view.legend.text.contains(tr("works.legend")), "the legend is shown")
-	check(tr("works.panel.description").contains(tr("works.name.rubber_works")), "the build section names it")
 	var font := view.get_theme_default_font()
 	check(font.has_char("◐".unicode_at(0)), "the mark is in the font")
 	view.select_position(Vector2(8000, 8000))

@@ -46,9 +46,7 @@ const NUMBERED := {
 }
 const STILLS := {"retort": "organic_panel.still.retort", "column": "organic_panel.still.column"}
 const NOTES := {
-	"tar": ["organic_panel.note.aggregate", "organic_panel.note.measured_cuts", "organic_panel.note.tar_heat"],
-	"spirit": ["organic_panel.note.vle", "organic_panel.note.column_stages"],
-	"stages": ["organic_panel.note.vle", "organic_panel.note.column_stages"],
+	"tar": ["organic_panel.note.measured_cuts"],
 }
 const REFUSALS := {
 	"short": "organic_panel.refusal.short",
@@ -1015,10 +1013,10 @@ func _scroll_to_results() -> void:
 
 
 func _render_notes() -> void:
-	if not NOTES.has(active_tab): return
 	View.clear(notes)
-	for index in NOTES[active_tab].size():
-		var line := View.label(tr(NOTES[active_tab][index]), "MutedLabel", true)
+	var keys: Array = NOTES.get(active_tab, [])
+	for index in keys.size():
+		var line := View.label(tr(keys[index]), "MutedLabel", true)
 		line.name = "OrganicNote_%d" % (index + 1)
 		notes.add_child(line)
 
