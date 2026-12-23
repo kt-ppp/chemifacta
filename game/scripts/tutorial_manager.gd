@@ -9,6 +9,7 @@ extends Node
 signal state_changed
 
 const Overlay = preload("res://scripts/tutorial_overlay.gd")
+const Card = preload("res://scripts/great_work_card.gd")
 const SETTINGS_PATH := "user://tutorial.cfg"
 const GROUPS := ["lab", "notebook", "works", "map", "market", "screen"]
 ## 「研究所の作業」 covers the whole screen: only its own tutorial shows over it.
@@ -475,6 +476,8 @@ func _watch(scene: Node, look: bool) -> void:
 	elif not needs.is_empty() and resolve(scene, needs) == null:
 		on_the_way = true
 		_follow(scene, str(step.via), "", look)
+	elif look and _kept_back(step):
+		return
 	else:
 		# A screen already open again: its opener pressed counts.
 		var pressed: bool = str(step.advance) == "press" or (_revisit and str(step.advance).begins_with("screen:"))
@@ -489,6 +492,25 @@ func _watch(scene: Node, look: bool) -> void:
 	var advance_on := str(step.advance)
 	if advance_on != "next" and advance_on != "press" and _holds(advance_on, "step", scene, look):
 		advance()
+
+
+## TUT3: what an earlier step had the player choose is still chosen. If not, the
+## tutorial goes back to the step that chooses it. Not while the step is shown
+## again or replayed (the player is free there), and only on a look.
+func _kept_back(step: Dictionary) -> bool:
+	if replay or _revisit:
+		return false
+	for entry: Dictionary in step.get("keep", []):
+		if not _check(str(entry.check).trim_prefix("check:")):
+			_go_to(int(entry.back))
+			return true
+	return false
+
+
+func _go_to(index: int) -> void:
+	_leave_step()
+	view = clampi(index, 0, _by_id[active_id].steps.size() - 1)
+	_enter_step()
 
 
 func _press_task(tasks: Array) -> int:
@@ -590,7 +612,24 @@ func _check(check_name: String) -> bool:
 			return _day() > _day_before
 		"wood_sold":
 			return _wood_sold_kg() > _wood_sold_before
+		"bench_source_sample", "bench_destination_empty", "bench_observe_drafted", "bench_transfer_drafted":
+			var bench := game_scene()
+			return bench != null and bench.has_method("tutorial_check") and bool(bench.call("tutorial_check", check_name))
+		"works_kind_logging_camp":
+			var panel := _screen_node("WorksPanel")
+			return panel != null and panel.has_method("current_kind") and str(panel.call("current_kind")) == "logging_camp"
+		"great_work_chosen":
+			return not Card.chosen(Card.read(self)).is_empty()
+		"routes_material_page", "routes_route_chosen":
+			var routes := _screen_node("RoutesPanel")
+			return routes != null and routes.has_method("tutorial_check") and bool(routes.call("tutorial_check", check_name))
 	return false
+
+
+## A node of the scene in view by name (a panel that may be hidden or absent).
+func _screen_node(node_name: String) -> Node:
+	var scene := game_scene()
+	return scene.find_child(node_name, true, false) if scene != null else null
 
 
 func _jobs() -> int:
@@ -828,8 +867,14 @@ func _on_target_pressed() -> void:
 
 ## One action moves one step: nothing happens if the step has moved on since.
 func _advance_from(serial: int) -> void:
-	if serial == _serial:
-		advance()
+	if serial != _serial:
+		return
+	# TUT3: a step that asks for one thing goes on only when that is what was
+	# chosen; anything else leaves it as it is, listening again.
+	var expect := str(current_step().get("expect", ""))
+	if not expect.is_empty() and not _check(expect.trim_prefix("check:")):
+		return
+	advance()
 
 
 # ---- What the advisor and the dots show -----------------------------------

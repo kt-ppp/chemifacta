@@ -75,6 +75,8 @@ title = "tutorial.first_experiment.observe.title"
 body = "tutorial.first_experiment.observe.body"
 target = "ObserveButton"
 advance = "press"
+# TUT3: the text says the observation goes into the draft; a beaker's is not it.
+expect = "check:bench_observe_drafted"
 
 [[tutorial.step]]
 kind = "bubble"
@@ -133,6 +135,8 @@ title = "tutorial.first_split.source.title"
 body = "tutorial.first_split.source.body"
 target = "SourceVessel"
 advance = "press"
+# TUT3 (docs/design/ph3i-materials-and-tut3.md 3.2): only a sample's vessel is the source.
+expect = "check:bench_source_sample"
 
 [[tutorial.step]]
 kind = "bubble"
@@ -140,6 +144,11 @@ title = "tutorial.first_split.destination.title"
 body = "tutorial.first_split.destination.body"
 target = "DestinationVessel"
 advance = "press"
+expect = "check:bench_destination_empty"
+
+[[tutorial.step.keep]]
+check = "check:bench_source_sample"
+back = 0
 
 [[tutorial.step]]
 kind = "bubble"
@@ -147,6 +156,15 @@ title = "tutorial.first_split.transfer.title"
 body = "tutorial.first_split.transfer.body"
 target = "TransferButton"
 advance = "press"
+expect = "check:bench_transfer_drafted"
+
+[[tutorial.step.keep]]
+check = "check:bench_source_sample"
+back = 0
+
+[[tutorial.step.keep]]
+check = "check:bench_destination_empty"
+back = 1
 
 [[tutorial.step]]
 kind = "bubble"
@@ -228,6 +246,12 @@ target = "WorksKind"
 advance = "press"
 needs = "WorksPanel"
 via = "MapMode_resources"
+# TUT3: only the logging camp moves it on; a changed point goes back to choosing it.
+expect = "check:works_kind_logging_camp"
+
+[[tutorial.step.keep]]
+check = "check:forest_site"
+back = 0
 
 [[tutorial.step]]
 kind = "bubble"
@@ -237,6 +261,14 @@ target = "WorksBuild|RegionMap"
 advance = "check:works_built"
 needs = "WorksPanel"
 via = "MapMode_resources"
+
+[[tutorial.step.keep]]
+check = "check:forest_site"
+back = 0
+
+[[tutorial.step.keep]]
+check = "check:works_kind_logging_camp"
+back = 1
 
 [[tutorial]]
 id = "first_warehouse"

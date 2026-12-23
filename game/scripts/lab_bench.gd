@@ -631,6 +631,36 @@ func select_vessel(id: String) -> void:
 		_select_option(_destination, "beaker" if NotebookWorkspace.is_challenge() else "beaker-1")
 
 
+## TUT3 (docs/design/ph3i-materials-and-tut3.md 3): what the tutorial's checks
+## read of the bench. A sample is a vessel of the shelf named 「試料…」; an empty
+## beaker is a beaker of the bench with nothing in it.
+func tutorial_check(check_name: String) -> bool:
+	match check_name:
+		"bench_source_sample":
+			return _is_sample(_option_value(_source))
+		"bench_destination_empty":
+			return _is_empty_beaker(_option_value(_destination))
+		"bench_observe_drafted":
+			return draft.any(func(operation: Dictionary) -> bool:
+				return operation.has("Observe") and _is_sample(str(operation.Observe.get("vessel", ""))))
+		"bench_transfer_drafted":
+			return draft.any(func(operation: Dictionary) -> bool:
+				for key: String in ["Transfer", "WeighAdd"]:
+					if operation.has(key):
+						return _is_sample(str(operation[key].get("from", ""))) and _is_empty_beaker(str(operation[key].get("to", "")))
+				return false)
+	return false
+
+
+func _is_sample(id: String) -> bool:
+	return _vessels.has(id) and str(_vessels[id].get("role", "")) == "reagent" and id.begins_with("unknown-")
+
+
+func _is_empty_beaker(id: String) -> bool:
+	return _vessels.has(id) and str(_vessels[id].get("role", "")) == "bench" and id.begins_with("beaker") \
+		and float(_vessels[id].get("volume_ml", 0.0)) <= 1e-9
+
+
 func save_experiment() -> Dictionary:
 	if session == null or not _ready_for_operations:
 		return _failure(tr("lab_bench.save_experiment.error"))

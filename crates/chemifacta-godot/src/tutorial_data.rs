@@ -11,7 +11,7 @@ const FIRST: &str = include_str!("../../../data/tutorial/first.toml");
 const SCREEN_TUTORIALS: &str = include_str!("../../../data/tutorial/screen_tutorials.toml");
 
 /// Named game-state conditions `tutorial_manager.gd` evaluates.
-const CHECKS: [&str; 10] = [
+const CHECKS: [&str; 18] = [
     "research_requested",
     "research_finished",
     "notebook_record",
@@ -22,6 +22,15 @@ const CHECKS: [&str; 10] = [
     "works_built",
     "day_advanced",
     "wood_sold",
+    // TUT3 (docs/design/ph3i-materials-and-tut3.md 3): what was chosen.
+    "bench_source_sample",
+    "bench_destination_empty",
+    "bench_observe_drafted",
+    "bench_transfer_drafted",
+    "works_kind_logging_camp",
+    "great_work_chosen",
+    "routes_material_page",
+    "routes_route_chosen",
 ];
 /// The advisor's groups, in the design's order.
 const GROUPS: [&str; 6] = ["lab", "notebook", "works", "map", "market", "screen"];
@@ -48,6 +57,15 @@ struct Task {
     target: String,
 }
 
+/// TUT3: a condition that has to go on holding while the step is up; when it
+/// stops, the tutorial goes back to the step `back` (which chooses it again).
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Keep {
+    check: String,
+    back: usize,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
@@ -64,6 +82,16 @@ struct Step {
     /// (node names as in `target`, "A|B" being both, not the first shown).
     #[serde(default)]
     press: String,
+    /// TUT3: the press only moves the step on if this `check:` holds then (the
+    /// text asks for one thing to be chosen, not any).
+    #[serde(default)]
+    expect: String,
+    /// TUT3: kept true while the step is up, else back to a choosing step.
+    #[serde(default)]
+    keep: Vec<Keep>,
+    /// TUT3: on entering the step (not a replay) go to this screen.
+    #[serde(default)]
+    open_screen: String,
     /// Absent: the tutorial's screen. Empty: any screen.
     screen: Option<String>,
     /// While `needs` is not shown, `via` is framed instead of the target.
@@ -187,7 +215,7 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
             || format!("{at}: unknown availability"),
         )?;
         check(!t.steps.is_empty(), || format!("{at}: no steps"))?;
-        for step in &t.steps {
+        for (index, step) in t.steps.iter().enumerate() {
             let bodyless = step.kind == "task" && step.body.is_empty();
             check(key(&step.title) && (bodyless || key(&step.body)), || {
                 format!("{at}: step text is not a key")
@@ -225,6 +253,26 @@ fn load(screens: &str, tutorials: &[&str]) -> Result<Definitions, String> {
             check(step.press.is_empty() || step.kind == "bubble", || {
                 format!("{at}: only a bubble goes on at a press")
             })?;
+            check(
+                step.expect.is_empty()
+                    || ((step.advance == "press" || !step.press.is_empty())
+                        && step.expect.starts_with("check:")
+                        && condition(&step.expect, &ids)),
+                || format!("{at}: an expect is a known check on a step that goes on at a press"),
+            )?;
+            for keep in &step.keep {
+                check(
+                    step.kind == "bubble"
+                        && keep.back < index
+                        && keep.check.starts_with("check:")
+                        && condition(&keep.check, &ids),
+                    || format!("{at}: a keep is a known check on a bubble, going back to an earlier step"),
+                )?;
+            }
+            check(
+                step.open_screen.is_empty() || ids.contains(step.open_screen.as_str()),
+                || format!("{at}: unknown open_screen"),
+            )?;
             if step.kind != "task" {
                 check(step.tasks.is_empty(), || {
                     format!("{at}: tasks outside a task card")
@@ -298,6 +346,28 @@ mod tests {
             ]
         );
         assert_eq!(data.tutorials.len() - first.len(), 30);
+        // TUT3: the steps that ask for one thing check that it was chosen.
+        let steps = |id: &str| {
+            &data
+                .tutorials
+                .iter()
+                .find(|t| t.id == id)
+                .unwrap()
+                .steps
+        };
+        let split = steps("first_split");
+        assert_eq!(split[0].expect, "check:bench_source_sample");
+        assert_eq!(split[1].expect, "check:bench_destination_empty");
+        assert_eq!(split[2].expect, "check:bench_transfer_drafted");
+        assert_eq!(split[1].keep.len(), 1);
+        assert_eq!(split[2].keep[1].back, 1);
+        assert_eq!(
+            steps("first_experiment")[1].expect,
+            "check:bench_observe_drafted"
+        );
+        let build = steps("first_build");
+        assert_eq!(build[1].expect, "check:works_kind_logging_camp");
+        assert_eq!(build[2].keep[1].back, 1);
         let json = serde_json::to_value(&data).unwrap();
         assert_eq!(
             json["tutorials"][0]["steps"][1]["tasks"][0]["done"],
@@ -323,6 +393,10 @@ mod tests {
             "kind = \"task\"",
             "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"press\"\nneeds = \"C\"",
             "kind = \"task\"\n[[tutorial.step.task]]\ntext = \"tutorial.a\"\ndone = \"seen\"",
+            "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"press\"\nexpect = \"check:nothing\"",
+            "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"next\"\nexpect = \"check:bench_source_sample\"",
+            "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"press\"\n[[tutorial.step.keep]]\ncheck = \"check:bench_source_sample\"\nback = 0",
+            "kind = \"bubble\"\ntarget = \"B\"\nadvance = \"press\"\nopen_screen = \"nowhere\"",
         ] {
             assert!(load(SCREENS, &[&tutorial(step)]).is_err(), "{step}");
         }
