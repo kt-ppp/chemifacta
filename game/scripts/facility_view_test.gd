@@ -29,6 +29,12 @@ func run() -> void:
 		view.set_overlay(mode)
 		check(view.data.overlay==mode,"overlay "+mode)
 		check(view.overlay_buttons[mode].button_pressed,"overlay button "+mode)
+		var models := 0
+		for part in view.world.content.get_children():
+			if part is MeshInstance3D and part.material_override in [view.world._model_material,view.world._muted_material]:
+				models += 1
+				check(part.material_override.vertex_color_use_as_albedo == (mode == "normal"), "model color "+mode)
+		check(models == 1 and view.world.tags.size() == 8,"batched units and labels "+mode)
 	check(view.surface.size.x>=620 and view.surface.size.y>=320,"3D viewport minimum")
 	for child in view.find_children("*","Button",true,false):
 		check(child.get_global_rect().end.x<=1280.1,"button inside 1280: "+child.text)
@@ -47,6 +53,7 @@ func run() -> void:
 	view.select_unit(first)
 	view.rotate_selected()
 	check(view.data.get_unit(first).rotation == 90,"rotate UI")
+	check(view.world.port_position(view.data.get_unit(first),"out").is_equal_approx(Vector3(-30,2,-28)), "rotated outlet")
 	view.port_clicked(first,"out")
 	view.select_unit(second)
 	view.port_clicked(second,"in")

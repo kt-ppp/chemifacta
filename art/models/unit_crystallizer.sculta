@@ -1,0 +1,11 @@
+# 晶析槽。縦に長い胴と、覗き口のある浅い蓋。
+foot = ink(cyl(6.4,1.3,segs=12,z0=0.83))
+basin = iron(revolve([(0,2.13),(5.9,2.13),(5.9,8.1),(6.2,8.4),(6.2,8.7),(0,8.7)],segs=12))
+inst(plaster(cyl(6.1,0.45,segs=12)),name="hoops",at=[(0,0,z) for z in [2.8,7.5]])
+inst(copper(box(0.35,0.4,4.25)),name="ribs",at=[(5.9*cos(i*pi/6),5.9*sin(i*pi/6),5.15) for i in range(12)])
+lid = copper(revolve([(0,8.7),(6.4,8.7),(6.4,9.1),(4.9,10.4),(2.5,11.3),(2.5,11.8),(1.9,11.8),(1.9,10),(0,10)],segs=12))
+rim = ochre(pipe(2.75,1.85,0.5,segs=12) | move(0,0,11.75))
+inst(iron(cyl(0.58,2.1,segs=8,axis=x)),name="ports",at=[(x,0,2) for x in [-6.9,6.9]])
+inst(ink(box(0.22,0.22,8.8)),name="uprights",at=[(x,-6.6,5.23) for x in [-1,1]])
+inst(ochre(box(2,0.25,0.16)),name="rungs",at=[(0,-6.6,1.4+i*0.64) for i in range(12)])
+walk = timber(slab(4,1.3,0.24,0,-6.6,8.6))

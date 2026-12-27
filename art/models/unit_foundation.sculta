@@ -1,0 +1,6 @@
+# 全装置が載る共通の切石基壇。情報表示の帯はゲーム側で重ねる。
+foot = ink(box(18.5,17.5,0.38,z0=-0.2) | bevel(vertical,0.65))
+plinth = stone(box(18,17,0.52,z0=0.18) | bevel(vertical,0.55))
+paving = plaster(box(18,17,0.13,z0=0.70) | bevel(vertical,0.55))
+inst(stone(box(0.12,16.6,0.02)),name="joints",at=[(x,0,0.84) for x in [-6,6]])
+inst(stone(box(17.6,0.12,0.02)),name="cross",at=[(0,y,0.84) for y in [-5,5]])

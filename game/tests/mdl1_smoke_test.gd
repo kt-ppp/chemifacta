@@ -57,6 +57,8 @@ func run() -> void:
 		check(bounds.position.y < 0 and bounds.end.y > 5 and bounds.end.y < 60, id + " Y up")
 		check(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR].size() > 20, id + " colors")
 		check(outward(mesh.surface_get_arrays(0)), id + " winding")
+	great_works()
+	facility_models()
 	var workspace := root.get_node("RegionWorkspace")
 	workspace.ensure_data()
 	var dto: Dictionary = workspace.dto.duplicate(true)
@@ -151,3 +153,56 @@ func screen() -> void:
 	check(camps == 1, "the camp stands in the 3D view")
 	check(kilns == 1, "the kiln stands in the 3D view")
 	check((current_scene.world.data.get("works", []) as Array).is_empty(), "the 2D list stays empty")
+	# A works at the chosen great work's site is drawn beside it.
+	var chosen: Dictionary = sandbox.session.call("select_great_work", region.session, "p1_salt_store")
+	check(chosen.get("ok", false), "choose a great work " + str(chosen))
+	current_scene.refresh()
+	var world: Node3D = current_scene.world
+	var site: Vector2 = world._great_work_place()
+	check(site.is_finite(), "the great work has a site")
+	world.data.standing.append({"kind": "charcoal_kiln", "x_m": site.x, "z_m": site.y})
+	world._build_markers()
+	kilns = 0
+	for node: MeshInstance3D in world.markers.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh.resource_name == "charcoal_kiln":
+			kilns += 1
+			check(Vector2(node.position.x, node.position.z).distance_to(site) > 160.0, "the kiln keeps off the great work")
+	check(kilns == 2, "both kilns are drawn")
+
+
+func great_works() -> void:
+	var scaffold := Models.mesh("work_scaffold")
+	check(scaffold.get_aabb().end.y > 10 and outward(scaffold.surface_get_arrays(0)), "scaffold")
+	for id: String in load("res://scripts/great_works_text.gd").WORKS:
+		var count := 0
+		var footprint := Vector2.ZERO
+		for stage in 3:
+			var mesh := Models.mesh(id, stage)
+			var label := "%s stage %d" % [id, stage]
+			check(mesh != null and mesh == Models.mesh(id, stage), label)
+			if mesh == null:
+				continue
+			var bounds := mesh.get_aabb()
+			var size := Vector2(bounds.size.x, bounds.size.z)
+			if stage == 0:
+				footprint = size
+			check(bounds.position.y < 0 and size == footprint, label + " foundation")
+			var arrays := mesh.surface_get_arrays(0)
+			check(arrays[Mesh.ARRAY_INDEX].size() > count and outward(arrays), label + " construction")
+			count = arrays[Mesh.ARRAY_INDEX].size()
+
+
+func facility_models() -> void:
+	var ids := ["foundation", "saddle"]
+	ids.append_array(load("res://scripts/facility_data.gd").TYPES.keys())
+	for id in ids:
+		var mesh := Models.mesh("unit_" + id)
+		check(mesh != null and mesh.get_surface_count() == 1, id)
+		if mesh == null:
+			continue
+		var bounds := mesh.get_aabb()
+		check(bounds.position.x >= -9.25 and bounds.end.x <= 9.25, id + " width")
+		check(bounds.position.z >= -8.75 and bounds.end.z <= 8.75, id + " depth")
+		if id not in ["foundation", "saddle"]:
+			check(is_equal_approx(bounds.position.y, 0.83) and bounds.end.y < 17, id + " ground and label")
+		check(outward(mesh.surface_get_arrays(0)), id + " winding")
