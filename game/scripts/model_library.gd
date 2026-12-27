@@ -7,8 +7,71 @@ const FACTORIES := {
 	"ammonia": "soda_ammonia", "solvay": "soda_ammonia",
 	"sulfate": "soda_sulfate", "lead_chamber": "lead_chamber", "saltworks": "saltworks"
 }
-# 採掘所と、模型のある WorksKind。ほかの種類は模型ができてから足す。
-const STANDING := {"mine": "mine", "logging_camp": "logging_camp"}
+# 採掘所と WorksKind。
+const STANDING := {
+	"mine": "mine", "logging_camp": "logging_camp",
+	"charcoal_kiln": "charcoal_kiln",
+	"coke_ovens": "coke_ovens",
+	"blast_furnace": "blast_furnace",
+	"glassworks": "glassworks",
+	"lime_kiln": "lime_kiln",
+	"porcelain_kiln": "porcelain_kiln",
+	"soap_works": "soap_works",
+	"superphosphate_works": "superphosphate_works",
+	"ammonium_sulfate_works": "ammonium_sulfate_works",
+	"power_house": "power_house",
+	"chlor_alkali_works": "chlor_alkali_works",
+	"ammonia_works": "ammonia_works",
+	"nitric_works": "nitric_works",
+	"shale_retort_works": "shale_retort_works",
+	"refinery": "refinery",
+	"tar_distillery": "tar_distillery",
+	"alizarin_works": "alizarin_works",
+	"rubber_works": "rubber_works",
+	"powder_magazine": "powder_magazine",
+	"wood_distillery": "wood_distillery",
+	"formalin_works": "formalin_works",
+	"tar_phenol_works": "tar_phenol_works",
+	"synthetic_phenol_works": "synthetic_phenol_works",
+	"phenolic_resin_works": "phenolic_resin_works",
+	"casein_plastic_works": "casein_plastic_works",
+	"starch_sugar_works": "starch_sugar_works",
+	"alcohol_distillery": "alcohol_distillery",
+	"vinegar_works": "vinegar_works",
+	"pharma_works": "pharma_works",
+	"solvent_works": "solvent_works",
+	"sugar_refinery": "sugar_refinery",
+	"accumulator_works": "accumulator_works",
+	"photo_works": "photo_works",
+	"silicon_furnace_works": "silicon_furnace_works",
+	"chlorosilane_works": "chlorosilane_works",
+	"pulp_mill": "pulp_mill",
+	"carbon_disulfide_works": "carbon_disulfide_works",
+	"viscose_works": "viscose_works",
+	"cuprammonium_works": "cuprammonium_works",
+	"wet_copper_works": "wet_copper_works",
+	"fire_refinery": "fire_refinery",
+	"electrolytic_refinery": "electrolytic_refinery",
+	"lead_reverberatory_works": "lead_reverberatory_works",
+	"zinc_smelter_works": "zinc_smelter_works",
+	"tin_smelter_works": "tin_smelter_works",
+	"bronze_foundry": "bronze_foundry",
+	"tinplate_works": "tinplate_works",
+	"mercury_works": "mercury_works",
+	"silver_patio_works": "silver_patio_works",
+	"uranium_works": "uranium_works",
+	"monazite_works": "monazite_works",
+	"radium_room": "radium_room",
+	"lead_blast_furnace_works": "lead_blast_furnace_works",
+	"copper_smelter_works": "copper_smelter_works",
+	"silver_refinery": "silver_refinery",
+	"aluminium_works": "aluminium_works",
+	"alumina_works": "alumina_works",
+	"anode_works": "anode_works",
+	"fluoride_works": "fluoride_works",
+	"glue_works": "glue_works",
+	"preserving_works": "preserving_works",
+}
 const HOUSES := ["house", "townhouse", "kilnhouse"]
 const TREES := ["fan_tree", "spire_tree"]
 # 同じ GLB から小さな部品だけを省いた遠景用のインデックスを作る。
@@ -16,6 +79,44 @@ const SILHOUETTE := ["foot", "walls", "lower", "upper", "wall", "shade",
 	"eaves", "roof", "vent", "cap"]
 
 static var _meshes: Dictionary[String, ArrayMesh] = {}
+
+
+## 地図上だけで敷地を分ける。採掘所・工場の公開順で、空いていれば元の位置を使う。
+static func standing_layout(items: Array, reserved: Dictionary, extent: float) -> Dictionary[Vector2, String]:
+	var layout: Dictionary[Vector2, String] = {}
+	var occupied: Array[Rect2] = []
+	for center: Vector2 in reserved:
+		occupied.append(Rect2(center, Vector2.ZERO).grow(reserved[center]))
+	for item: Dictionary in items:
+		if not STANDING.has(item.kind):
+			continue
+		var id: String = STANDING[item.kind]
+		var size := mesh(id).get_aabb().size
+		var half := Vector2(size.x, size.z) * 0.5
+		var origin := Vector2(item.x_m, item.z_m).clamp(half, Vector2.ONE * extent - half)
+		var point := _free_plot(origin, half, occupied, extent)
+		layout[point] = id
+		occupied.append(Rect2(point - half, half * 2).grow(4.0))
+	return layout
+
+
+## 最大 64 × 44 m の模型に通路を加え、同じ地点から外へ渦巻き状に探す。
+static func _free_plot(origin: Vector2, half: Vector2, occupied: Array[Rect2], extent: float) -> Vector2:
+	var offset := Vector2.ZERO
+	var direction := Vector2.RIGHT
+	var steps := 1
+	var land := Rect2(Vector2.ZERO, Vector2.ONE * extent)
+	while steps <= 2 * ceili(extent / 52.0) + 2:
+		for side in 2:
+			for step in steps:
+				var p := origin + offset * Vector2(72, 52)
+				var plot := Rect2(p - half, half * 2)
+				if land.encloses(plot) and not occupied.any(plot.intersects):
+					return p
+				offset += direction
+			direction = Vector2(-direction.y, direction.x)
+		steps += 1
+	return origin
 
 
 static func mesh(id: String) -> ArrayMesh:

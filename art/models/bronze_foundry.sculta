@@ -1,0 +1,11 @@
+# 青銅の鋳造所（MET5）。開放屋根の鋳場と三つのるつぼ炉。
+court = stone(yard(64,44))
+inst(timber(box(1.5,1.5,12,z0=0)),name="posts",at=[(-23,0,0),(-23,14,0),(-8,0,0),(-8,14,0),(8,0,0),(8,14,0),(23,0,0),(23,14,0)])
+inst(ink(box(50,2,2,z0=0)),name="truss",at=[(0,0,12),(0,14,12)])
+roof = tile(gable(53,19,7,14) | move(0,7,0))
+vent = ink(box(37,5,4,z0=0) | move(0,7,19))
+hood = iron(box(39,6,1,z0=0) | move(0,7,23))
+inst(tile(cyl(6,6,segs=12,z0=0)),name="furnaces",at=[(-16,-9,0),(0,-9,0),(16,-9,0)])
+inst(ink(cyl(6.3,1,segs=12,z0=0)),name="edge",at=[(-16,-9,6),(0,-9,6),(16,-9,6)])
+inst(ochre(cone(3.5,4,2,segs=12,z0=0)),name="crucible",at=[(-16,-9,7),(0,-9,7),(16,-9,7)])
+inst(timber(cyl(3.3,0.3,segs=12,z0=0)),name="mouth",at=[(-16,-9,9),(0,-9,9),(16,-9,9)])

@@ -608,9 +608,9 @@ func _build_markers() -> void:
 		_reserved[Vector2(site.x_m, site.z_m)] = 60.0
 	for factory in data.get("regional_factories", []):
 		_reserved[Vector2(factory.x_m, factory.z_m)] = 60.0
-	for standing: Dictionary in data.get("standing", []):
-		if Models.STANDING.has(standing.kind):
-			_reserved[Vector2(standing.x_m, standing.z_m)] = 45.0
+	var plots := Models.standing_layout(data.get("standing", []), _reserved, extent)
+	for p2: Vector2 in plots:
+		_reserved[p2] = 45.0
 	if not data.cities.is_empty():
 		var city: Dictionary = data.cities[0]
 		material.set_shader_parameter("town", Vector2(city.x_m, city.z_m))
@@ -647,9 +647,8 @@ func _build_markers() -> void:
 		_place(Models.FACTORIES[code], Vector2(at.x, at.z))
 		var method_label := tr("RUST_INDUSTRY_ROUTE_SALTWORKS") if code == "saltworks" else (tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER") if code == "lead_chamber" else (tr("region_world.build_markers.label_5") if code in ["solvay", "ammonia"] else tr("region_world.build_markers.label_6")))
 		_label(at+Vector3.UP*80, tr("region_world.build_markers.label_4") + method_label, Color("63e2cc"))
-	for standing: Dictionary in data.get("standing", []):
-		if Models.STANDING.has(standing.kind):
-			_place(Models.STANDING[standing.kind], Vector2(standing.x_m, standing.z_m))
+	for p2: Vector2 in plots:
+		_place(plots[p2], p2)
 	_build_great_work()
 	# Location is the saved Rust facility; local operating contents stay in M8/M9.
 	var p: Vector2 = data.facility_marker

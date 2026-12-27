@@ -1,0 +1,10 @@
+# 炭焼き窯（MET1d-1）。土を被せた双子の窯と薪積み。
+court = stone(yard(52,36))
+inst(timber(revolve([(0,0),(10,0),(9,5),(7,8),(4,10),(1.8,10),(1.8,8),(0,8)],segs=12)),name="kilns",at=[(-12,5,0),(12,5,0)])
+inst(ink(cyl(1.7,1.8,segs=12,z0=0)),name="vents",at=[(-12,5,8),(12,5,8)])
+inst(tile(arch(6,6)),name="portal",at=[(-12,-4.5,0),(12,-4.5,0)])
+inst(ink(arch(4,4.7)),name="mouth",at=[(-12,-4.8,0),(12,-4.8,0)])
+inst(stone(box(6,4,1,z0=0)),name="sill",at=[(-12,-3,5),(12,-3,5)])
+inst(timber(cyl(1,16,segs=8,axis=x)),name="logs",at=[(-10,-15+2*i+j,1+1.7*j) for j in range(4) for i in range(6-j)])
+inst(plaster(cyl(0.76,0.16,segs=8,axis=x)),name="ends",at=[(x,-15+2*i+j,1+1.7*j) for x in [-18,-2] for j in range(4) for i in range(6-j)])
+inst(ink(cone(4,1,4,segs=7,z0=0)),name="pile",at=[(9,-11,0),(16,-11,0)])

@@ -40,14 +40,20 @@ func outward(arrays: Array) -> bool:
 
 func run() -> void:
 	var ids := ["academy", "field_station", "house", "townhouse", "kilnhouse", "fan_tree",
-		"spire_tree", "mine", "logging_camp", "pilot", "intake", "lead_chamber",
+		"spire_tree", "pilot", "intake", "lead_chamber",
 		"saltworks", "soda_sulfate", "soda_ammonia"]
+	check(Models.STANDING.size() == 63, "mine and 62 works")
+	for kind: String in Models.STANDING:
+		check(Models.STANDING[kind] == kind, "distinct model for " + kind)
+		ids.append(kind)
 	for id in ids:
 		var mesh := Models.mesh(id)
 		check(mesh != null and mesh == Models.mesh(id) and mesh.get_surface_count() == 1, id)
 		if mesh == null:
 			continue
 		var bounds := mesh.get_aabb()
+		if Models.STANDING.has(id):
+			check(bounds.size.x <= 64.1 and bounds.size.z <= 44.1, id + " plot size")
 		check(bounds.position.y < 0 and bounds.end.y > 5 and bounds.end.y < 60, id + " Y up")
 		check(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR].size() > 20, id + " colors")
 		check(outward(mesh.surface_get_arrays(0)), id + " winding")
@@ -56,18 +62,44 @@ func run() -> void:
 	var dto: Dictionary = workspace.dto.duplicate(true)
 	dto.intake = {"position": Vector2(5000, 5000), "downstream": Vector2(5000, 5250)}
 	dto.regional_factories = [{"method_code": "saltworks", "x_m": 8000, "z_m": 5000}]
-	dto.standing = [{"kind": "mine", "x_m": 11000.0, "z_m": 5000.0}, {"kind": "logging_camp", "x_m": 12000.0, "z_m": 5000.0}, {"kind": "glassworks", "x_m": 13000.0, "z_m": 5000.0}]
+	dto.standing = []
+	var groups := [["power_house", "chlor_alkali_works", "ammonia_works", "nitric_works"],
+		["mine", "shale_retort_works", "refinery"], ["coke_ovens", "tar_distillery", "alizarin_works"]]
+	for kind: String in Models.STANDING:
+		var x: int = 11000 + 100 * dto.standing.size()
+		for i in groups.size():
+			if kind in groups[i]:
+				x = 20000 + 500 * i
+		# Adjacent cells can be just two metres apart across a boundary.
+		dto.standing.append({"kind": kind, "x_m": x, "z_m": 5001 if kind == "nitric_works" else 4999})
+	var original: Array = dto.standing.duplicate(true)
 	dto.sites.append({"id": 9, "kind": "FieldStation", "x_m": 9000, "z_m": 5000})
 	var world = load("res://scripts/region_world.gd").new()
 	root.add_child(world)
 	var cell: int = dto.forest.find(Array(dto.forest).max())
 	var point := Vector3(cell % dto.side + 0.5, 0, floori(float(cell) / dto.side) + 0.5) * float(dto.spacing_m)
+	var positions := {}
 	for light in [false, true]:
 		world.build(dto, light)
 		var unique := []
+		var plots: Array[Rect2] = []
 		for node: MeshInstance3D in world.markers.find_children("*", "MeshInstance3D", true, false):
-			unique.append(node.mesh.resource_name)
-		for id in ["field_station", "academy", "intake", "pilot", "saltworks", "mine", "logging_camp"]:
+			var id := node.mesh.resource_name
+			unique.append(id)
+			if Models.STANDING.has(id):
+				var bounds := node.get_aabb()
+				var p := node.position + bounds.position
+				var plot := Rect2(p.x, p.z, bounds.size.x, bounds.size.z)
+				for other in plots:
+					check(not plot.intersects(other), id + " clear plot")
+				plots.append(plot)
+				if light:
+					check(positions.get(id) == plot, id + " same plot in low quality")
+				positions[id] = plot
+		check(original == dto.standing, "public positions unchanged")
+		for id in Models.STANDING:
+			check(unique.count(id) == 1, id + " placement")
+		for id in ["field_station", "academy", "intake", "pilot", "saltworks"]:
 			check(unique.count(id) == 1, id + " placement")
 		var town := placements(world)
 		check(town.has("house") and town.has("townhouse") and town.has("kilnhouse"), "town")
@@ -93,7 +125,7 @@ func run() -> void:
 	quit(int(failed))
 
 
-## A camp built in the sandbox stands in the 3D view of the region screen.
+## A second works at the same saved point must not cover the camp.
 func screen() -> void:
 	var sandbox := root.get_node("SandboxWorkspace")
 	change_scene_to_file("res://scenes/title.tscn")
@@ -101,13 +133,21 @@ func screen() -> void:
 	current_scene.show_name()
 	current_scene.start_new()
 	for _i in 30: await process_frame
-	sandbox.session.call("build_works_in", root.get_node("RegionWorkspace").session, 1, "logging_camp", 20000, 29000, 0.5, -1)
+	var region := root.get_node("RegionWorkspace")
+	sandbox.session.call("build_works_in", region.session, 1, "logging_camp", 20000, 29000, 0.5, -1)
+	sandbox.session.call("build_works_in", region.session, 1, "charcoal_kiln", 20000, 29000, 1.0, 400)
 	change_scene_to_file("res://scenes/region.tscn")
 	for _i in 40: await process_frame
 	var camps := 0
+	var kilns := 0
 	for node: MeshInstance3D in current_scene.world.markers.find_children("*", "MeshInstance3D", true, false):
 		if node.mesh.resource_name == "logging_camp":
 			camps += 1
 			check(Vector2(node.position.x, node.position.z).distance_to(Vector2(20000, 29000)) < 1.0, "camp position")
+		if node.mesh.resource_name == "charcoal_kiln":
+			kilns += 1
+			var offset := Vector2(node.position.x, node.position.z).distance_to(Vector2(20000, 29000))
+			check(offset > 49 and offset < 100, "kiln next to camp")
 	check(camps == 1, "the camp stands in the 3D view")
+	check(kilns == 1, "the kiln stands in the 3D view")
 	check((current_scene.world.data.get("works", []) as Array).is_empty(), "the 2D list stays empty")

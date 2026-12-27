@@ -1,0 +1,10 @@
+# 感光材料工場（ADV1e）。遮光した暗色の塗布棟と折れ曲がる入口。
+court = stone(yard(54,38))
+darkroom = ink(box(37,20,11,z0=0) | move(-2,4,0))
+inst(iron(gable(40,10,4,11)),name="roofs",at=[(-2,-1,0),(-2,9,0)])
+inst(timber(box(1,21,11,z0=0)),name="mullions",at=[(-20,4,0),(-11,4,0),(-2,4,0),(7,4,0),(16,4,0)])
+stripe = tile(box(38,21.4,1,z0=0) | move(-2,4,9))
+vestibule = stone(box(14,9,7,z0=0) | move(8,-10,0))
+hood = ink(box(16,11,1,z0=0) | move(8,-10,7))
+porch = tile(box(6,6,7,z0=0) | move(18,-10,0))
+door = ink(box(4,0.5,5,z0=0) | move(18,-13,0))

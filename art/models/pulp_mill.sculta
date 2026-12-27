@@ -1,0 +1,13 @@
+# パルプ工場（POLY1d）。膨らんだ蒸解缶と木材置き場。
+court = stone(yard(64,44))
+wall = plaster(box(32,14,12,z0=0) | move(10,10,0))
+eaves = timber(box(34,16,0.8,z0=0) | move(10,10,12))
+roof = copper(gable(35,17,5,0) | move(10,10,12.8))
+inst(ink(arch(3.8,6)),name="doors",at=[(-1,3.0,0),(7,3.0,0),(15,3.0,0),(23,3.0,0)])
+inst(tile(box(0.9,14.8,12,z0=0)),name="piers",at=[(-5.5,10,0),(25.5,10,0)])
+inst(ink(box(0.4,2.2,3,z0=0)),name="windows",at=[(26.0,6,7),(26.0,10,7),(26.0,14,7)])
+inst(iron(revolve([(0,0),(5,0),(5,6),(7,11),(7,21),(4,26),(2,27),(2,29),(0,29)],segs=12)),name="digesters",at=[(-21,-3,0),(-5,-3,0)])
+inst(ink(cyl(7.2,1,segs=12,z0=0)),name="rings",at=[(-21,-3,12),(-21,-3,20),(-5,-3,12),(-5,-3,20)])
+inst(ochre(cyl(2.6,1,segs=12,z0=0)),name="hatch",at=[(-21,-3,29),(-5,-3,29)])
+inst(timber(cyl(1,16,segs=8,axis=x)),name="logs",at=[(16,-16+2*i+j,1+1.7*j) for j in range(4) for i in range(6-j)])
+inst(plaster(cyl(0.76,0.16,segs=8,axis=x)),name="ends",at=[(x,-16+2*i+j,1+1.7*j) for x in [8,24] for j in range(4) for i in range(6-j)])

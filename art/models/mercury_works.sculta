@@ -1,0 +1,12 @@
+# 水銀の製錬所（MET5）。焙焼炉から煙突に続く凝縮器の列。
+court = stone(yard(64,44))
+roaster = tile(cyl(8,18,segs=12,z0=0) | move(-19,1,0))
+hood = iron(cone(8.3,4,5,segs=12,z0=0) | move(-19,1,18))
+mouth = ink(arch(4,6) | move(-19,-6.9,0))
+inst(ink(cyl(8.3,0.8,segs=12,z0=0)),name="bands",at=[(-19,1,8),(-19,1,16)])
+chimney = stone(stack(28) | move(24,1,0))
+band = plaster(cyl(2.05,1.4,segs=12,z0=0) | move(24,1,24))
+platform = stone(box(27,22,4,z0=0) | move(4,1,0))
+inst(plaster(cyl(2.8,26,segs=10,axis=x)),name="condensers",at=[(4,-6,7),(4,1,7),(4,8,7)])
+inst(timber(cyl(3.1,1,segs=10,axis=x)),name="joints",at=[(-7,-6,7),(-7,1,7),(-7,8,7),(0,-6,7),(0,1,7),(0,8,7),(7,-6,7),(7,1,7),(7,8,7),(14,-6,7),(14,1,7),(14,8,7)])
+inst(iron(box(5,20,10,z0=0)),name="manifold",at=[(-10,1,0),(18,1,0)])
