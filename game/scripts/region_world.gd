@@ -758,91 +758,26 @@ func _build_great_work() -> void:
 			place = at
 			break
 	_reserved[place] = 160.0
-	var base := Vector3(place.x, height_at(place.x, place.y), place.y)
 	var stage := int(work.stage)
-	var top := 0.0
-	match str(work.key):
-		"p1_waterworks", "p2_iron_bridge":
-			top = _arches(base, stage, Color("A8A296") if str(work.key) == "p1_waterworks" else Color("5d6670"))
-		"p1_infirmary", "p2_town_sanitation":
-			top = _courtyard(base, stage)
-		_:
-			top = _storehouse(base, stage)
-	_label(base + Vector3.UP * (top + 30), load("res://scripts/great_works_text.gd").work_name(str(work.key)), Color("f0d19c"))
+	var mesh := Models.mesh(str(work.key), stage)
+	var bounds := mesh.get_aabb()
+	var y := _foundation(place, Vector2(bounds.size.x, bounds.size.z) * 0.5)
+	var base := Vector3(place.x, y, place.y)
+	var top := bounds.end.y
+	var parts := [mesh]
+	if stage < 2:
+		var scaffold := Models.mesh("work_scaffold")
+		parts.append(scaffold)
+		top = maxf(top, scaffold.get_aabb().end.y)
+	for part in parts:
+		var node := MeshInstance3D.new()
+		node.mesh = part
+		node.material_override = _model_material
+		node.position = base
+		markers.add_child(node)
+	_label(base + Vector3.UP * (top + 18), load("res://scripts/great_works_text.gd").work_name(str(work.key)), Color("f0d19c"))
 	if bool(work.sign):
-		_label(base + Vector3.UP * (top + 30), "✓", Color("7CDB5A"), Vector2(0, 40))
-
-
-## Wooden posts along a `width` × `depth` footprint, with two rows of beams.
-func _scaffold(base: Vector3, width: float, depth: float, height: float) -> void:
-	var wood := Color("8A6A48")
-	for i in range(5):
-		var x := -width * 0.5 + width * i / 4.0
-		for z: float in [-depth * 0.5, depth * 0.5]:
-			_box(base + Vector3(x, height * 0.5, z), Vector3(5, height, 5), wood)
-	for y: float in [height * 0.55, height]:
-		for z: float in [-depth * 0.5, depth * 0.5]:
-			_box(base + Vector3(0, y, z), Vector3(width + 5, 4, 4), wood)
-		for x: float in [-width * 0.5, width * 0.5]:
-			_box(base + Vector3(x, y, 0), Vector3(4, 4, depth + 5), wood)
-
-
-## A long storehouse with a gabled roof.
-func _storehouse(base: Vector3, stage: int) -> float:
-	_box(base + Vector3.UP, Vector3(240, 2, 110), Color("6b6658"))
-	if stage < 2:
-		_scaffold(base, 228, 98, 46)
-	if stage == 0:
-		return 46.0
-	var height := 40.0 if stage == 2 else 20.0
-	_box(base + Vector3.UP * (height * 0.5), Vector3(210, height, 80), Color("A8A296"))
-	if stage < 2:
-		return 46.0
-	for side: float in [-1.0, 1.0]:
-		_box(base + Vector3(0, 52, side * 21), Vector3(222, 5, 50), Color("6E4A3A"))
-		(markers.get_child(markers.get_child_count() - 1) as Node3D).rotation.x = side * 0.52
-	_box(base + Vector3(0, 66, 0), Vector3(224, 6, 6), Color("6E4A3A"))
-	return 70.0
-
-
-## A row of arches carrying a deck (the aqueduct, the bridge).
-func _arches(base: Vector3, stage: int, colour: Color) -> float:
-	var height := 56.0
-	if stage < 2:
-		_scaffold(base, 300, 44, height + 8)
-	var pier := height * (0.0 if stage == 0 else (0.5 if stage == 1 else 1.0))
-	for i in range(6):
-		var x := -150.0 + 60.0 * i
-		if stage == 0:
-			_box(base + Vector3(x, 4, 0), Vector3(20, 8, 30), colour)
-			continue
-		_box(base + Vector3(x, pier * 0.5, 0), Vector3(16, pier, 28), colour)
-	if stage < 2:
-		return height + 8.0
-	for i in range(5):
-		var x := -120.0 + 60.0 * i
-		for part: Array in [[-17.0, 44.0, 0.65], [0.0, 52.0, 0.0], [17.0, 44.0, -0.65]]:
-			_box(base + Vector3(x + part[0], part[1], 0), Vector3(22, 8, 26), colour)
-			(markers.get_child(markers.get_child_count() - 1) as Node3D).rotation.z = part[2]
-	_box(base + Vector3(0, height + 3, 0), Vector3(324, 8, 32), colour)
-	return height + 8.0
-
-
-## Low wings around a courtyard (the infirmary, the bath house).
-func _courtyard(base: Vector3, stage: int) -> float:
-	_box(base + Vector3.UP, Vector3(190, 2, 170), Color("6b6658"))
-	if stage < 2:
-		_scaffold(base, 176, 156, 36)
-	if stage == 0:
-		return 36.0
-	var height := 28.0 if stage == 2 else 14.0
-	for wing: Array in [[Vector3(0, 0, -58), Vector3(164, 1, 36)], [Vector3(0, 0, 58), Vector3(164, 1, 36)],
-			[Vector3(-64, 0, 0), Vector3(36, 1, 80)], [Vector3(64, 0, 0), Vector3(36, 1, 80)]]:
-		var size: Vector3 = wing[1]
-		_box(base + wing[0] + Vector3.UP * (height * 0.5), Vector3(size.x, height, size.z), Color("A8A296"))
-		if stage == 2:
-			_box(base + wing[0] + Vector3.UP * (height + 4), Vector3(size.x + 8, 8, size.z + 8), Color("6E4A3A"))
-	return 36.0
+		_label(base + Vector3.UP * (top + 18), "✓", Color("7CDB5A"), Vector2(0, 40))
 
 
 func focus_facility() -> void:

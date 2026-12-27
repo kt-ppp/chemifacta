@@ -51,6 +51,7 @@ func run() -> void:
 		check(bounds.position.y < 0 and bounds.end.y > 5 and bounds.end.y < 60, id + " Y up")
 		check(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR].size() > 20, id + " colors")
 		check(outward(mesh.surface_get_arrays(0)), id + " winding")
+	great_works()
 	var workspace := root.get_node("RegionWorkspace")
 	workspace.ensure_data()
 	var dto: Dictionary = workspace.dto.duplicate(true)
@@ -111,3 +112,25 @@ func screen() -> void:
 			check(Vector2(node.position.x, node.position.z).distance_to(Vector2(20000, 29000)) < 1.0, "camp position")
 	check(camps == 1, "the camp stands in the 3D view")
 	check((current_scene.world.data.get("works", []) as Array).is_empty(), "the 2D list stays empty")
+
+
+func great_works() -> void:
+	var scaffold := Models.mesh("work_scaffold")
+	check(scaffold.get_aabb().end.y > 10 and outward(scaffold.surface_get_arrays(0)), "scaffold")
+	for id: String in load("res://scripts/great_works_text.gd").WORKS:
+		var count := 0
+		var footprint := Vector2.ZERO
+		for stage in 3:
+			var mesh := Models.mesh(id, stage)
+			var label := "%s stage %d" % [id, stage]
+			check(mesh != null and mesh == Models.mesh(id, stage), label)
+			if mesh == null:
+				continue
+			var bounds := mesh.get_aabb()
+			var size := Vector2(bounds.size.x, bounds.size.z)
+			if stage == 0:
+				footprint = size
+			check(bounds.position.y < 0 and size == footprint, label + " foundation")
+			var arrays := mesh.surface_get_arrays(0)
+			check(arrays[Mesh.ARRAY_INDEX].size() > count and outward(arrays), label + " construction")
+			count = arrays[Mesh.ARRAY_INDEX].size()

@@ -18,9 +18,11 @@ const SILHOUETTE := ["foot", "walls", "lower", "upper", "wall", "shade",
 static var _meshes: Dictionary[String, ArrayMesh] = {}
 
 
-static func mesh(id: String) -> ArrayMesh:
-	if _meshes.has(id):
-		return _meshes[id]
+## 大事業の GLB は foot* が着工時、body* が途中で加わる部材。完成時は全て使う。
+static func mesh(id: String, stage: int = 2) -> ArrayMesh:
+	var key := id if stage == 2 else "%s:%d" % [id, stage]
+	if _meshes.has(key):
+		return _meshes[key]
 	var scene := load("res://assets/models/%s.glb" % id) as PackedScene
 	if scene == null:
 		return null
@@ -32,7 +34,7 @@ static func mesh(id: String) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = PackedColorArray()
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array()
 	var far_indices := PackedInt32Array()
-	_append(root, Transform3D.IDENTITY, arrays, far_indices)
+	_append(root, Transform3D.IDENTITY, arrays, far_indices, stage)
 	root.free()
 	var result := ArrayMesh.new()
 	var lods := {}
@@ -40,7 +42,7 @@ static func mesh(id: String) -> ArrayMesh:
 		lods[1.25] = far_indices
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
 	result.resource_name = id
-	_meshes[id] = result
+	_meshes[key] = result
 	return result
 
 
@@ -53,9 +55,11 @@ static func material() -> StandardMaterial3D:
 	return finish
 
 
-static func _append(node: Node3D, parent: Transform3D, arrays: Array, far_indices: PackedInt32Array) -> void:
+static func _append(node: Node3D, parent: Transform3D, arrays: Array, far_indices: PackedInt32Array, stage: int) -> void:
 	var pose := parent * node.transform
 	if node is MeshInstance3D and node.mesh != null:
+		if stage < 2 and not node.name.begins_with("foot") and not (stage == 1 and node.name.begins_with("body")):
+			return
 		var normal_basis := pose.basis.inverse().transposed()
 		for i in node.mesh.get_surface_count():
 			var source: Array = node.mesh.surface_get_arrays(i)
@@ -78,4 +82,4 @@ static func _append(node: Node3D, parent: Transform3D, arrays: Array, far_indice
 				far_indices.append_array(arrays[Mesh.ARRAY_INDEX].slice(first))
 	for child in node.get_children():
 		if child is Node3D:
-			_append(child, pose, arrays, far_indices)
+			_append(child, pose, arrays, far_indices, stage)
