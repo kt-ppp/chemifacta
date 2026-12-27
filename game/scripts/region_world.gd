@@ -34,7 +34,8 @@ var _water_level := -1.0
 var _factory_snapshot := ""
 var _forest := PackedByteArray()
 var _woods: Dictionary[Vector2i, Node3D] = {}
-var _banks: Dictionary = {}
+var _channels := PackedByteArray()
+static var _grain: Texture2D
 var _reserved: Dictionary = {}
 var _model_material := Models.material()
 ## PERF4: the terrain's chunk meshes depend only on the height grid, its spacing,
@@ -113,6 +114,21 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 	material.shader = preload("res://assets/shaders/region_ground.gdshader")
 	material.set_shader_parameter("lake_level",lake_level)
 	material.set_shader_parameter("shore",shore_kind(dto))
+	# One seamless octave stack, sampled at several scales by both surfaces.
+	if _grain == null:
+		var noise := FastNoiseLite.new()
+		noise.seed = 3721
+		noise.frequency = 0.068
+		noise.fractal_octaves = 5
+		var tile := noise.get_seamless_image(256, 256)
+		tile.generate_mipmaps()
+		_grain = ImageTexture.create_from_image(tile)
+	material.set_shader_parameter("grain", _grain)
+	material.set_shader_parameter("lightweight", lightweight)
+	material.set_shader_parameter("spacing", spacing)
+	var grid := Image.create_from_data(side, side, false, Image.FORMAT_RF, heights.to_byte_array())
+	material.set_shader_parameter("elevations", ImageTexture.create_from_image(grid))
+	_build_channels()
 	_forest = PackedByteArray()
 	_show_forest(dto)
 	var chunk_size := extent / 8.0
@@ -123,6 +139,8 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 			var instance := MeshInstance3D.new()
 			instance.name = "Terrain_%d_%d" % [x,z]
 			instance.material_override = material
+			# Keep model shadows, avoid terrain self-shadow bands at shallow angles.
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(instance)
 			var meshes: Array[ArrayMesh] = []
 			if cached.is_empty():
@@ -251,41 +269,30 @@ func _build_water() -> void:
 	if water != null:
 		remove_child(water)
 		water.free()
-	var vertices := PackedVector3Array()
-	# Clip every simulation triangle against actual lake elevation; no circular lake proxy.
-	for z in range(side-1):
-		for x in range(side-1):
-			var a := Vector3(x*spacing,heights[z*side+x],z*spacing)
-			var b := Vector3((x+1)*spacing,heights[z*side+x+1],z*spacing)
-			var c := Vector3(x*spacing,heights[(z+1)*side+x],(z+1)*spacing)
-			var d := Vector3((x+1)*spacing,heights[(z+1)*side+x+1],(z+1)*spacing)
-			for triangle in [[a,b,c],[b,d,c]]:
-				var clipped: Array[Vector3] = []
-				for i in range(3):
-					var p: Vector3 = triangle[i]
-					var q: Vector3 = triangle[(i+1)%3]
-					if p.y <= lake_level: clipped.append(p)
-					if (p.y <= lake_level) != (q.y <= lake_level):
-						clipped.append(p.lerp(q,(lake_level-p.y)/(q.y-p.y)))
-				for i in range(1,clipped.size()-1):
-					for p in [clipped[0],clipped[i],clipped[i+1]]:
-						vertices.append(Vector3(p.x,lake_level+0.4,p.z))
+	# One level surface. The shader reads the same public heights as the
+	# ground, so a change in triangle size cannot punch holes in the shallows.
+	var lo := Vector2i(side, side)
+	var hi := Vector2i(-1, -1)
+	for i in heights.size():
+		if heights[i] <= lake_level:
+			@warning_ignore("integer_division")
+			var cell := Vector2i(i % side, i / side)
+			lo = lo.min(cell)
+			hi = hi.max(cell)
 	water = MeshInstance3D.new()
 	water.name = "LakeSurface"
-	if not vertices.is_empty():
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = vertices
-		var normals := PackedVector3Array()
-		normals.resize(vertices.size())
-		normals.fill(Vector3.UP)
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-		water.mesh = mesh
+	if hi.x >= 0:
+		lo = (lo - Vector2i.ONE).max(Vector2i.ZERO)
+		hi = (hi + Vector2i.ONE).min(Vector2i.ONE * (side - 1))
+		var surface := PlaneMesh.new()
+		surface.size = Vector2(hi - lo) * spacing
+		water.mesh = surface
+		var center := Vector2(hi + lo) * spacing * 0.5
+		water.position = Vector3(center.x, lake_level, center.y)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://assets/shaders/region_water.gdshader")
-	mat.set_shader_parameter("sea",bool(data.get("water_body",{}).get("sea",false)))
+	for key in ["grain", "elevations", "spacing", "lake_level", "shore"]:
+		mat.set_shader_parameter(key, material.get_shader_parameter(key))
 	water.material_override = mat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
@@ -304,10 +311,9 @@ func _show_forest(dto: Dictionary) -> void:
 	if shares == _forest or shares.size() != side * side:
 		return
 	_forest = shares
-	var image := Image.create(side-1,side-1,false,Image.FORMAT_R8)
-	for z in range(side-1):
-		for x in range(side-1):
-			image.set_pixel(x,z,Color(shares[z*side+x]/100.0,0,0))
+	var grid := Image.create_from_data(side, side, false, Image.FORMAT_R8, shares)
+	var image := grid.get_region(Rect2i(0, 0, side - 1, side - 1))
+	image.generate_mipmaps()
 	material.set_shader_parameter("forest_mask",ImageTexture.create_from_image(image))
 	material.set_shader_parameter("forest_extent",extent)
 
@@ -319,6 +325,8 @@ func update_public_state(dto: Dictionary) -> void:
 	_show_forest(dto)
 	if not is_equal_approx(_water_level,lake_level):
 		_build_water()
+	else:
+		water.material_override.set_shader_parameter("shore", shore_kind(dto))
 	if _marker_snapshot() != _factory_snapshot:
 		_build_markers()
 		_update_woods()
@@ -346,6 +354,7 @@ func _label(at: Vector3, text: String, tint: Color, offset: Vector2 = Vector2.ZE
 	label.outline_size = 8
 	label.modulate = tint
 	label.no_depth_test = true
+	label.shaded = false
 	label.fixed_size = true
 	label.pixel_size = 0.001
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -378,8 +387,7 @@ func _place(id: String, p: Vector2) -> void:
 	node.mesh = Models.mesh(id)
 	node.material_override = _model_material
 	var size := node.mesh.get_aabb().size
-	# The city's public anchor can also be a river endpoint. The quay
-	# must clear the river ribbon, which lies 1 m above ground.
+	# The city anchor can also be a river endpoint. Keep the masonry plinth.
 	var top := _foundation(p, Vector2(size.x, size.z) * 0.5)
 	node.position = Vector3(p.x, maxf(top, height_at(p.x, p.y, false) + 1.6), p.y)
 	markers.add_child(node)
@@ -404,24 +412,49 @@ func _batch(parent: Node3D, id: String, poses: Array) -> void:
 	parent.add_child(node)
 
 
-## Public river segments indexed by cell, padded for both buildings and trees.
-func _index_bank(a: Vector2, b: Vector2) -> void:
-	var low := Vector2i(((a.min(b) - Vector2.ONE * 34.0) / spacing).floor())
-	var high := Vector2i(((a.max(b) + Vector2.ONE * 34.0) / spacing).floor())
-	for z in range(low.y, high.y + 1):
-		for x in range(low.x, high.x + 1):
-			var cell := Vector2i(x, z)
-			if not _banks.has(cell):
-				_banks[cell] = []
-			_banks[cell].append([a, b])
+## Each public path step is one cardinal grid edge. RGBA records the
+## -X, -Z, +X, +Z arms at each end, including every branch at confluences.
+## Repeated downstream paths are idempotent. The water is shaded directly
+## on the visible terrain triangles, at every LOD.
+func _build_channels() -> void:
+	_channels = PackedByteArray()
+	_channels.resize(side * side * 4)
+	for river in data.rivers:
+		var path: Array = river.path
+		for i in range(1, path.size()):
+			var a := Vector2i((path[i - 1] / spacing).round())
+			var b := Vector2i((path[i] / spacing).round())
+			var arm := 0 if a.x != b.x else 1
+			if a.x < b.x or a.y < b.y:
+				arm += 2
+			_channels[(a.y * side + a.x) * 4 + arm] = 255
+			_channels[(b.y * side + b.x) * 4 + (arm ^ 2)] = 255
+	var image := Image.create_from_data(side, side, false, Image.FORMAT_RGBA8, _channels)
+	material.set_shader_parameter("channels", ImageTexture.create_from_image(image))
+
+
+## Same distance to a straight, junction or rounded bend as in region_ground.
+func _channel_distance(p: Vector2) -> float:
+	var cell := (p / spacing).round()
+	var i := (int(cell.y) * side + int(cell.x)) * 4
+	var neg := Vector2(_channels[i], _channels[i + 1]) / 255.0
+	var pos := Vector2(_channels[i + 2], _channels[i + 3]) / 255.0
+	var q := p - cell * spacing
+	if neg + pos == Vector2.ONE:
+		var r := spacing * 0.39
+		var delta := Vector2.ONE * r - q * (pos - neg)
+		return absf(delta.max(Vector2.ZERO).length() - r)
+	if neg == Vector2.ZERO and pos == Vector2.ZERO:
+		return INF
+	var nearest := q.clamp(-neg * spacing, pos * spacing)
+	return minf(q.distance_to(Vector2(nearest.x, 0)), q.distance_to(Vector2(0, nearest.y)))
 
 
 func _clear(p: Vector2, radius: float) -> bool:
 	if minf(p.x, p.y) < radius or maxf(p.x, p.y) > extent - radius:
 		return false
-	for edge in _banks.get(Vector2i(p / spacing), []):
-		if Geometry2D.get_closest_point_to_segment(p, edge[0], edge[1]).distance_to(p) < 17.0 + radius:
-			return false
+	if _channel_distance(p) < 22.0 + radius:
+		return false
 	for center: Vector2 in _reserved:
 		if center.distance_to(p) < float(_reserved[center]) + radius:
 			return false
@@ -526,7 +559,6 @@ func _build_markers() -> void:
 		markers.remove_child(node)
 		node.free()
 	_woods.clear()
-	_banks.clear()
 	_reserved.clear()
 	for site in data.sites:
 		_reserved[Vector2(site.x_m, site.z_m)] = 60.0
@@ -535,33 +567,9 @@ func _build_markers() -> void:
 	for standing: Dictionary in data.get("standing", []):
 		if Models.STANDING.has(standing.kind):
 			_reserved[Vector2(standing.x_m, standing.z_m)] = 45.0
-	# Rivers use public paths. Width is cartographic, not an inferred discharge.
-	var river_mesh := SurfaceTool.new()
-	river_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var river_vertices := 0
-	for river in data.rivers:
-		var path: Array = river.path
-		for i in range(path.size()-1):
-			var a2: Vector2 = path[i]
-			var b2: Vector2 = path[i+1]
-			if height_at(a2.x,a2.y,false)<=lake_level and height_at(b2.x,b2.y,false)<=lake_level:
-				continue
-			_index_bank(a2, b2)
-			var offset := (b2-a2).orthogonal().normalized() * 17.0
-			var points: Array[Vector3] = []
-			for p in [a2+offset,b2+offset,a2-offset,b2-offset]:
-				points.append(Vector3(p.x,maxf(lake_level,height_at(p.x,p.y,false))+1.0,p.y))
-			for j in [0,1,2,1,3,2]:
-				river_mesh.add_vertex(points[j])
-				river_vertices += 1
-	if river_vertices > 0:
-		river_mesh.generate_normals()
-		var river := MeshInstance3D.new()
-		river.mesh = river_mesh.commit()
-		var mat := _mat(Color("438b99"))
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		river.material_override = mat
-		markers.add_child(river)
+	if not data.cities.is_empty():
+		var city: Dictionary = data.cities[0]
+		material.set_shader_parameter("town", Vector2(city.x_m, city.z_m))
 	_build_intake()
 	for city in data.cities:
 		var center := Vector2(city.x_m, city.z_m)
