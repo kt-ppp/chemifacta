@@ -1,0 +1,13 @@
+# 川へ張り出す杭上の取水小屋。格子の向こうが水側（-Y）。
+inst(timber(cyl(0.65,14,segs=6)),name="piles",at=[(x,y,-4) for x in [-7,0,7] for y in [-8,0,8]])
+deck = stone(box(17,20,1,z0=3))
+well = ink(slab(10,3.5,9,0,-8.6,-4))
+inst(iron(box(0.42,0.65,7.6)),name="screen",at=[(i,-10.4,0.9) for i in range(-4,5)])
+room = plaster(slab(12,9,6,0,3,4))
+entry = timber(slab(3.3,0.5,4,0,7.5,4))
+vent = ink(slab(10,0.4,2.4,0,-1.5,7))
+eaves = timber(slab(15,14,0.6,0,2,10))
+roof = copper(hip(15,14,5,10.6) | move(0,2,0))
+ridge = ochre(slab(6,1.2,0.5,0,2,15.6))
+inst(timber(box(0.45,0.45,6)),name="posts",at=[(x,-4.5,7) for x in [-6,6]])
+inst(ochre(box(0.5,10,1.1)),name="guards",at=[(x,-4,4.55) for x in [-8,8]])
