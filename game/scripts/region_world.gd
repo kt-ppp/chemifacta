@@ -397,6 +397,10 @@ func _label(at: Vector3, text: String, tint: Color, offset: Vector2 = Vector2.ZE
 	label.pixel_size = 0.001
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = at
+	# At regional scale the intake dot may sit directly over the town
+	# and its site. Leave it a line of its own without moving any target.
+	if tint != INTAKE and intake_site.is_finite() and at.distance_to(intake_site) < 1000.0:
+		offset.y += 28.0
 	label.offset = offset * 1.28
 	markers.add_child(label)
 
