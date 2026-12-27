@@ -1,5 +1,5 @@
 # 陶工の家。丸い壁と段を重ねた屋根。
-foot = stone(cyl(7,8,segs=8,z0=-8))
+foot = stone(cyl(9.8,14,segs=8,z0=-14))
 wall = plaster(cyl(6.6,5,segs=8,z0=0))
 eaves = timber(cyl(7.8,0.6,segs=8,z0=5))
 roof = ochre(cone(7.8,3,3.6,segs=8,z0=5.6))

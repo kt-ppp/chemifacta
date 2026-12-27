@@ -1,5 +1,6 @@
 extends Node3D
 ## Presentation only. Never generates/changes authoritative terrain or inventory.
+const Models = preload("res://scripts/model_library.gd")
 const Rig = preload("res://scripts/region_camera.gd")
 const Bar = preload("res://scripts/sandbox_bar.gd")
 const FONT = preload("res://assets/fonts/NotoSansJP.ttf")
@@ -13,6 +14,8 @@ var markers: Node3D
 ## FIX14: the colour and the drawn point of the town intake's mark.
 const INTAKE := Color("5AA8E6")
 var intake_site := Vector3.INF
+var _intake_line: MeshInstance3D
+var _intake_hut := Vector3.INF
 var water: MeshInstance3D
 var low_quality := true
 var lake_level := 320.0
@@ -30,6 +33,10 @@ var _last_distance := -1.0
 var _water_level := -1.0
 var _factory_snapshot := ""
 var _forest := PackedByteArray()
+var _woods: Dictionary[Vector2i, Node3D] = {}
+var _banks: Dictionary = {}
+var _reserved: Dictionary = {}
+var _model_material := Models.material()
 ## PERF4: the terrain's chunk meshes depend only on the height grid, its spacing,
 ## extent and lake level, and the quality (segments); they are kept by those (the
 ## grid itself is compared, the hash only finds the entry) and reused when the
@@ -227,6 +234,8 @@ func update_lod() -> void:
 		if lod != chunk.lod:
 			chunk.node.mesh = chunk.meshes[lod]
 			chunk.lod = lod
+	_update_woods()
+	_update_intake_line()
 	_last_camera = camera.position
 	_last_distance = camera.distance
 
@@ -312,6 +321,7 @@ func update_public_state(dto: Dictionary) -> void:
 		_build_water()
 	if _marker_snapshot() != _factory_snapshot:
 		_build_markers()
+		_update_woods()
 
 func _mat(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -343,11 +353,185 @@ func _label(at: Vector3, text: String, tint: Color, offset: Vector2 = Vector2.ZE
 	label.offset = offset
 	markers.add_child(label)
 
+## Match the near terrain triangles, including their diagonal. height_at()
+## alone is bilinear, and can leave objects in mid-air between grid points.
+func _surface_y(p: Vector2) -> float:
+	var step := extent / (160.0 if low_quality else 320.0)
+	var origin := (p / step).floor() * step
+	var f := (p - origin) / step
+	var left := height_at(origin.x, origin.y + step)
+	var right := height_at(origin.x + step, origin.y)
+	if f.x + f.y <= 1.0:
+		return height_at(origin.x, origin.y) * (1.0 - f.x - f.y) + f.x * right + f.y * left
+	return height_at(origin.x + step, origin.y + step) * (f.x + f.y - 1.0) + (1.0 - f.x) * left + (1.0 - f.y) * right
+
+
+func _foundation(p: Vector2, half_size: Vector2) -> float:
+	var high := _surface_y(p)
+	for corner in [Vector2.ONE, Vector2(-1, 1), Vector2(1, -1), -Vector2.ONE]:
+		high = maxf(high, _surface_y(p + corner * half_size))
+	return high + 0.35
+
+
+func _place(id: String, p: Vector2) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = Models.mesh(id)
+	node.material_override = _model_material
+	var size := node.mesh.get_aabb().size
+	# The city's public anchor can also be a river endpoint. The quay
+	# must clear the river ribbon, which lies 1 m above ground.
+	var top := _foundation(p, Vector2(size.x, size.z) * 0.5)
+	node.position = Vector3(p.x, maxf(top, height_at(p.x, p.y, false) + 1.6), p.y)
+	markers.add_child(node)
+
+
+func _batch(parent: Node3D, id: String, poses: Array) -> void:
+	if poses.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = Models.mesh(id)
+	mm.instance_count = poses.size()
+	for i in poses.size():
+		var pose: Transform3D = poses[i]
+		mm.set_instance_transform(i, pose)
+		var tone := 0.66 + 0.34 * fposmod(pose.origin.x, 7.0) / 7.0
+		mm.set_instance_color(i, Color(tone, tone, tone))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = _model_material
+	parent.add_child(node)
+
+
+## Public river segments indexed by cell, padded for both buildings and trees.
+func _index_bank(a: Vector2, b: Vector2) -> void:
+	var low := Vector2i(((a.min(b) - Vector2.ONE * 34.0) / spacing).floor())
+	var high := Vector2i(((a.max(b) + Vector2.ONE * 34.0) / spacing).floor())
+	for z in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var cell := Vector2i(x, z)
+			if not _banks.has(cell):
+				_banks[cell] = []
+			_banks[cell].append([a, b])
+
+
+func _clear(p: Vector2, radius: float) -> bool:
+	if minf(p.x, p.y) < radius or maxf(p.x, p.y) > extent - radius:
+		return false
+	for edge in _banks.get(Vector2i(p / spacing), []):
+		if Geometry2D.get_closest_point_to_segment(p, edge[0], edge[1]).distance_to(p) < 17.0 + radius:
+			return false
+	for center: Vector2 in _reserved:
+		if center.distance_to(p) < float(_reserved[center]) + radius:
+			return false
+	return true
+
+
+## Four streets enter the central square. Leave small breaks between blocks.
+func _town(center: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([data.seed, center])
+	var lots := [[], [], []]
+	for ring in range(8):
+		var r := 82.0 + 25.0 * ring
+		var count := floori(TAU * r / 25.0)
+		for i in count:
+			var angle := TAU * (i + 0.38 * (ring % 2)) / count
+			var direction := Vector2.from_angle(angle)
+			var p := center + direction * (r + rng.randf_range(-0.9, 0.9))
+			var kind := rng.randi_range(0, 2)
+			var scale := rng.randf_range(0.91, 1.02)
+			var height := rng.randf_range(0.88, 1.24)
+			if minf(absf(p.x - center.x), absf(p.y - center.y)) < 18.0 or rng.randf() < 0.075:
+				continue
+			if (low_quality and ring >= 5) or not _clear(p, 13.0):
+				continue
+			var y := _surface_y(p)
+			if y < lake_level + 2.0:
+				continue
+			var basis := Basis(Vector3.UP, -angle - PI / 2).scaled(Vector3(scale, height, scale))
+			var top := _foundation(p, Vector2.ONE * 14.0)
+			lots[kind].append(Transform3D(basis, Vector3(p.x, top, p.y)))
+	for i in lots.size():
+		_batch(markers, Models.HOUSES[i], lots[i])
+
+
+## The distant forest is already in the ground shader. Keep only nearby
+## cells, with a seed per cell so panning cannot change existing trees.
+func _update_woods() -> void:
+	var wanted := {}
+	if not _forest.is_empty() and camera.distance < (1000.0 if low_quality else 1800.0):
+		var center := Vector2i(Vector2(camera.focus.x, camera.focus.z) / spacing)
+		var reach := 1 if low_quality else 2
+		for z in range(maxi(0, center.y - reach), mini(side - 1, center.y + reach + 1)):
+			for x in range(maxi(0, center.x - reach), mini(side - 1, center.x + reach + 1)):
+				var share := _forest[z * side + x]
+				if share > 0:
+					wanted[Vector2i(x, z)] = share
+	for cell: Vector2i in _woods.keys():
+		if not wanted.has(cell):
+			_woods[cell].free()
+			_woods.erase(cell)
+	for cell: Vector2i in wanted:
+		if not _woods.has(cell):
+			_grove(cell, wanted[cell])
+		# Keep the close canopy and its shadows. Thin distant groves into
+		# the existing forest mask without moving the remaining trees.
+		var middle := (Vector2(cell) + Vector2.ONE * 0.5) * spacing
+		var distance := camera.position.distance_to(Vector3(middle.x, _surface_y(middle), middle.y))
+		var fraction := lerpf(1.0, 0.2, smoothstep(250.0, 640.0, distance))
+		for node: MultiMeshInstance3D in _woods[cell].get_children():
+			node.multimesh.visible_instance_count = roundi(node.multimesh.instance_count * fraction)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if distance < 420.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _grove(cell: Vector2i, share: int) -> void:
+	var group := Node3D.new()
+	markers.add_child(group)
+	_woods[cell] = group
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([data.seed, cell])
+	var trees := [[], []]
+	# Jittered plots keep trunks apart even across a cell boundary.
+	var plots := maxi(1, roundi(spacing / 16.0))
+	var density := share / (190.0 if low_quality else 95.0)
+	for i in plots * plots:
+		var jitter := Vector2(rng.randf(), rng.randf()) * 0.4 + Vector2.ONE * 0.3
+		var plot := Vector2(i % plots, floori(float(i) / plots))
+		var p := (Vector2(cell) + (plot + jitter) / plots) * spacing
+		var size := rng.randf_range(0.65, 1.33)
+		var yaw := rng.randf_range(-PI, PI)
+		var kind := int(rng.randf() + 0.42 * detail.get_noise_2d(p.x, p.y) > 0.56)
+		if rng.randf() >= density or not _clear(p, 10.0):
+			continue
+		var y := _surface_y(p)
+		if y < lake_level + 3.0:
+			continue
+		var pose := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), Vector3(p.x, y, p.y))
+		trees[kind].append(pose)
+	for i in trees.size():
+		# A deterministic shuffle lets a prefix cover the whole cell.
+		for j in range(trees[i].size() - 1, 0, -1):
+			var k := rng.randi_range(0, j)
+			var swap: Transform3D = trees[i][j]
+			trees[i][j] = trees[i][k]
+			trees[i][k] = swap
+		_batch(group, Models.TREES[i], trees[i])
+
+
 func _build_markers() -> void:
 	_factory_snapshot = _marker_snapshot()
 	for node in markers.get_children():
 		markers.remove_child(node)
 		node.free()
+	_woods.clear()
+	_banks.clear()
+	_reserved.clear()
+	for site in data.sites:
+		_reserved[Vector2(site.x_m, site.z_m)] = 60.0
+	for factory in data.get("regional_factories", []):
+		_reserved[Vector2(factory.x_m, factory.z_m)] = 60.0
 	# Rivers use public paths. Width is cartographic, not an inferred discharge.
 	var river_mesh := SurfaceTool.new()
 	river_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -359,6 +543,7 @@ func _build_markers() -> void:
 			var b2: Vector2 = path[i+1]
 			if height_at(a2.x,a2.y,false)<=lake_level and height_at(b2.x,b2.y,false)<=lake_level:
 				continue
+			_index_bank(a2, b2)
 			var offset := (b2-a2).orthogonal().normalized() * 17.0
 			var points: Array[Vector3] = []
 			for p in [a2+offset,b2+offset,a2-offset,b2-offset]:
@@ -375,32 +560,20 @@ func _build_markers() -> void:
 		river.material_override = mat
 		markers.add_child(river)
 	_build_intake()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8191
 	for city in data.cities:
-		var center := Vector2(city.x_m,city.z_m)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		var building := BoxMesh.new()
-		building.size = Vector3.ONE
-		mm.mesh = building
-		mm.instance_count = 240 if not low_quality else 120
-		var instance := MultiMeshInstance3D.new()
-		instance.multimesh = mm
-		instance.material_override = _mat(Color("9c8870"))
-		markers.add_child(instance)
-		for i in range(mm.instance_count):
-			var p := center + Vector2(rng.randf_range(-480,480),rng.randf_range(-480,480))
-			var h := rng.randf_range(6,24)
-			var scale := Vector3(rng.randf_range(10,30),h,rng.randf_range(12,32))
-			mm.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),Vector3(p.x,height_at(p.x,p.y)+h*0.5,p.y)))
+		var center := Vector2(city.x_m, city.z_m)
+		_town(center)
+		_reserved[center] = 280.0
 		_label(Vector3(center.x,height_at(center.x,center.y)+70,center.y),tr("region_world.build_markers.label") % [RegionWorkspace.city_name(), Bar.grouped(str(int(city.population)))],Color("f0d19c"),Vector2(0,24))
 	for site in data.sites:
 		if _regional_factory_at(Vector2(float(site.x_m), float(site.z_m))): continue
 		if int(site.id)==2 and data.facility_marker.is_finite():
 			continue # The pilot site's model/label is the M8/M9 facility below.
 		var at := Vector3(site.x_m,height_at(site.x_m,site.z_m),site.z_m)
-		_box(at+Vector3.UP*10,Vector3(38,20,28),Color("a6ae9c"))
+		if Models.SITES.has(site.kind):
+			_place(Models.SITES[site.kind], Vector2(at.x, at.z))
+		else:
+			_box(at+Vector3.UP*10,Vector3(38,20,28),Color("a6ae9c"))
 		_label(at+Vector3.UP*60,str(SITE_NAMES.get(site.kind,tr("region_world.build_markers.label_2"))),Color("a4d5cd"))
 	for facility in data.facilities:
 		if _regional_factory_at(Vector2(float(facility.x_m), float(facility.z_m))): continue
@@ -411,11 +584,12 @@ func _build_markers() -> void:
 		_label(at+Vector3.UP*30,tr("region_world.build_markers.label_3") % facility.id,Color("a4d5cd"))
 	for factory: Dictionary in data.get("regional_factories", []):
 		var at := Vector3(float(factory.x_m), height_at(float(factory.x_m), float(factory.z_m)), float(factory.z_m))
-		_box(at+Vector3.UP*4, Vector3(120, 8, 100), Color("474337"))
-		_box(at+Vector3.UP*20, Vector3(50, 40, 32), Color("859996"))
-		_box(at+Vector3(35, 30, 0), Vector3(12, 60, 12), Color("9a775b"))
 		# CH1c-2: a lead-chamber works reads 「鉛室法」.
 		var code: Variant = factory.get("method_code", factory.get("method"))
+		if not Models.FACTORIES.has(code):
+			_label(at + Vector3.UP * 80, SITE_NAMES.IndustrialPlant, Color("63e2cc"))
+			continue
+		_place(Models.FACTORIES[code], Vector2(at.x, at.z))
 		var method_label := tr("RUST_INDUSTRY_ROUTE_SALTWORKS") if code == "saltworks" else (tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER") if code == "lead_chamber" else (tr("region_world.build_markers.label_5") if code in ["solvay", "ammonia"] else tr("region_world.build_markers.label_6")))
 		_label(at+Vector3.UP*80, tr("region_world.build_markers.label_4") + method_label, Color("63e2cc"))
 	_build_great_work()
@@ -425,25 +599,14 @@ func _build_markers() -> void:
 		site_position = Vector3.INF
 		return
 	site_position = Vector3(p.x,height_at(p.x,p.y),p.y)
-	_box(site_position+Vector3(0,1,0),Vector3(210,2,300),Color("474337"))
-	_box(site_position+Vector3(25,12,0),Vector3(36,24,22),Color("9a775b"))
-	_box(site_position+Vector3(-20,3,40),Vector3(46,6,28),Color("9aa3a2"))
-	for dx in [-45,0,45]:
-		var tank := MeshInstance3D.new()
-		var cylinder := CylinderMesh.new()
-		cylinder.top_radius = 10
-		cylinder.bottom_radius = 10
-		cylinder.height = 18
-		tank.mesh = cylinder
-		tank.position = site_position+Vector3(dx,10,-60)
-		tank.material_override = _mat(Color("748d8e"))
-		markers.add_child(tank)
+	_place("pilot", p)
 	_label(site_position+Vector3.UP*45,tr("region_world.build_markers.label_7"),Color("63e2cc"),Vector2(0,24))
 
 ## FIX14: the town's water intake: a blue dot beside the river with a short
 ## line to it.
 func _build_intake() -> void:
 	intake_site = Vector3.INF
+	_intake_line = null
 	var intake: Dictionary = data.get("intake", {})
 	if intake.is_empty():
 		return
@@ -453,7 +616,16 @@ func _build_intake() -> void:
 	if not data.cities.is_empty() and side.dot(Vector2(float(data.cities[0].x_m), float(data.cities[0].z_m)) - at) < 0.0:
 		side = -side
 	var beside := at + side * 260.0
-	var river := Vector3(at.x, maxf(lake_level, height_at(at.x, at.y)) + 8.0, at.y)
+	var bank := at + side * 10.0
+	var hut := MeshInstance3D.new()
+	hut.mesh = Models.mesh("intake")
+	hut.material_override = _model_material
+	hut.position = Vector3(bank.x, maxf(lake_level, _surface_y(bank)), bank.y)
+	hut.rotation.y = atan2(-side.x, -side.y)
+	markers.add_child(hut)
+	_reserved[bank] = 16.0
+	_intake_hut = hut.position + Vector3.UP * 8.0
+	var river := hut.position + Vector3(side.x * 10.0, 5.0, side.y * 10.0)
 	var dot := Vector3(beside.x, maxf(lake_level, height_at(beside.x, beside.y)) + 30.0, beside.y)
 	var line := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -464,18 +636,27 @@ func _build_intake() -> void:
 	line.material_override = material_line
 	line.transform = Transform3D(Basis.looking_at(dot - river, Vector3.UP), (river + dot) * 0.5)
 	line.name = "TownIntakeLine"
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_intake_line = line
+	_update_intake_line()
 	markers.add_child(line)
 	_label(dot, "●", INTAKE)
 	(markers.get_child(markers.get_child_count() - 1) as Label3D).font_size = 18
 	intake_site = dot
 
 
-## The intake under a click: on its dot or on the river end of its line.
+func _update_intake_line() -> void:
+	if _intake_line != null:
+		var width := clampf(camera.distance / 11500.0, 0.035, 1.0)
+		_intake_line.scale = Vector3(width, width, 1.0)
+
+
+## Both original click targets and the intake structure itself.
 func intake_hit(position: Vector2) -> bool:
 	if not intake_site.is_finite():
 		return false
 	var at: Vector2 = data.intake.position
-	for point: Vector3 in [intake_site, Vector3(at.x, height_at(at.x, at.y), at.y)]:
+	for point: Vector3 in [intake_site, _intake_hut, Vector3(at.x, height_at(at.x, at.y), at.y)]:
 		if not camera.is_position_behind(point) and camera.unproject_position(point).distance_to(position) < 12.0:
 			return true
 	return false
@@ -483,7 +664,11 @@ func intake_hit(position: Vector2) -> bool:
 
 ## What the markers were built from.
 func _marker_snapshot() -> String:
-	return JSON.stringify([data.get("regional_factories", []), _great_work(), str(data.get("intake", {}))])
+	# Daily stocks and operating figures do not change the models.
+	var places := []
+	for factory: Dictionary in data.get("regional_factories", []):
+		places.append([factory.x_m, factory.z_m, factory.get("method_code", factory.get("method"))])
+	return JSON.stringify([places, data.sites, data.facilities, _great_work(), str(data.get("intake", {}))])
 
 
 ## PH1d: the building of the chosen great work when it stands in this region:
@@ -513,6 +698,7 @@ func _build_great_work() -> void:
 		if at.x > 150 and at.y > 150 and at.x < extent - 150 and at.y < extent - 150 and height_at(at.x, at.y, false) > lake_level + 1.0:
 			place = at
 			break
+	_reserved[place] = 160.0
 	var base := Vector3(place.x, height_at(place.x, place.y), place.y)
 	var stage := int(work.stage)
 	var top := 0.0
