@@ -3439,6 +3439,20 @@ impl World {
     /// ECON5: sell it (paid on arrival); the freight to the city is booked
     /// out of the receipt. The days on the road are not counted
     /// [simplification, as pig iron].
+    /// The merchant's price of wood and the cart freight from `at` to the
+    /// city, silver per kg (None: no road): wood cut where the freight eats
+    /// the price is not bought. The tutorial's logging camp asks this.
+    pub fn wood_price_and_freight(
+        &self,
+        number: RegionNumber,
+        at: Position,
+    ) -> Result<(f64, Option<f64>)> {
+        let state = self.region(number)?;
+        let price = self.economy.raw_terms_in(number, "wood")?.price_per_kg;
+        let mut road = state.industry.haul(&state.region)?;
+        let city = road.at(None);
+        Ok((price, road.per_kg(&state.region, at, city)?))
+    }
     pub fn sell_raw(&mut self, number: RegionNumber, source: &RawSource) -> Result<RawSaleQuote> {
         self.with_region(number, |region, industry, economy| {
             let quote = raw_quote(region, industry, economy, number, source)?;

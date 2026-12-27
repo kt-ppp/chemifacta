@@ -2075,6 +2075,27 @@ impl EconomySession {
         })())
     }
 
+    /// The merchant's price of wood and the freight to the city from a point,
+    /// silver per kg (`freight_per_kg` null: no road). Read only.
+    #[func]
+    fn wood_sale_from_in(
+        &self,
+        world: Gd<WorldSession>,
+        region: i64,
+        x_m: i64,
+        z_m: i64,
+    ) -> VarDictionary {
+        works_response((|| {
+            let n = region_arg(region)?;
+            let at = position_arg(x_m, z_m)?;
+            let planet = self.assembled(&world)?;
+            let (price, freight) = planet
+                .wood_price_and_freight(n, at)
+                .map_err(works_refusal)?;
+            Ok(json!({"ok": true, "price_per_kg": price, "freight_per_kg": freight}))
+        })())
+    }
+
     /// ECON5: sell it to the city's merchant (paid on arrival).
     #[func]
     fn sell_raw_in(

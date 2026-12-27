@@ -1757,9 +1757,29 @@ func sell_raw(source: String, good_name: String) -> Dictionary:
 	var quote: Dictionary = SandboxWorkspace.session.call("quote_raw_in", RegionWorkspace.session, shown_region(), source)
 	if not quote.get("ok", false):
 		status.text = WorksPanel.error_text(quote)
+		raw_sale_refused(status.text)
 		return quote
 	raw_sale_dialog(source, good_name, quote)
 	return quote
+
+
+## Why the merchant does not buy, in a window: the status line is at the end
+## of a long column, out of view when the button is pressed.
+func raw_sale_refused(reason: String) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.name = "RawSaleRefused"
+	dialog.title = tr("regional_inventory.raw_sale.button")
+	dialog.max_size = Vector2i(760, 480)
+	var label := View.label(reason, "", true)
+	label.name = "RawSaleRefusedText"
+	label.custom_minimum_size.x = 480
+	dialog.add_child(label)
+	dialog.get_ok_button().text = tr("regional_inventory.sell_export.button")
+	View.style_dialog(dialog, preload("res://themes/instrument.tres"))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(520, 140))
 
 
 func raw_sale_dialog(source: String, good_name: String, quote: Dictionary) -> ConfirmationDialog:

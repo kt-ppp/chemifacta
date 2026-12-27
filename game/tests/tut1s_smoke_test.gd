@@ -14,6 +14,8 @@ var failed := false
 var screenshot_dir := ""
 ## A point of the start region with forest (the logging camp of step 7).
 const FOREST_POINT := Vector2(20000, 29000)
+## A forest whose freight to the city is over the price of its wood.
+const FAR_FOREST_POINT := Vector2(33500, 19500)
 const FIRST_IDS := ["first_camera", "first_lab", "first_experiment", "first_records", "first_split",
 	"first_survey", "first_build", "first_warehouse", "first_ledger", "first_orders", "first_planet"]
 const SCREEN_IDS := ["region", "region_map", "lab_bench", "notebook", "research_jobs", "location",
@@ -444,6 +446,10 @@ func _build_step() -> void:
 	_framed("MapMode_resources", false, "to the resources mode")
 	await _press("MapMode_resources")
 	_bubble_step("first_build", 0, "RegionMap", "pick a forest point")
+	# A forest so far that the merchant would not buy its wood does not go on.
+	current_scene.select_position(FAR_FOREST_POINT)
+	await _frames(20)
+	_at("first_build", 0, "a far forest is not the point")
 	current_scene.select_position(FOREST_POINT)
 	await _frames(20)
 	_bubble_step("first_build", 1, "WorksKind", "choose the logging camp")
@@ -467,6 +473,7 @@ func _build_step() -> void:
 	check(sandbox.state().funds == funds - 5000, "a logging camp of 5,000 from the starting funds")
 
 	_at("first_warehouse", 0, "warehouse")
+	await _far_camp()
 	check(_overlay().task_card.visible, "the warehouse card")
 	await _wait_task(0, "a day passes")
 	for _day in range(5):
@@ -495,6 +502,34 @@ func _build_step() -> void:
 			await _frames(10)
 	check(sandbox.state().funds > before, "the wood is paid for")
 	check(tutorial.done.has("first_warehouse"), "selling the wood finishes it")
+
+
+## A player whose only camp is in a far forest: 「売る」 says why in a window,
+## and the tutorial goes back to building a camp near the city.
+func _far_camp() -> void:
+	var world: Object = root.get_node("RegionWorkspace").session
+	var answer: Dictionary = sandbox.session.call("wood_sale_from_in", world, 1, int(FAR_FOREST_POINT.x), int(FAR_FOREST_POINT.y))
+	check(answer.get("ok", false) and float(answer.get("freight_per_kg", 0.0)) > float(answer.get("price_per_kg", 1.0)), "the far wood is not bought: " + str(answer))
+	check(tutorial._camp_that_sells(), "the camp near the city sells")
+	var inventory := _find("RegionalInventory")
+	inventory.raw_sale_refused(tr("works.error.raw_freight"))
+	await _frames()
+	var refused := _find("RawSaleRefused", root) as AcceptDialog
+	check(refused != null and refused.visible and (_find("RawSaleRefusedText", refused) as Label).text == tr("works.error.raw_freight"), "why the merchant refuses is in a window")
+	await _capture("raw-sale-refused.png")
+	refused.confirmed.emit()
+	await _frames()
+	# No camp that sells: the tutorial goes back to building one.
+	var kept: Dictionary = tutorial._wood_sales.duplicate(true)
+	for key: String in tutorial._wood_sales:
+		tutorial._wood_sales[key] = {"ok": true, "price_per_kg": 0.1, "freight_per_kg": 0.2}
+	await _frames(20)
+	_at("first_build", 0, "back to building a camp whose wood sells")
+	check(not tutorial.done.has("first_build"), "building is open again")
+	tutorial._wood_sales = kept
+	tutorial.done["first_build"] = true
+	await _frames(20)
+	_at("first_warehouse", 0, "a camp that sells: the warehouse again")
 
 
 func _last_steps() -> void:

@@ -71,6 +71,10 @@ var _reports_before := 0
 var _works_before := 0
 var _day_before := 0
 var _wood_sold_before := 0.0
+## What the merchant pays for wood from the points asked about today.
+var _wood_sales: Dictionary = {}
+var _wood_day := -1
+var _wood_session: Object
 var _frame := 0
 var _seen_scene: Node
 var _session: Object
@@ -448,6 +452,10 @@ func _choose(scene: Node, look: bool) -> void:
 	if not enabled:
 		return
 	var first := next_first()
+	# Nothing to sell the merchant would buy: back to building the camp.
+	if first == "first_warehouse" and look and done.has("first_build") and not _camp_that_sells():
+		done.erase("first_build")
+		first = "first_build"
 	if not first.is_empty():
 		if active_id != first:
 			start(first, false)
@@ -680,7 +688,39 @@ func _forest_selected() -> bool:
 	var at: Vector2 = region.selected
 	var site: Dictionary = _sandbox().session.call("works_site_in", region.session, region.region,
 		roundi(at.x), roundi(at.y))
-	return bool(site.get("ok", false)) and bool(site.get("forest", false))
+	return bool(site.get("ok", false)) and bool(site.get("forest", false)) and _wood_sells_from(at, 0.9)
+
+
+## The city's merchant buys wood cut at `at`: the freight is under `part` of
+## the price. Asked once a day for each point (it finds the road).
+func _wood_sells_from(at: Vector2, part: float) -> bool:
+	var region := _region()
+	if region == null:
+		return false
+	if _wood_day != _day() or _wood_session != region.session:
+		_wood_day = _day()
+		_wood_session = region.session
+		_wood_sales.clear()
+	var key := "%d/%d/%d" % [int(region.region), roundi(at.x), roundi(at.y)]
+	if not _wood_sales.has(key):
+		_wood_sales[key] = _sandbox().session.call("wood_sale_from_in", region.session, region.region, roundi(at.x), roundi(at.y))
+	var sale: Dictionary = _wood_sales[key]
+	var freight: Variant = sale.get("freight_per_kg")
+	return bool(sale.get("ok", false)) and freight != null and float(freight) < float(sale.price_per_kg) * part
+
+
+## A logging camp whose wood the merchant buys. Without one (a camp in a far
+## forest, or a new game) 「木材を売る」 cannot be done.
+func _camp_that_sells() -> bool:
+	var region := _region()
+	if region == null:
+		return true
+	var read: Dictionary = _sandbox().session.call("works_in", region.session, region.region)
+	if not bool(read.get("ok", true)):
+		return true
+	return (read.get("works", []) as Array).any(func(works: Dictionary):
+		return str(works.get("kind", "")) == "logging_camp" \
+			and _wood_sells_from(Vector2(float(works.x_m), float(works.z_m)), 1.0))
 
 
 func _logging_camps() -> int:
