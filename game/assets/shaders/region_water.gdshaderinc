@@ -17,10 +17,12 @@ float bank_height(vec2 p) {
 	return mix(mix(a,b,f.x), mix(c,d,f.x), f.y) - lake_level;
 }
 
-vec3 water_color(vec2 p, float bank, bool sea) {
-	float n = texture(grain, p / 1840.0).r - 0.5;
+vec3 water_color(vec2 p, float bank, bool sea, float pixel) {
+	// Explicit mip levels also work inside the shore branch on land.
+	float lod = log2(max(pixel,0.01) * 256.0);
+	float n = textureLod(grain, p / 1840.0, lod - 10.85).r - 0.5;
 	vec2 ripples = vec2(dot(p, vec2(0.8,0.6)), dot(p, vec2(-0.6,0.8)));
-	float wave = texture(grain, ripples / vec2(132.0,26.0)).r - 0.5;
+	float wave = textureLod(grain, ripples / vec2(132.0,26.0), lod - 4.7).r - 0.5;
 	float depth = smoothstep(0.0, sea ? 18.0 : 0.43, -bank * (1.0 + n));
 	vec3 deep = sea ? vec3(0.055,0.20,0.34) : vec3(0.045,0.255,0.31);
 	vec3 shallows = sea ? vec3(0.19,0.48,0.53) : vec3(0.18,0.50,0.48);

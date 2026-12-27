@@ -17,6 +17,7 @@ var intake_site := Vector3.INF
 var _intake_line: MeshInstance3D
 var _intake_hut := Vector3.INF
 var water: MeshInstance3D
+var _margin: MeshInstance3D
 var low_quality := true
 var lake_level := 320.0
 var extent := 40000.0
@@ -38,6 +39,7 @@ var _channels := PackedByteArray()
 static var _grain: Texture2D
 var _reserved: Dictionary = {}
 var _model_material := Models.material()
+var _label_font := FontVariation.new()
 ## PERF4: the terrain's chunk meshes depend only on the height grid, its spacing,
 ## extent and lake level, and the quality (segments); they are kept by those (the
 ## grid itself is compared, the hash only finds the entry) and reused when the
@@ -50,6 +52,8 @@ func _exit_tree() -> void:
 	preload("res://scripts/material_keeper.gd").keep("region", self)
 
 func _ready() -> void:
+	_label_font.base_font = FONT
+	_label_font.variation_embolden = 0.65
 	detail.seed = 104729
 	detail.frequency = 0.003
 	detail.fractal_octaves = 3
@@ -68,7 +72,7 @@ func _environment() -> void:
 	atmosphere.sky_top_color = Color("3d709d")
 	atmosphere.sky_horizon_color = Color("b6c8cf")
 	atmosphere.ground_horizon_color = Color("b6c8cf")
-	atmosphere.ground_bottom_color = Color("65533c")
+	atmosphere.ground_bottom_color = Color("516875")
 	atmosphere.sky_energy_multiplier = 0.65
 	sky.sky_material = atmosphere
 	environment.sky = sky
@@ -126,6 +130,7 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 	material.set_shader_parameter("grain", _grain)
 	material.set_shader_parameter("lightweight", lightweight)
 	material.set_shader_parameter("spacing", spacing)
+	material.set_shader_parameter("forest_extent", extent)
 	var grid := Image.create_from_data(side, side, false, Image.FORMAT_RF, heights.to_byte_array())
 	material.set_shader_parameter("elevations", ImageTexture.create_from_image(grid))
 	_build_channels()
@@ -156,6 +161,7 @@ func build(dto: Dictionary, lightweight: bool = true) -> void:
 		metrics.mesh_cpu_bytes = cached.bytes
 	metrics.mesh_generation_ms = (Time.get_ticks_usec()-started)/1000.0
 	_build_water()
+	_build_margin()
 	_build_markers()
 	camera.extent_m = extent
 	camera.ground_height = height_at
@@ -211,7 +217,18 @@ func _chunk_mesh(origin: Vector2, width: float, segments: int) -> ArrayMesh:
 		for x in range(segments+1):
 			var p := origin + Vector2(x,z) * step
 			vertices.append(Vector3(p.x,height_at(p.x,p.y),p.y))
-			normals.append(Vector3(height_at(p.x-8,p.y)-height_at(p.x+8,p.y),16,height_at(p.x,p.y-8)-height_at(p.x,p.y+8)).normalized())
+	# Derive the slope from neighbouring vertices. Only the outermost row
+	# of each chunk needs samples outside its own array.
+	var stride := segments + 1
+	for z in stride:
+		for x in stride:
+			var i := z * stride + x
+			var p := vertices[i]
+			var west := vertices[i-1].y if x > 0 else height_at(p.x-step, p.z)
+			var east := vertices[i+1].y if x < segments else height_at(p.x+step, p.z)
+			var north := vertices[i-stride].y if z > 0 else height_at(p.x, p.z-step)
+			var south := vertices[i+stride].y if z < segments else height_at(p.x, p.z+step)
+			normals.append(Vector3(west-east, 2.0*step, north-south).normalized())
 	for z in range(segments):
 		for x in range(segments):
 			var i := z*(segments+1)+x
@@ -227,8 +244,11 @@ func _chunk_mesh(origin: Vector2, width: float, segments: int) -> ArrayMesh:
 		var a := edge[j]
 		var b := edge[(j+1)%edge.size()]
 		var v := vertices.size()
-		vertices.append(vertices[a]-Vector3.UP*80)
-		vertices.append(vertices[b]-Vector3.UP*80)
+		for start in [a, b]:
+			var p := vertices[start]
+			var outside := minf(p.x, p.z) <= 0 or maxf(p.x, p.z) >= extent
+			p.y = -110.0 if outside else p.y - 80.0
+			vertices.append(p)
 		normals.append(normals[a])
 		normals.append(normals[b])
 		indices.append_array(PackedInt32Array([a,v,b,b,v,v+1]))
@@ -264,6 +284,24 @@ func _process(_delta: float) -> void:
 		# Same near clarity / distant blue atmosphere as M8.1, scaled to region.
 		environment.fog_depth_begin = maxf(2500,camera.distance*0.6)
 		environment.fog_depth_end = maxf(22000,camera.distance*2.8)
+
+## A non-interactive backing sheet beneath the relief, visible beyond its edges.
+func _build_margin() -> void:
+	if _margin == null:
+		_margin = MeshInstance3D.new()
+		_margin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_margin)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * (extent + 200000.0)
+	_margin.mesh = plane
+	_margin.position = Vector3(extent * 0.5, -100.0, extent * 0.5)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/shaders/region_margin.gdshader")
+	mat.set_shader_parameter("grain", _grain)
+	mat.set_shader_parameter("extent", extent)
+	mat.render_priority = 1
+	_margin.material_override = mat
+
 
 func _build_water() -> void:
 	if water != null:
@@ -315,7 +353,6 @@ func _show_forest(dto: Dictionary) -> void:
 	var image := grid.get_region(Rect2i(0, 0, side - 1, side - 1))
 	image.generate_mipmaps()
 	material.set_shader_parameter("forest_mask",ImageTexture.create_from_image(image))
-	material.set_shader_parameter("forest_extent",extent)
 
 func update_public_state(dto: Dictionary) -> void:
 	data = dto
@@ -349,17 +386,18 @@ func _box(at: Vector3, size: Vector3, color: Color) -> void:
 func _label(at: Vector3, text: String, tint: Color, offset: Vector2 = Vector2.ZERO) -> void:
 	var label := Label3D.new()
 	label.text = text
-	label.font = FONT
-	label.font_size = 26
-	label.outline_size = 8
-	label.modulate = tint
+	label.font = _label_font
+	label.font_size = 27
+	label.outline_size = 7
+	label.outline_modulate = Color("14242d")
+	label.modulate = tint if tint == INTAKE else tint.lightened(0.28)
 	label.no_depth_test = true
 	label.shaded = false
 	label.fixed_size = true
 	label.pixel_size = 0.001
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = at
-	label.offset = offset
+	label.offset = offset * 1.28
 	markers.add_child(label)
 
 ## Match the near terrain triangles, including their diagonal. height_at()
@@ -441,7 +479,8 @@ func _channel_distance(p: Vector2) -> float:
 	var pos := Vector2(_channels[i + 2], _channels[i + 3]) / 255.0
 	var q := p - cell * spacing
 	if neg + pos == Vector2.ONE:
-		var r := spacing * 0.39
+		var at: Vector2 = data.get("intake", {}).get("position", Vector2.INF)
+		var r := 12.0 if (cell * spacing).distance_to(at) < 1.0 else spacing * 0.39
 		var delta := Vector2.ONE * r - q * (pos - neg)
 		return absf(delta.max(Vector2.ZERO).length() - r)
 	if neg == Vector2.ZERO and pos == Vector2.ZERO:
@@ -453,7 +492,8 @@ func _channel_distance(p: Vector2) -> float:
 func _clear(p: Vector2, radius: float) -> bool:
 	if minf(p.x, p.y) < radius or maxf(p.x, p.y) > extent - radius:
 		return false
-	if _channel_distance(p) < 22.0 + radius:
+	# 17 m half-width, up to 4.5 m of variation and 4.25 m of drift.
+	if _channel_distance(p) < 26.0 + radius:
 		return false
 	for center: Vector2 in _reserved:
 		if center.distance_to(p) < float(_reserved[center]) + radius:
@@ -622,6 +662,7 @@ func _build_intake() -> void:
 	intake_site = Vector3.INF
 	_intake_line = null
 	var intake: Dictionary = data.get("intake", {})
+	material.set_shader_parameter("intake", intake.get("position", Vector2(-1000,-1000)))
 	if intake.is_empty():
 		return
 	var at: Vector2 = intake.position

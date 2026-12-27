@@ -9,9 +9,9 @@ void vertex() {
 
 void fragment() {
 	float bank = bank_height(point);
-	vec3 water = water_color(point, bank, shore == 2);
+	float pixel = max(length(dFdx(point)), length(dFdy(point)));
 	if (bank > 0.0) {
 		discard;
 	}
-	ALBEDO = water;
+	ALBEDO = water_color(point, bank, shore == 2, pixel);
 }
