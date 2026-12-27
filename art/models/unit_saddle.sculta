@@ -1,0 +1,5 @@
+# 配管の受け。既定の管の中心は高さ 2 m。管軸は X。
+foot = stone(box(1.7,2.1,0.52,z0=-0.1) | bevel(vertical,0.2))
+base = tile(box(1.2,1.55,0.98,z0=0.42))
+plate = ink(box(1.4,1.9,0.2,z0=1.4))
+strap = ochre(pipe(0.68,0.46,0.52,segs=10) | rot(0,90,0) | move(0,0,2))

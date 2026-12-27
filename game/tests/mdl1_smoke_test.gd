@@ -52,6 +52,7 @@ func run() -> void:
 		check(mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR].size() > 20, id + " colors")
 		check(outward(mesh.surface_get_arrays(0)), id + " winding")
 	great_works()
+	facility_models()
 	var workspace := root.get_node("RegionWorkspace")
 	workspace.ensure_data()
 	var dto: Dictionary = workspace.dto.duplicate(true)
@@ -134,3 +135,19 @@ func great_works() -> void:
 			var arrays := mesh.surface_get_arrays(0)
 			check(arrays[Mesh.ARRAY_INDEX].size() > count and outward(arrays), label + " construction")
 			count = arrays[Mesh.ARRAY_INDEX].size()
+
+
+func facility_models() -> void:
+	var ids := ["foundation", "saddle"]
+	ids.append_array(load("res://scripts/facility_data.gd").TYPES.keys())
+	for id in ids:
+		var mesh := Models.mesh("unit_" + id)
+		check(mesh != null and mesh.get_surface_count() == 1, id)
+		if mesh == null:
+			continue
+		var bounds := mesh.get_aabb()
+		check(bounds.position.x >= -9.25 and bounds.end.x <= 9.25, id + " width")
+		check(bounds.position.z >= -8.75 and bounds.end.z <= 8.75, id + " depth")
+		if id not in ["foundation", "saddle"]:
+			check(is_equal_approx(bounds.position.y, 0.83) and bounds.end.y < 17, id + " ground and label")
+		check(outward(mesh.surface_get_arrays(0)), id + " winding")

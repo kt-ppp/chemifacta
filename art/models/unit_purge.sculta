@@ -1,0 +1,10 @@
+# 開放したにがり池。循環側と排出側を分ける堰。
+def liquor(p) = p | mat("bittern",color=(0.26,0.48,0.47))
+bed = tile(box(15,13,1,z0=0.83) | bevel(vertical,0.65))
+pool = liquor(box(13.6,11.6,0.43,z0=1.83))
+inst(stone(box(15,0.9,1.25)),name="walls",at=[(0,y,2.3) for y in [-6,6]])
+inst(stone(box(0.9,11.2,1.25)),name="ends",at=[(x,0,2.3) for x in [-7,7]])
+inst(plaster(box(2.38,1,0.35)),name="coping",at=[(x,y,3.1) for x in [-6.25,-3.75,-1.25,1.25,3.75,6.25] for y in [-6,6]])
+inst(plaster(box(1,2.1,0.35)),name="side",at=[(x,y,3.1) for x in [-7,7] for y in [-4.4,-2.2,0,2.2,4.4]])
+weir = timber(slab(0.5,11.3,0.9,4,0,1.83))
+inst(ochre(box(0.7,0.7,1.6)),name="stakes",at=[(4,y,2.63) for y in [-4,0,4]])

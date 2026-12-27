@@ -1,0 +1,12 @@
+# 一つの接触槽。洗液を受ける樋と水切りの桟。
+foot = stone(box(13.6,9,1.3,z0=0.83) | bevel(vertical,0.7))
+bath = copper(slab(13,8,2.3,0,0,2.13))
+inst(iron(box(14,0.58,3.4)),name="walls",at=[(0,y,3.6) for y in [-4,4]])
+inst(iron(box(0.58,8,3.4)),name="ends",at=[(x,0,3.6) for x in [-6.7,6.7]])
+inst(ochre(box(14.3,0.75,0.31)),name="rails",at=[(0,y,5.4) for y in [-4,4]])
+inst(timber(box(0.55,0.55,4.45)),name="feet",at=[(x,y,3.055) for x in [-6,-2,2,6] for y in [-4.35,4.35]])
+inst(plaster(box(0.43,8.4,0.32)),name="slats",at=[(x,0,4.68) for x in [2.6,3.3,4,4.7,5.4]])
+inst(ink(box(0.48,0.48,1.4)),name="legs",at=[(x,3.9,6.25) for x in [-5,0,5]])
+trough = copper(slab(12,1.5,0.3,0,3.6,6.94))
+inst(iron(box(12,0.25,0.64)),name="edges",at=[(0,y,7.32) for y in [2.9,4.3]])
+inst(iron(cyl(0.58,1.6,segs=8,axis=x)),name="ports",at=[(x,0,2) for x in [-7.2,7.2]])

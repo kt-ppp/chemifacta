@@ -1,0 +1,12 @@
+# 重力沈降。浅い開放槽と水面に架かる点検歩廊。
+lower = stone(cyl(7.1,1.1,segs=16,z0=0.83))
+basin = iron(revolve([(0,1.93),(6.8,1.93),(6.8,5.6),(6.3,5.6),(6.3,4.9),(0,4.9)],segs=16))
+surface = copper(cyl(6.31,0.12,segs=16,z0=4.9))
+inst(ink(pipe(7,6.5,0.32,segs=16)),name="hoops",at=[(0,0,z) for z in [2.2,4.8]])
+rim = plaster(pipe(7,6.2,0.26,segs=16) | move(0,0,5.73))
+walk = timber(slab(1.8,14.6,0.32,0,0,5.86))
+inst(ochre(box(0.14,0.14,1.3)),name="posts",at=[(x,y,6.83) for x in [-0.84,0.84] for y in range(-7,8,2)])
+inst(ochre(box(0.17,14.6,0.17)),name="rails",at=[(x,0,7.48) for x in [-0.84,0.84]])
+inst(ink(box(0.14,0.14,5.5)),name="feet",at=[(x,-7.2,3.58) for x in [-0.83,0.83]])
+inst(timber(box(1.66,0.19,0.13)),name="steps",at=[(0,-7.2,1.3+i*0.56) for i in range(9)])
+inst(iron(cyl(0.58,1.4,segs=8,axis=x)),name="ports",at=[(x,0,2) for x in [-7.2,7.2]])

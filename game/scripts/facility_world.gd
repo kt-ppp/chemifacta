@@ -1,6 +1,7 @@
 extends Node3D
 ## Presentation only. Geometry uses metres; all operating values come from FacilityData.
 const CameraRig = preload("res://scripts/facility_camera.gd")
+const Models = preload("res://scripts/model_library.gd")
 const Data = preload("res://scripts/facility_data.gd")
 const FONT = preload("res://assets/fonts/NotoSansJP.ttf")
 const FLOW_COLORS := {"brine": Color("36cbbb"), "NaCl": Color("f0ce63"), "water": Color("60a9ff"), "bittern": Color("c58aef")}
@@ -18,6 +19,8 @@ var water_material: ShaderMaterial
 var grain: NoiseTexture2D
 var msdf_font: FontFile
 var label_font: FontVariation
+var _model_material := Models.material()
+var _muted_material := StandardMaterial3D.new()
 var overlay_active := false
 var material_cache: Dictionary = {}
 var max_flow_kg_s := 0.0
@@ -28,6 +31,7 @@ func _exit_tree() -> void:
 	preload("res://scripts/material_keeper.gd").keep("facility", self)
 
 func _ready() -> void:
+	_muted_material.albedo_color = Color("797e7b")
 	_build_environment()
 	_build_terrain()
 	_build_grid()
@@ -46,34 +50,30 @@ func _ready() -> void:
 	msdf_font.msdf_size = 64
 	label_font = FontVariation.new()
 	label_font.base_font = msdf_font
-	label_font.variation_opentype = {"wght":650}
+	label_font.variation_embolden = 0.65
 	add_child(tag_layer)
 
-func material(color: Color, unshaded: bool = false, surface: String = "paint") -> StandardMaterial3D:
+func material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
 	var tint := color
 	if overlay_active and not unshaded:
 		var gray := color.get_luminance()
 		tint = color.lerp(Color(gray,gray,gray) * 0.47, 0.82)
-	var key := str(tint)+str(unshaded)+surface
+	var key := str(tint)+str(unshaded)
 	if material_cache.has(key):
 		return material_cache[key]
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	mat.roughness = 0.65
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if unshaded else BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	if surface == "steel":
-		mat.metallic = 0.72
-		mat.roughness = 0.28
-	elif surface == "concrete" or surface == "brick" or surface == "wood":
-		mat.roughness = 0.94
-		mat.albedo_texture = grain
-		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE * 0.7
 	material_cache[key] = mat
 	return mat
 
-func finish(instance: MeshInstance3D, color: Color, surface: String) -> MeshInstance3D:
-	instance.material_override = material(color, false, surface)
+func _model(parent: Node3D, id: String, at: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = Models.mesh("unit_" + id)
+	instance.material_override = _muted_material if overlay_active else _model_material
+	instance.position = at
+	parent.add_child(instance)
 	return instance
 
 func shape(parent: Node3D, mesh: Mesh, at: Vector3, color: Color, unshaded: bool = false) -> MeshInstance3D:
@@ -94,7 +94,7 @@ func cylinder(parent: Node3D, at: Vector3, radius: float, height: float, color: 
 	mesh.bottom_radius = radius
 	mesh.top_radius = radius if top < 0 else top
 	mesh.height = height
-	mesh.radial_segments = 24
+	mesh.radial_segments = 12
 	return shape(parent, mesh, at, color)
 
 func segment(parent: Node3D, a: Vector3, b: Vector3, radius: float, color: Color, glowing: bool = false) -> void:
@@ -324,68 +324,21 @@ func _build_unit(unit: Dictionary, data: RefCounted) -> void:
 	root.position = Vector3(unit.x,0,unit.z)
 	root.rotation_degrees.y = unit.rotation
 	content.add_child(root)
-	var color: Color = Data.TYPES[unit.type].color
+	_model(root, "foundation")
+	_model(root, unit.type)
 	var state: Dictionary = data.results.get("units",{}).get(unit.id,{})
-	if data.overlay == "temperature":
-		color = temperature_color(float(state.temperature_k)) if state.has("temperature_k") else Color("7f8886")
-	elif data.overlay == "energy":
-		color = Color("e59947") if float(state.get("heat_kw",0)) > 0 else Color("6f858b")
-	var steel := Color("c1ccd0")
-	var dark := Color("39484b")
-	# Grounding curb + shaded skirt remain effective even without SSAO on Web.
-	box(root,Vector3(0,0.10,0),Vector3(18.5,0.18,17.5),Color("3c392e"))
-	finish(box(root,Vector3(0,0.48,0),Vector3(18,0.7,17),Color("c3baa3")),Color("c3baa3"),"concrete")
-	match unit.type:
-		"intake":
-			box(root,Vector3(0,3,0),Vector3(10,5,9),color)
-			box(root,Vector3(0,6,0),Vector3(12,0.6,11),dark)
-			cylinder(root,Vector3(5,3,0),2.1,5,steel)
-			segment(root,Vector3(-4,2,0),Vector3(-20,2,0),0.65,dark)
-		"clarifier", "crystallizer":
-			finish(cylinder(root,Vector3(0,3.1,0),7.1,4.8,steel),steel,"steel")
-			cylinder(root,Vector3(0,5.55,0),6.5,0.18,Color("617f7a"))
-			if unit.type == "crystallizer":
-				finish(cylinder(root,Vector3(0,7.3,0),7.4,3.5,steel,1.0),steel,"steel")
-				cylinder(root,Vector3(0,10,0),1.0,2,steel)
-			else:
-				box(root,Vector3(0,5.9,0),Vector3(15,0.45,0.7),steel)
-				cylinder(root,Vector3(0,6.5,0),0.5,2,dark)
-		"evaporator":
-			finish(box(root,Vector3(0,2,0),Vector3(16,3,14),Color("a26945")),Color("c39670"),"brick")
-			box(root,Vector3(0,3.7,0),Vector3(15,0.6,13),color)
-			box(root,Vector3(0,4.05,0),Vector3(13,0.12,11),Color("b7b9a3"))
-			cylinder(root,Vector3(6,8,-5),1.0,14,Color("827a6d"))
-			box(root,Vector3(0,1.5,7.1),Vector3(6,1.4,0.3),Color("5b5145"))
-		"centrifuge":
-			finish(cylinder(root,Vector3(0,3,0),5,4.5,steel),steel,"steel")
-			cylinder(root,Vector3(0,5.7,0),5.3,1,steel,2)
-			box(root,Vector3(6,2,0),Vector3(3,2.5,5),dark)
-		"washer":
-			box(root,Vector3(0,3,0),Vector3(14,4,8),color)
-			for x in [-5,0,5]:
-				segment(root,Vector3(x,5,-3),Vector3(x,7,0),0.3,steel)
-				segment(root,Vector3(x,7,0),Vector3(x,5,3),0.3,steel)
-		"dryer":
-			finish(box(root,Vector3(0,4,0),Vector3(16,6,11),color),Color("b0986e"),"wood")
-			var roof := box(root,Vector3(0,7.4,0),Vector3(17,0.7,12),dark)
-			roof.rotation_degrees.z = 4
-			cylinder(root,Vector3(-5,9,-3),0.8,5,steel)
-			for x in [-5,0,5]:
-				box(root,Vector3(x,3,5.6),Vector3(2.8,2,0.1),Color("4f605f"))
-		"purge":
-			box(root,Vector3(0,1,0),Vector3(18,1,17),color)
-			box(root,Vector3(0,1.6,0),Vector3(16,0.3,15),Color("758b7d"))
-			for z in [-8,8]:
-				box(root,Vector3(0,1.9,z),Vector3(18,0.7,0.7),Color("aeab96"))
 	# Small risers expose port direction; the UI also names every port.
 	for port in Data.TYPES[unit.type].ports:
 		var info: Dictionary = Data.TYPES[unit.type].ports[port]
 		var p: Vector3 = info.offset
 		var pc := Color("eeaf54") if info.kind == "heat" else (Color("58b9b2") if info.direction == "in" else Color("b6c578"))
-		cylinder(root,p,0.9,1.0,pc)
-	_add_details(root, str(unit.type), steel, dark)
-	if data.overlay == "temperature":
-		# A clear measurement band over the muted physical material.
+		cylinder(root,p - Vector3.UP * 0.34,0.73,1.66,Color("36454a"))
+		cylinder(root,p,0.89,0.8,pc)
+		cylinder(root,p + Vector3.UP * 0.55,0.92,0.23,pc)
+	if data.overlay == "temperature" or data.overlay == "energy":
+		var color := temperature_color(float(state.temperature_k)) if state.has("temperature_k") else Color("7f8886")
+		if data.overlay == "energy":
+			color = Color("e59947") if float(state.get("heat_kw",0)) > 0 else Color("6f858b")
 		box(root,Vector3(0,0.94,0),Vector3(18.2,0.32,17.2),color,true)
 	var label := Label3D.new()
 	label.text = {"intake":tr("facility_world.build_unit.intake"), "clarifier":tr("facility_world.build_unit.clarifier"), "evaporator":tr("facility_world.build_unit.evaporator"), "crystallizer":tr("facility_world.build_unit.crystallizer"), "centrifuge":tr("facility_world.build_unit.centrifuge"), "washer":tr("facility_world.build_unit.washer"), "dryer":tr("facility_world.build_unit.dryer"), "purge":tr("facility_world.build_unit.purge")}[unit.type]
@@ -401,47 +354,9 @@ func _build_unit(unit: Dictionary, data: RefCounted) -> void:
 	label.shaded = false
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tag_layer.add_child(label)
-	tags.append({"label":label,"at":Vector3(unit.x,17,unit.z)})
+	tags.append({"label":label,"at":Vector3(unit.x,22 if unit.type == "evaporator" else 17,unit.z)})
 	if data.overlay == "energy" and float(state.get("heat_kw",0)) > 0:
 		box(root,Vector3(0,12,-9),Vector3(12,0.6,1),Color("ffb348"),true)
-
-func _add_details(root: Node3D, type: String, steel: Color, dark: Color) -> void:
-	if type in ["clarifier","crystallizer","centrifuge"]:
-		var radius := 7.18 if type != "centrifuge" else 5.08
-		for y in [1.15,4.5]:
-			var ring := TorusMesh.new()
-			ring.inner_radius = radius - 0.13
-			ring.outer_radius = radius + 0.13
-			ring.rings = 32
-			ring.ring_segments = 6
-			finish(shape(root,ring,Vector3(0,y,0),dark),dark,"steel")
-		# Ladder, rivet-like seams and a narrow metal access platform.
-		for y in range(1,7):
-			segment(root,Vector3(-0.8,y,radius+0.2),Vector3(0.8,y,radius+0.2),0.09,steel)
-		for x in [-0.85,0.85]:
-			segment(root,Vector3(x,0.9,radius+0.2),Vector3(x,6.2,radius+0.2),0.10,dark)
-		for i in range(12):
-			var a := i * TAU / 12.0
-			segment(root,Vector3(cos(a)*radius,1.5,sin(a)*radius),Vector3(cos(a)*radius,4.4,sin(a)*radius),0.035,dark)
-	elif type in ["dryer","intake"]:
-		var width := 16 if type == "dryer" else 10
-		var front := 5.6 if type == "dryer" else 4.6
-		for x in range(-width/2+1,width/2,2):
-			box(root,Vector3(x,3,front),Vector3(0.10,4,0.12),Color("675a40"))
-		box(root,Vector3(-2,2.5,front+0.15),Vector3(2.4,3.5,0.25),dark)
-		box(root,Vector3(2,3.8,front+0.15),Vector3(2.5,1.7,0.25),Color("b4d0d1"))
-		box(root,Vector3(2,3.8,front+0.3),Vector3(0.14,1.7,0.12),dark)
-		for x in range(-width/2,width/2+1,2):
-			box(root,Vector3(x,7.8 if type=="dryer" else 6.35,0),Vector3(0.13,0.16,12 if type=="dryer" else 11),steel)
-	elif type == "evaporator":
-		for y in [1.0,2.0,3.0]:
-			for x in range(-7,8,2):
-				box(root,Vector3(x+fmod(y,2)*0.5,y,7.03),Vector3(1.9,0.08,0.08),Color("6e5038"))
-		for y in [4,7,10,13]:
-			cylinder(root,Vector3(6,y,-5),1.08,0.22,dark)
-	elif type == "washer":
-		for x in [-6,6]:
-			box(root,Vector3(x,1.7,0),Vector3(0.5,2.5,7),dark)
 
 func temperature_color(kelvin: float) -> Color:
 	var t := clampf((kelvin - 293.15) / 90.0,0,1)
@@ -452,7 +367,7 @@ func _build_pipe(pipe: Dictionary, data: RefCounted) -> void:
 	var target: Dictionary = data.get_unit(pipe.to_unit)
 	var is_heat: bool = Data.TYPES[source.type].ports[pipe.from_port].kind == "heat"
 	var state: Dictionary = data.results.get("streams",{}).get(pipe.id,{})
-	var color := Color("687e7a") if not is_heat else Color("9e8061")
+	var color := Color("458e89") if not is_heat else Color("c78943")
 	var radius := 0.48
 	var glowing := false
 	if data.overlay == "flow" and not is_heat:
@@ -462,6 +377,7 @@ func _build_pipe(pipe: Dictionary, data: RefCounted) -> void:
 		glowing = true
 	elif data.overlay == "temperature":
 		color = temperature_color(float(state.temperature_k)) if state.has("temperature_k") else Color("7f8886")
+		glowing = true
 	elif data.overlay == "energy":
 		color = Color("ffae47") if is_heat else Color("78847e")
 		radius = 0.95 if is_heat else 0.28
@@ -469,26 +385,56 @@ func _build_pipe(pipe: Dictionary, data: RefCounted) -> void:
 	var a := port_position(source,pipe.from_port)
 	var b := port_position(target,pipe.to_port)
 	var lane := -45.0 if is_heat else (minf(a.z,b.z) - 10 if absf(a.z-b.z)<1 else (a.z+b.z)*0.5)
-	if pipe.from_port == "mother_liquor" or pipe.to_port == "recycle":
+	# Only the purge loop uses the outer lane. The first separator feeds the
+	# next evaporator directly, without drawing over the return pipe.
+	if target.type == "purge" or pipe.to_port == "recycle":
 		lane = 47
-	var points := [a,Vector3(a.x,2,lane),Vector3(b.x,2,lane),b]
+	# Keep the two separator outlets and the evaporator's return visually
+	# distinct. Carry the crossing run above the purge loop.
+	var crossing: bool = source.type == "centrifuge" and target.type != "purge"
+	var level := 6.0 if crossing else 2.0
+	var start := a
+	var end := b
+	if target.type == "purge" and pipe.from_port == "mother_liquor":
+		start += Vector3.RIGHT.rotated(Vector3.UP,deg_to_rad(source.rotation)) * 5.0
+	if pipe.to_port == "recycle":
+		end += Vector3.LEFT.rotated(Vector3.UP,deg_to_rad(target.rotation)) * 5.0
+	start.y = level
+	end.y = level
+	var points := [start,Vector3(start.x,level,lane),Vector3(end.x,level,lane),end]
+	if start != a:
+		points.push_front(a)
+	if end != b:
+		points.append(b)
 	var dashed: bool = data.overlay == "flow" and not is_heat and float(state.get("flow_kg_s",0)) <= 0
-	for i in range(3):
+	for i in range(points.size()-1):
+		var length: float = points[i].distance_to(points[i+1])
+		if is_zero_approx(length):
+			continue
 		if dashed:
-			var length: float = points[i].distance_to(points[i+1])
 			var direction: Vector3 = (points[i+1]-points[i]).normalized()
 			for dash in range(ceili(length/3.0)):
 				segment(content,points[i]+direction*dash*3.0,points[i]+direction*minf(dash*3.0+1.5,length),radius,color,true)
 		else:
 			segment(content,points[i],points[i+1],radius,color,glowing)
-		if points[i].distance_to(points[i+1]) > 9:
+			if i < points.size()-2 and not overlay_active:
+				cylinder(content,points[i+1],0.69,1.1,Color("38454a"))
+				cylinder(content,points[i+1]+Vector3.UP*0.58,0.72,0.18,Color("d8a45d"))
+		if length > 9:
 			var middle: Vector3 = (points[i]+points[i+1])*0.5
-			if glowing and not dashed:
+			if glowing and not dashed and data.overlay != "temperature":
 				var arrow := cylinder(content,middle,2,3,color,0)
 				arrow.quaternion = Quaternion(Vector3.UP,(points[i+1]-points[i]).normalized())
-			for fraction in [0.2,0.8]:
-				var support: Vector3 = points[i].lerp(points[i+1],fraction)
-				box(content,Vector3(support.x,0.6,support.z),Vector3(1.5,1.2,1.5),Color("858d81"))
+			if overlay_active:
+				continue
+			var count := ceili(length / 12.0)
+			for step in count:
+				var support: Vector3 = points[i].lerp(points[i+1],(step+0.5)/count)
+				var saddle := _model(content, "saddle", support - Vector3.UP*2)
+				if crossing:
+					box(content, Vector3(support.x,2,support.z),Vector3(1.2,4,1.2),Color("434b49"))
+				if is_equal_approx(points[i].x,points[i+1].x):
+					saddle.rotation.y = PI * 0.5
 
 func select_unit(unit: Dictionary) -> void:
 	clear(selection)
