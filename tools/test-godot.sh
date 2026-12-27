@@ -44,7 +44,7 @@ VALID_SUITES=(
   process-shutdown
   process-shutdown-ref-release process-shutdown-runner-close process-shutdown-node-free
   process-shutdown-scene-switch process-shutdown-app-quit
-  region mdl1 location sandbox-1 sandbox-2 sandbox-3 m14 sx1 ops1 t1b
+  region mdl1 ter1 location sandbox-1 sandbox-2 sandbox-3 m14 sx1 ops1 t1b
   r1 r2 ch1c1 ch1c2 ch1c2_1 r3b r3c p4a p4b p4c mine1b w2 w3
   name1 ui1 proc4c proc5c ui2 acid2d1 acid2d2 acid2e elec2d pet1b econ2b2 hp1d hp1e2 hp1e3 hp1f1 hp1f2 hp1f21 hp1f22 n2d pet1c2 pet1d org1f2 poly1e poly1c3 poly1c3w poly1d3 poly1d3w ferm13 ferm13w txt2 txt3 txt45 txt6 met3s met2s met2s2 met3s2 met4s met5s ferm2s adv1s nuc1s ferm3s fix9s res2s res3s tut1s tut2 ph1d ph3 perf4 ui4
 )
@@ -198,6 +198,7 @@ for shutdown_case in ref-release runner-close node-free scene-switch app-quit; d
 done
 run_suite region        'M10G PASS'         data        90 res://scripts/region_test.gd
 run_suite mdl1          'MDL1 PASS'         mdl1-data   90 res://tests/mdl1_smoke_test.gd
+run_suite ter1          'TER1 PASS'         ter1-data   90 res://tests/ter1_smoke_test.gd
 run_suite location      'M12UI PASS'        data        90 res://scripts/location_test.gd
 run_suite sandbox-1     'S SANDBOX 1 PASS'  sandbox1-data 600 res://tests/sandbox_1_smoke_test.gd
 run_suite sandbox-2     'S SANDBOX 2 PASS'  sandbox2-data 600 res://tests/sandbox_2_smoke_test.gd
