@@ -56,6 +56,7 @@ func run() -> void:
 	var dto: Dictionary = workspace.dto.duplicate(true)
 	dto.intake = {"position": Vector2(5000, 5000), "downstream": Vector2(5000, 5250)}
 	dto.regional_factories = [{"method_code": "saltworks", "x_m": 8000, "z_m": 5000}]
+	dto.standing = [{"kind": "mine", "x_m": 11000.0, "z_m": 5000.0}, {"kind": "logging_camp", "x_m": 12000.0, "z_m": 5000.0}, {"kind": "glassworks", "x_m": 13000.0, "z_m": 5000.0}]
 	dto.sites.append({"id": 9, "kind": "FieldStation", "x_m": 9000, "z_m": 5000})
 	var world = load("res://scripts/region_world.gd").new()
 	root.add_child(world)
@@ -66,7 +67,7 @@ func run() -> void:
 		var unique := []
 		for node: MeshInstance3D in world.markers.find_children("*", "MeshInstance3D", true, false):
 			unique.append(node.mesh.resource_name)
-		for id in ["field_station", "academy", "intake", "pilot", "saltworks"]:
+		for id in ["field_station", "academy", "intake", "pilot", "saltworks", "mine", "logging_camp"]:
 			check(unique.count(id) == 1, id + " placement")
 		var town := placements(world)
 		check(town.has("house") and town.has("townhouse") and town.has("kilnhouse"), "town")
@@ -86,6 +87,27 @@ func run() -> void:
 		world.update_lod()
 		check(placements(world) == close, "trees after rebuild")
 	world.free()
+	await screen()
 	if not failed:
 		print("MDL1 PASS")
 	quit(int(failed))
+
+
+## A camp built in the sandbox stands in the 3D view of the region screen.
+func screen() -> void:
+	var sandbox := root.get_node("SandboxWorkspace")
+	change_scene_to_file("res://scenes/title.tscn")
+	for _i in 20: await process_frame
+	current_scene.show_name()
+	current_scene.start_new()
+	for _i in 30: await process_frame
+	sandbox.session.call("build_works_in", root.get_node("RegionWorkspace").session, 1, "logging_camp", 20000, 29000, 0.5, -1)
+	change_scene_to_file("res://scenes/region.tscn")
+	for _i in 40: await process_frame
+	var camps := 0
+	for node: MeshInstance3D in current_scene.world.markers.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh.resource_name == "logging_camp":
+			camps += 1
+			check(Vector2(node.position.x, node.position.z).distance_to(Vector2(20000, 29000)) < 1.0, "camp position")
+	check(camps == 1, "the camp stands in the 3D view")
+	check((current_scene.world.data.get("works", []) as Array).is_empty(), "the 2D list stays empty")

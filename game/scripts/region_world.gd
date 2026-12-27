@@ -532,6 +532,9 @@ func _build_markers() -> void:
 		_reserved[Vector2(site.x_m, site.z_m)] = 60.0
 	for factory in data.get("regional_factories", []):
 		_reserved[Vector2(factory.x_m, factory.z_m)] = 60.0
+	for standing: Dictionary in data.get("standing", []):
+		if Models.STANDING.has(standing.kind):
+			_reserved[Vector2(standing.x_m, standing.z_m)] = 45.0
 	# Rivers use public paths. Width is cartographic, not an inferred discharge.
 	var river_mesh := SurfaceTool.new()
 	river_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -592,6 +595,9 @@ func _build_markers() -> void:
 		_place(Models.FACTORIES[code], Vector2(at.x, at.z))
 		var method_label := tr("RUST_INDUSTRY_ROUTE_SALTWORKS") if code == "saltworks" else (tr("RUST_INDUSTRY_ROUTE_LEAD_CHAMBER") if code == "lead_chamber" else (tr("region_world.build_markers.label_5") if code in ["solvay", "ammonia"] else tr("region_world.build_markers.label_6")))
 		_label(at+Vector3.UP*80, tr("region_world.build_markers.label_4") + method_label, Color("63e2cc"))
+	for standing: Dictionary in data.get("standing", []):
+		if Models.STANDING.has(standing.kind):
+			_place(Models.STANDING[standing.kind], Vector2(standing.x_m, standing.z_m))
 	_build_great_work()
 	# Location is the saved Rust facility; local operating contents stay in M8/M9.
 	var p: Vector2 = data.facility_marker
@@ -668,7 +674,7 @@ func _marker_snapshot() -> String:
 	var places := []
 	for factory: Dictionary in data.get("regional_factories", []):
 		places.append([factory.x_m, factory.z_m, factory.get("method_code", factory.get("method"))])
-	return JSON.stringify([places, data.sites, data.facilities, _great_work(), str(data.get("intake", {}))])
+	return JSON.stringify([places, data.get("standing", []), data.sites, data.facilities, _great_work(), str(data.get("intake", {}))])
 
 
 ## PH1d: the building of the chosen great work when it stands in this region:

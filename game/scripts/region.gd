@@ -243,7 +243,7 @@ func set_display(value: bool) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if value else SubViewport.UPDATE_ALWAYS
 	world.camera.input_enabled = false
 	if not value and world.chunks.is_empty():
-		world.build(RegionWorkspace.dto,lightweight)
+		world.build(_with_buildings(RegionWorkspace.dto),lightweight)
 	nav_buttons[tr("region.build_ui.text")].disabled = not value
 	nav_buttons[tr("region.build_ui.text_2")].disabled = value
 	var bar := get_node_or_null("SandboxBar")
@@ -260,6 +260,18 @@ func set_mode(key: String) -> void:
 	map.set_mode(key)
 	for item in mode_buttons: mode_buttons[item].set_pressed_no_signal(key==item)
 	refresh()
+
+## MDL1: the mines and works of the region for the 3D view, under their own key:
+## `mines` and `works` stay empty outside the 資源の調査 mode of the 2D map.
+func _with_buildings(dto: Dictionary) -> Dictionary:
+	var standing: Array = []
+	if SandboxWorkspace.active:
+		for list: String in ["mines", "works"]:
+			var read: Dictionary = SandboxWorkspace.session.call(list + "_in", RegionWorkspace.session, RegionWorkspace.region)
+			for item: Dictionary in read.get(list, []) if read.get("ok", false) else []:
+				standing.append({"kind": "mine" if list == "mines" else str(item.kind), "x_m": float(item.x_m), "z_m": float(item.z_m)})
+	dto["standing"] = standing
+	return dto
 
 func refresh() -> void:
 	if map == null: return
@@ -279,7 +291,7 @@ func refresh() -> void:
 		if works_read.get("ok", false): dto["works"] = works_read.get("works", [])
 		var oil_read: Dictionary = SandboxWorkspace.session.call("petroleum_in", RegionWorkspace.session, RegionWorkspace.region)
 		if oil_read.get("ok", false): dto["oil"] = oil_read
-	if not world.chunks.is_empty(): world.update_public_state(dto)
+	if not world.chunks.is_empty(): world.update_public_state(_with_buildings(dto))
 	day_label.text = tr("region.refresh.day_label_text") % int(dto.day)
 	var sandbox := get_node_or_null("/root/SandboxWorkspace")
 	day_label.visible = sandbox == null or not bool(sandbox.get("active"))
@@ -409,7 +421,7 @@ func save_world() -> void:
 func load_world() -> void:
 	var result: Dictionary = RegionWorkspace.load_world()
 	if result.get("ok",false) and not world.chunks.is_empty():
-		world.build(RegionWorkspace.dto,lightweight)
+		world.build(_with_buildings(RegionWorkspace.dto),lightweight)
 	_result(result,(tr("region.load_world.text") % int(SandboxWorkspace.state().day)) if SandboxWorkspace.active else tr("region.load_world.text_2"))
 
 func _sandbox_changed() -> void:
@@ -437,7 +449,7 @@ func set_lightweight(enabled: bool) -> void:
 	quality_button.set_pressed_no_signal(enabled)
 	var focus: Vector3 = world.camera.focus
 	var distance: float = world.camera.distance
-	world.build(RegionWorkspace.dto,enabled)
+	world.build(_with_buildings(RegionWorkspace.dto),enabled)
 	world.camera.focus = focus
 	world.camera.distance = distance
 	world.camera.update_pose()

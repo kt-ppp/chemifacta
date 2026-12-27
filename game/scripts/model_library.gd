@@ -7,6 +7,8 @@ const FACTORIES := {
 	"ammonia": "soda_ammonia", "solvay": "soda_ammonia",
 	"sulfate": "soda_sulfate", "lead_chamber": "lead_chamber", "saltworks": "saltworks"
 }
+# 採掘所と、模型のある WorksKind。ほかの種類は模型ができてから足す。
+const STANDING := {"mine": "mine", "logging_camp": "logging_camp"}
 const HOUSES := ["house", "townhouse", "kilnhouse"]
 const TREES := ["fan_tree", "spire_tree"]
 # 同じ GLB から小さな部品だけを省いた遠景用のインデックスを作る。
